@@ -1,16 +1,18 @@
-import { MathUtils, Vector3 } from 'three'
+import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { Snapshot } from '../save.ts'
 import type { Bullfrog } from './bullfrog.ts'
-import { bed } from './habitat.ts'
+import { bed, fall } from './habitat.ts'
 import { Hunger } from './hunger.ts'
 import type { pebbles } from './pebbles.ts'
-import { den, doorstep, facing, nursery, type Mussels, type Reef, type Trip } from './reef.ts'
+import { den, doorstep, facing, nursery, type Mussels, type Reef, type Step, type Trip } from './reef.ts'
 import { Speech } from './speech.ts'
+import { frogScale } from './shore.ts'
 
 type Save=NonNullable<Snapshot['octa']>
 type Stones=ReturnType<typeof pebbles>
 type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'
 const smooth=MathUtils.smoothstep
+const up=new Vector3(0,1,0)
 const names:Record<Act,string>={
   explore:'Exploring',stalk:'Sneaking up on Gus',poke:'Lining up a poke',snack:'Hunting mussels',
   bat:'Pebble bowling',shore:'Exploring the shore',home:'Heading home',sleep:'In the den',
@@ -28,8 +30,8 @@ export const colors={
 export function noticed(gus:Bullfrog,p:Vector3,reef:Reef){
   if(gus.blink>.46 || gus.eyes>.5 || gus.site==='mud')return false
   const forward=facing(gus.yaw+gus.turn)
-  const eye=gus.position.clone().addScaledVector(forward,.19)
-  eye.y+=.36
+  const eye=gus.position.clone().addScaledVector(forward,.19*frogScale)
+  eye.y+=.36*frogScale
   const delta=p.clone().sub(eye)
   if(delta.length()>4.3 || delta.dot(forward)<.18*delta.length())return false
   return !reef.sight.blocked(eye,p)
@@ -47,8 +49,12 @@ export class Octopus {
   private random:()=>number
   private ripple:(p:Vector3)=>void
   private path:Vector3[]=[]
-  private walk:Vector3[]=[]
-  private back:Vector3[]=[]
+  private walk:Step[]=[]
+  private back:Step[]=[]
+  private support=new Vector3()
+  readonly tilt=new Quaternion()
+  readonly inverseTilt=new Quaternion()
+  grip=0
   private age=0
   private wait=8
   private suspicion=0
@@ -108,7 +114,7 @@ export class Octopus {
   }
 
   snapshot():Save{
-    const p=this.act==='hide'?this.returnNode:this.back.at(-1)??this.position
+    const p=this.act==='hide'?this.returnNode:this.back.at(-1)?.point??this.position
     return {spot:[p.x,p.y,p.z],hunger:this.hunger.value,fun:this.fun,meals:this.meals,
       streak:this.streak,best:this.best,pokes:this.pokes,spotted:this.spotted,games:this.games,wins:this.wins,
       cooldown:Math.max(0,this.nextPrank-this.time),
@@ -143,7 +149,7 @@ export class Octopus {
   }
 
   hideAt(p:Vector3,cover:Octopus['cover']){
-    this.returnNode.copy(this.back.at(-1)??this.position)
+    this.returnNode.copy(this.back.at(-1)?.point??this.position)
     this.position.copy(p)
     this.velocity.setScalar(0)
     this.back=[]
@@ -154,6 +160,9 @@ export class Octopus {
     this.carrying=false
     this.reach=this.wave=this.waveUntil=0
     this.yaw=0
+    this.grip=0
+    this.tilt.identity()
+    this.inverseTilt.identity()
     this.camo=1
     this.cover=cover
     this.age=0
@@ -172,13 +181,13 @@ export class Octopus {
     this.quip(found?'Busted!':'Ta-da!')
   }
 
-  private go(act:Act,path:Vector3[],walk:Vector3[]=[]){
+  private go(act:Act,path:Vector3[],walk:Step[]=[]){
     this.act=act
     this.age=this.reach=this.suspicion=0
     this.touched=false
     this.path=path.slice(1)
     this.walk=walk.slice()
-    this.back=walk.length?[path.at(-1)!]:[]
+    this.back=walk.length?[{point:path.at(-1)!,normal:up}]:[]
     this.wait=3+this.random()*5
     return true
   }
@@ -204,8 +213,8 @@ export class Octopus {
         if(path)trip={path,walk:[]}
       }
       if(!trip)continue
-      const p=trip.walk.at(-1)??trip.path.at(-1)!
-      const tail=gus.position.clone().addScaledVector(facing(gus.yaw),-.41)
+      const p=trip.walk.at(-1)?.point??trip.path.at(-1)!
+      const tail=gus.position.clone().addScaledVector(facing(gus.yaw),-.41*frogScale)
       if(p.distanceTo(tail)>2.36 || reef.sight.blocked(p,tail))continue
       this.nextPrank=this.time+145+45*this.random()
       this.quip('Shhh...')
@@ -247,8 +256,11 @@ export class Octopus {
     const start=Math.floor(this.random()*banks.length)
     for(let j=0;j<banks.length;j++){
       const bank=banks[(start+j)%banks.length]
-      for(const angle of [0,1,-1,1.55,-1.55]){
+      // Approach the exposed shoulder beside the falling sheet.
+      const falls=Math.abs(bank.point.x-fall.x)<2.5
+      for(const angle of falls?[1.16,1.3,1.45]:[0,1,-1,1.55,-1.55]){
         const trip=this.reef.climb(this.position,bank,angle,.48)
+        if(falls && trip?.walk.some(({point:p})=>p.y>0 && p.y<1.9 && p.x<fall.x+1.88))continue
         if(trip)return this.go('shore',trip.path,trip.walk)
       }
     }
@@ -256,8 +268,8 @@ export class Octopus {
   }
   private choose(evening:boolean){
     if(evening && this.travel('home',doorstep)){
-      this.back=[doorstep]
-      this.walk=[den.clone().setY(den.y+.32)]
+      this.back=[{point:doorstep,normal:up}]
+      this.walk=[{point:den.clone().setY(den.y+.32),normal:up}]
       return
     }
     if(this.hunger.value>43 && this.forage())return
@@ -312,7 +324,7 @@ export class Octopus {
       this.leave()
       return
     }
-    this.target.copy(gus.position).addScaledVector(facing(gus.yaw),-.41)
+    this.target.copy(gus.position).addScaledVector(facing(gus.yaw),-.41*frogScale)
     this.target.y+=.04
     if(noticed(gus,this.position,this.reef))this.suspicion+=dt*(1-.7*this.camo)
     else this.suspicion=0
@@ -415,8 +427,7 @@ export class Octopus {
 
   private move(dt:number){
     const walking=!this.path.length
-    const route=walking?this.walk:this.path
-    const p=route[0]
+    const p=walking?this.walk[0].point:this.path[0]
     const stealth=this.act==='stalk' && this.position.distanceTo(this.gus.position)<4
     const escape=this.getaway>this.time
     const speed=walking?(escape?1.6:.86):escape?4.5:stealth?.88:this.act==='explore'?1.82:2.56
@@ -425,9 +436,30 @@ export class Octopus {
     if(distance>.00001)this.position.lerp(p,step/distance)
     this.stride+=step*5.8
     if(step===distance){
-      route.shift()
-      if(walking && this.back.length && route.length)this.back.unshift(p)
+      if(walking){
+        const passed=this.walk.shift()!
+        if(this.back.length && this.walk.length)this.back.unshift(passed)
+      }else this.path.shift()
     }
+  }
+
+  private orient(dt:number){
+    const n=this.support
+    const onBank=!this.path.length && (this.walk.length || this.back.length)
+    const distance=onBank?this.reef.sight.field.distance(this.position,.66,n):.66
+    const grip=1-smooth(distance,.465,.656)
+    this.grip=MathUtils.damp(this.grip,grip,14,dt)
+    if(grip===0){
+      const next=onBank && this.walk[0]
+      if(next)n.lerpVectors(up,next.normal,1-smooth(next.point.distanceTo(this.position),.19,.86))
+      else n.copy(up)
+    }
+    if(n.y<-.6)n.copy(up)
+    // Orient the mantle away from the stone. Arm motion and aiming are
+    // evaluated in this tangent frame, including on vertical surfaces.
+    this.inverseTilt.setFromUnitVectors(up,n.normalize())
+    this.tilt.slerp(this.inverseTilt,1-Math.exp(-dt*14))
+    this.inverseTilt.copy(this.tilt).invert()
   }
 
   update(dt:number,evening:boolean){
@@ -449,9 +481,13 @@ export class Octopus {
     if((before.y<0)!==(this.position.y<0))this.ripple(this.position)
     const speed=before.sub(this.position).multiplyScalar(-1/dt)
     this.velocity.lerp(speed,1-Math.exp(-dt*6))
+    this.orient(dt)
     const focus=this.act==='poke' || (!this.path.length && (this.act==='bat'||this.act==='snack'))
-    const heading=focus?before.subVectors(this.target,this.position):this.velocity
-    const aim=this.act==='dig'?0:this.wave || heading.length()<.16 ? .19*Math.sin(this.time*.83):Math.atan2(heading.x,heading.z)
+    const heading=before.copy(focus?this.target:this.velocity)
+    if(focus)heading.sub(this.position)
+    heading.applyQuaternion(this.inverseTilt)
+    const aim=this.act==='dig'?0:this.wave || heading.length()<.16 ?
+      (this.grip>.4?this.yaw:.19*Math.sin(this.time*.83)):Math.atan2(heading.x,heading.z)
     const delta=aim-this.yaw
     this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*4))
     const stealth=this.act==='sleep' || this.act==='poke' || this.act==='stalk' ||

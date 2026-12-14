@@ -194,6 +194,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
     const breath=MathUtils.lerp(Math.sin(t*2.5),Math.sin(t*5),move)
     const bob=.033*breath+.07*o.wave
     root.position.copy(o.position)
+    root.quaternion.copy(o.tilt)
     head.position.y=bob
     head.rotation.set(-.14*move,o.yaw,.07*Math.sin(t*2.1)+.17*o.wave,'YXZ')
     head.scale.set(1+.14*o.camo,1-.34*o.camo,1+.09*o.camo)
@@ -294,7 +295,7 @@ function reefModel(group:Group,material:ShaderMaterial,o:Octopus){
     const carried=loose[6]
     carried.visible=o.carrying
     if(o.carrying){
-      carried.position.copy(tip).add(o.position)
+      carried.position.copy(tip).applyQuaternion(o.tilt).add(o.position)
     }
     for(const p of fallen.keys())if(!o.discarded.includes(p))fallen.delete(p)
     for(let i=0;i<6;i++){

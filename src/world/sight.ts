@@ -2,12 +2,14 @@ import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
 import { bed, type Habitat } from './habitat.ts'
 import { MeshData } from './mesh.ts'
 import { boulder, timber } from './terrain.ts'
+import { ContactField } from './contactField.ts'
 
 const offsets=[[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 
 // Reuse the rendered topology. The larger navigation boxes would give
 // false cover between curved roots. Soft foliage does not guarantee cover.
 export class Sight {
+  readonly field=new ContactField()
   private solids:Mesh[]=[]
   private ray=new Raycaster()
   constructor(layout:Habitat) {
@@ -19,15 +21,16 @@ export class Sight {
       const mesh=new Mesh(geometry,material)
       mesh.name=name
       this.solids.push(mesh)
+      this.field.add(geometry)
     }
     for(const stone of layout.rocks){
-      if(stone.center.y-stone.radii.y>0)continue
+      if(stone.center.y-stone.radii.y>7)continue
       const data=new MeshData()
       boulder(data,stone)
       add(data,'slate')
     }
     for(const limb of layout.limbs){
-      if(limb.points.every((p,i)=>p.y>limb.radii[i]))continue
+      if(limb.points.every((p,i)=>p.y-limb.radii[i]>7))continue
       const data=new MeshData()
       timber(data,limb)
       add(data,'bark')

@@ -7,7 +7,7 @@ const radius = 23
 // Decimetres at z=0. Preserve the pool down to the gravel and open the
 // upper part of the frame to the canopy, keeping the eye near the water.
 const height = 26.6
-const homeY = height/2 - 9.4
+export const homeY = height/2 - 9.4
 const fov = MathUtils.radToDeg(2*Math.atan(height/(2*radius)))
 
 export function frameCamera(camera:PerspectiveCamera, width:number, pixelsHigh:number,
@@ -54,6 +54,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   let zoom=1,target=1,yaw=0,turn=0
   let drag=false, orbit=false, startX=0,startY=0,pressedAt=0
   let previous:Snapshot['camera']|undefined
+  let searchView:Snapshot['camera']|undefined
   let width=1, pixelsHigh=1, revision=-1, tour=0
   function resize(w:number,h:number) {
     width=w
@@ -178,16 +179,21 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       revision=ui.revision
       if(mode!=='manual'){
         pointer.set(0,0)
-        adjust(resident?5:following?3.3:mode==='aquarium'?2.32:mode==='ambient'?1.62:1)
+        adjust(resident?5:following?3.3:mode==='aquarium'?2.32:1)
         rotate(0)
         if(mode==='ambient')tour=0
         if(!following)focus.set(0,mode==='aquarium'?-3.45:homeY)
+        if(mode==='habitat' && ui.playing && searchView){
+          focus.set(searchView.x,searchView.y)
+          rotate(searchView.turn)
+        }
       }
     }
     let lift=0
     if(mode==='ambient'){
       if(!ui.paused)tour+=dt
-      const x=35*Math.sin(tour*.027), y=.5+5.3*Math.cos(tour*.057)
+      const limit=cameraBounds(width/pixelsHigh,1,0)
+      const x=Math.min(35,limit.right*.88)*Math.sin(tour*.027), y=homeY+.65*Math.cos(tour*.057)
       focus.set(x,y)
       rotate(6*Math.sin(tour*.049))
     }else if(following){
@@ -238,14 +244,17 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   }
   function restore(saved:Snapshot['camera']){
     if(saved.mode==='gus')return // A legacy follow camera should never reveal a resident.
+    if(ui.playing && saved.mode==='habitat')searchView=saved
     ui.select(saved.mode)
     revision=ui.revision
-    adjust(saved.zoom)
+    adjust(saved.mode==='ambient'?1:saved.zoom)
     rotate(saved.turn)
     tour=saved.tour
     focus.set(saved.x,saved.y)
     zoom=target
     yaw=MathUtils.degToRad(turn)
+    gaze.set(0,0)
+    pointer.set(0,0)
     update(0)
     pan.copy(focus)
     update(0)

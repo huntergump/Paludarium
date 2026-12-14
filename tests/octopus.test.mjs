@@ -16,6 +16,8 @@ import { makeUniforms } from '../src/world/space.ts'
 import { SwimSpace } from '../src/world/swim.ts'
 import { hardscape } from '../src/world/terrain.ts'
 import { frameCamera } from '../src/world/view.ts'
+import { searchFrame } from '../src/seek.ts'
+import { radii } from '../src/world/armContacts.ts'
 
 const layout=habitat(),surfaces=new FlightSurfaces(),water=new SwimSpace(layout)
 for(let x=-60;x<60;x+=10){
@@ -53,7 +55,7 @@ for(const site of ['pool','shelf']){
     model.update()
     const paths=model.arms.paths
     assert.equal(paths.length,8)
-    assert.ok(paths[0].at(-1).clone().add(o.position).distanceTo(o.target)<.001)
+    assert.ok(paths[0].at(-1).clone().applyQuaternion(o.tilt).add(o.position).distanceTo(o.target)<.001)
     assert.ok(paths.every(path=>path.every(p=>Number.isFinite(p.length()) && p.length()<3.25)))
     assert.ok(o.snapshot().cooldown>100)
     for(let i=0;i<16;i++)o.update(.05,false)
@@ -112,6 +114,72 @@ test('a day includes real land travel, renewable meals, litter removal, play and
   assert.equal(copy.hunger.value,saved.hunger)
   copy.restore(saved,240)
   assert.ok(copy.reef.beds.every(b=>!b.regrow))
+})
+
+test('the dry waterfall ledge supports the mantle and stationary grips on the way up and down',()=>{
+  const {o,reef}=make()
+  const bank=shore.banks.find(b=>Math.abs(b.point.x+6.69)<.02)
+  const trip=reef.climb(o.position,bank,1.16,.48)
+  assert.ok(trip && trip.walk.length>20)
+  const model=octopusModel(o,makeUniforms(new Texture(),new Texture()))
+  o.position.copy(trip.path.at(-1))
+  o.go('shore',[o.position.clone()],trip.walk)
+  const {paths,grips}=model.arms
+  const sample=new Vector3(),last=grips.map(()=>new Vector3())
+  let up=0,down=0,held=0,top=0,minRock=1,minArms=1
+  for(let frame=0;frame<480;frame++){
+    o.update(.05,false)
+    model.update()
+    top=Math.max(top,o.position.y)
+    assert.ok(sight.field.distance(o.position)>.41)
+    for(let i=0;i<paths.length;i++){
+      const grip=grips[i]
+      if(grip.planted){
+        sample.copy(paths[i].at(-1)).applyQuaternion(o.tilt).add(o.position)
+        assert.ok(sample.distanceTo(grip.point)<.001)
+        assert.ok(Math.abs(sight.field.distance(sample))<.014)
+        if(sample.distanceTo(last[i])<.001 && o.velocity.length()>.3){
+          held++
+          if(o.position.y>0 && o.velocity.y>.3)up++
+          if(o.position.y>0 && o.velocity.y<-.3)down++
+        }
+        last[i].copy(sample)
+      }
+      for(let k=5;k<paths[i].length;k++){
+        const p=paths[i][k]
+        sample.copy(p).applyQuaternion(o.tilt).add(o.position)
+        minRock=Math.min(minRock,sight.field.distance(sample,.25)-radii[k])
+        for(let j=i+1;j<paths.length;j++)for(let l=5;l<paths[j].length;l++){
+          minArms=Math.min(minArms,p.distanceTo(paths[j][l])-radii[k]-radii[l])
+        }
+      }
+    }
+  }
+  assert.ok(top>2.5 && o.position.y<0)
+  assert.ok(held>250 && up>90 && down>90)
+  assert.ok(minRock>=-.001 && minArms>=-.001)
+})
+
+test('each round uses a fresh full-width habitat view with the hiding spot in sight',()=>{
+  const {reef}=make()
+  const rand=randomSource(713),lens=new PerspectiveCamera(50,1,.35,115)
+  for(const [width,height] of [[1280,800],[3440,1240],[390,845]]){
+    let previous
+    const frames=new Set()
+    for(let i=0;i<8;i++){
+      const {point,camera}=searchFrame(reef,width,height,previous,rand)
+      assert.equal(camera.zoom,1)
+      assert.equal(camera.mode,'habitat')
+      frames.add(camera.x)
+      frameCamera(lens,width,height,camera.x,camera.y,camera.turn*Math.PI/180)
+      const screen=point.clone().project(lens)
+      assert.ok(Math.abs(screen.x)<.85 && screen.y>-.78 && screen.y<-.33)
+      assert.ok(!sight.blocked(lens.position,point))
+      if(previous)assert.ok(point.distanceTo(previous)>=2)
+      previous=point
+    }
+    assert.ok(frames.size>4)
+  }
 })
 
 test('hide and seek has visible, escapable spots and no permanent follow or forced loss',()=>{

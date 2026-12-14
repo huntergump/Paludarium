@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Texture, Vector3 } from 'three'
 import { bed, fall, habitat, lips, randomSource } from '../src/world/habitat.ts'
-import { Shore } from '../src/world/shore.ts'
+import { frogScale, Shore } from '../src/world/shore.ts'
 import { Bullfrog } from '../src/world/bullfrog.ts'
 import { frogModel } from '../src/world/frogModel.ts'
 import { makeUniforms } from '../src/world/space.ts'
@@ -252,7 +252,7 @@ test('Gus uses measured dry surfaces, reaches mud across the habitat and stays c
     const {x,y,z}=bank.point
     const floor=surfaces.cast(bank.point,new Vector3(x,0,z),0,true)
     assert.ok(floor && ['stone','wood'].includes(floor.kind))
-    assert.ok(Math.abs(y-floor.point.y-.374)<.001)
+    assert.ok(Math.abs(y-floor.point.y-.374*frogScale)<.001)
     const f=new Bullfrog(pop,shore,()=>{},randomSource(1))
     f.restore({...f.snapshot(),spot:[x,z,0]},0)
     for(let i=0;i<3;i++)f.disturb('tap')

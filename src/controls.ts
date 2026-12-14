@@ -89,7 +89,7 @@ export function controls(clock:HabitatClock) {
     all(attr).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===value)))
   }
   function select(value:CameraMode){
-    if(state.playing && value!=='aquarium' && value!=='manual')return
+    if(state.playing && value!=='habitat' && value!=='aquarium' && value!=='manual')return
     camera=value
     revision++
     active('view',camera)

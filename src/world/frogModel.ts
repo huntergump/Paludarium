@@ -5,6 +5,7 @@ import {
 import { MeshData, sweep, V } from './mesh.ts'
 import { atmosphere, type Uniforms } from './space.ts'
 import { silt } from './silt.ts'
+import { frogScale } from './shore.ts'
 import type { Bullfrog } from './bullfrog.ts'
 
 // All dimensions in decimetres, +Z towards the nose, origin at the ribs.
@@ -257,7 +258,7 @@ function footing(frog:Bullfrog,hind:boolean,s:number,heading:number){
         best=score
         orientation=angle
         anchor.copy(pad)
-        anchor.y=base+.04
+        anchor.y=base+.04/frogScale
       }
     }
     if(best<=tuck+.2)break
@@ -333,8 +334,8 @@ function leg(parent:Group,material:ShaderMaterial,s:number,hind:boolean){
     }
     if(contact && planted){
       // Keep planted feet still in world space during a lunge or crouch.
-      target.copy(contact.anchor).applyAxisAngle(up,bankYaw).add(frog.bank)
-        .sub(frog.position).applyAxisAngle(up,-frog.yaw).applyAxisAngle(across,-frog.pitch)
+      target.copy(contact.anchor).applyAxisAngle(up,bankYaw).multiplyScalar(frogScale).add(frog.bank)
+        .sub(frog.position).divideScalar(frogScale).applyAxisAngle(up,-frog.yaw).applyAxisAngle(across,-frog.pitch)
       bend.y+=(target.y-end.y)*planted*.54
       end.lerp(target,planted)
       const delta=contact.orientation+bankYaw-frog.yaw-yaw
@@ -402,6 +403,7 @@ function tongueMesh(parent:Group,mat:ShaderMaterial){
 export function frogModel(frog:Bullfrog,uniforms:Uniforms){
   const group=new Group(),root=new Group(),head=new Group(),upper=new Group()
   group.name='Grandpa Gus'
+  root.scale.setScalar(frogScale)
   group.add(root)
   root.add(head)
   head.position.set(0,.11,.02)

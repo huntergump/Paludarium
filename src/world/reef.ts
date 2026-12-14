@@ -5,7 +5,8 @@ import type { Rest, Shore } from './shore.ts'
 import type { Sight } from './sight.ts'
 
 export type Mussels={point:Vector3,normal:Vector3,node:Vector3,regrow:number}
-export type Trip={path:Vector3[],walk:Vector3[]}
+export type Step={point:Vector3,normal:Vector3}
+export type Trip={path:Vector3[],walk:Step[]}
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 export const facing=(yaw:number)=>V(Math.sin(yaw),0,Math.cos(yaw))
 export const den=V(burrow[0],bed(...burrow)+.3,burrow[1])
@@ -62,19 +63,30 @@ export class Reef {
       if(!this.nav.space.obstacle(node,.56) && !this.nav.space.solid(node.clone().setY(-.45),.52))break
     }
     if(d>=6.1)return
-    const walk:Vector3[]=[]
+    const walk:Step[]=[]
+    const field=this.sight.field
     let last=node
-    for(let i=0;i<=24;i++){
-      const theta=i*Math.PI/48
-      const ray=inside.clone().addScaledVector(out,d*Math.cos(theta))
-      ray.y+=(top.y+1.1)*Math.sin(theta)
-      const hit=this.sight.contact(ray,inside)
-      if(!hit)continue
-      const p=hit.point.addScaledVector(hit.normal,.34)
+    const probe=new Vector3()
+    for(let i=0;i<=48;i++){
+      const theta=i*Math.PI/96
+      const ray=inside.clone().addScaledVector(out,(d+.68)*Math.cos(theta))
+      ray.y+=(top.y+1.84)*Math.sin(theta)
+      const hit=field.sweep(ray,inside,.46)
+      if(!hit){if(walk.length)return;continue}
+      const {point:p,normal}=hit
       if(p.clone().sub(top).dot(out)<stop)break
-      if(last.distanceTo(p)<.115)continue
-      if(p.y>top.y+.63 || this.sight.blocked(last,p))return
-      walk.push(p)
+      const distance=last.distanceTo(p)
+      if(distance<.062)continue
+      if(p.y>top.y+.7 || normal.y<-.54 || (walk.length && distance>.63))return
+      // Check the entire chord, plus room above it for the tilted mantle.
+      for(let step=0;step<=distance+.07;step+=.07){
+        const u=Math.min(1,step/distance)
+        probe.lerpVectors(last,p,u)
+        if(field.distance(probe)<.414)return
+        probe.addScaledVector(walk.at(-1)?.normal??normal,.36*(1-u)).addScaledVector(normal,.36*u)
+        if(field.distance(probe)<.555)return
+      }
+      walk.push(hit)
       last=p
     }
     if(!walk.length || last.y<.12 || last.distanceTo(top)>Math.max(1,stop+.69))return

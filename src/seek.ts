@@ -1,7 +1,30 @@
 import { MathUtils, PerspectiveCamera, Vector3, type Raycaster } from 'three'
 import type { controls } from './controls'
 import type { Octopus } from './world/octopus'
-import { frameCamera, type viewpoint } from './world/view'
+import { cameraBounds, frameCamera, homeY, type viewpoint } from './world/view.ts'
+import type { Reef } from './world/reef.ts'
+
+// Pick the panorama first. Sample the water in that exact projection so
+// the search starts wide and the camera gives no clue where to look.
+export function searchFrame(reef:Reef,w:number,h:number,previous?:Vector3,random=Math.random){
+  const lens=new PerspectiveCamera(50,1,.35,115)
+  const max=Math.min(7,cameraBounds(w/h,1,0).maxTurn)
+  for(let attempt=0;attempt<6;attempt++){
+    const turn=(2*random()-1)*max
+    const {left,right}=cameraBounds(w/h,1,turn)
+    const x=MathUtils.clamp((2*random()-1)*26,left,right)
+    frameCamera(lens,w,h,x,homeY,MathUtils.degToRad(turn))
+    for(let i=0;i<30;i++){
+      const u=(random()-.5)*1.68,v=-.34-.43*random()
+      if(Math.abs(u)*w<480 && (1+v)*h<226)continue
+      const hit=reef.hide(lens.position,new Vector3(u,v,1).unproject(lens))
+      if(!hit)continue
+      const p=hit.point
+      if(p.z< -6.4 || p.z>5.3 || p.y> -1.12 || p.y< -6.05 || (previous && previous.distanceTo(p)<2))continue
+      return {...hit,camera:{mode:'habitat' as const,x,y:homeY,zoom:1,turn,tour:0}}
+    }
+  }
+}
 
 export function hideAndSeek(o:Octopus,ui:ReturnType<typeof controls>,view:ReturnType<typeof viewpoint>){
   const element=(id:string)=>document.getElementById(id)!
@@ -12,20 +35,6 @@ export function hideAndSeek(o:Octopus,ui:ReturnType<typeof controls>,view:Return
   let time=0,spot:Vector3
   let previous:ReturnType<typeof view.snapshot>
   const label=(text:string)=>{if(round.textContent!==text)round.textContent=text}
-
-  function hidingSpot(){
-    const lens=new PerspectiveCamera(50,1,.35,115)
-    frameCamera(lens,canvas.clientWidth,canvas.clientHeight,0,-3.45,0,2.32)
-    for(let i=0;i<75;i++){
-      const x=(Math.random()-.5)*1.58,y=(Math.random()-.5)*1.14
-      const ray=new Vector3(x,y,1).unproject(lens)
-      const p=o.reef.hide(lens.position,ray)
-      if(!p)continue
-      const {point}=p
-      if(point.z> -6.4 && point.z<5.3 && point.y< -1.12 && point.y> -6.05 && (!spot || spot.distanceTo(point)>1.4))return p
-    }
-    return null
-  }
 
   element('play').onclick=()=>{
     if(ui.paused || ui.playing)return
@@ -83,11 +92,11 @@ export function hideAndSeek(o:Octopus,ui:ReturnType<typeof controls>,view:Return
       label('No peeking…')
       cloud.style.opacity=String(MathUtils.smoothstep(time,0,.38)*(1-MathUtils.smoothstep(time,1.75,2.24)))
       if(time>=.4 && o.act!=='hide'){
-        const p=hidingSpot()
+        const p=searchFrame(o.reef,canvas.clientWidth,canvas.clientHeight,spot)
         if(!p){ui.cancelGame();return}
         spot=p.point
         o.hideAt(spot,p.cover)
-        view.restore({mode:'aquarium',x:0,y:-3.45,zoom:2.32,turn:0,tour:0})
+        view.restore(p.camera)
       }
       if(time<2.24)return
       cloud.hidden=true

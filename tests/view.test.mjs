@@ -37,6 +37,18 @@ test('inspection is transient, left-click only interacts, and gestures never pok
     view.update(1)
   }
   const home=view.snapshot()
+  view.restore({...home,mode:'ambient',zoom:1.62})
+  assert.equal(view.camera.zoom,1)
+  ui.playing=true
+  const randomView={...home,x:13,turn:4}
+  view.restore(randomView)
+  ui.select('aquarium')
+  view.update(1)
+  ui.select('habitat')
+  view.update(1)
+  assert.deepEqual(view.snapshot(),randomView)
+  ui.playing=false
+  view.restore(home)
   view.restore({...home,mode:'gus',zoom:5})
   assert.equal(ui.camera,'habitat')
   pointer(0)

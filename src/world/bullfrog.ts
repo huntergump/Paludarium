@@ -1,5 +1,5 @@
 import { Euler, MathUtils, Vector3 } from 'three'
-import { leap, type Rest, type Shore } from './shore.ts'
+import { frogScale, leap, type Rest, type Shore } from './shore.ts'
 import { Hunger } from './hunger.ts'
 import { Speech } from './speech.ts'
 import type { Fly, FlyPopulation } from './flies.ts'
@@ -100,10 +100,10 @@ export class Bullfrog {
   }
   // Local height under a foot, relative to the torso at rest on this bank.
   supportAt(x:number,z:number){
-    const origin=new Vector3(x,.16,z).applyAxisAngle(up,this.bankYaw).add(this.bank)
+    const origin=new Vector3(x*frogScale,.16,z*frogScale).applyAxisAngle(up,this.bankYaw).add(this.bank)
     const below=origin.clone().addScaledVector(up,-.97)
     const hit=this.shore.surfaces.cast(origin,below,0,true)
-    if(hit && hit.normal.y>.38)return hit.point.y-this.bank.y
+    if(hit && hit.normal.y>.38)return (hit.point.y-this.bank.y)/frogScale
   }
   get hunting(){return this.strikeTime<1.65}
   get status(){
@@ -358,7 +358,7 @@ export class Bullfrog {
     this.mouth.set(0,.035,.76).applyAxisAngle(up,this.turn)
     this.mouth.y+=.11+.012*this.breath+.038*this.throat
     this.mouth.z+=.02
-    this.mouth.applyEuler(this.rotation).add(this.position)
+    this.mouth.multiplyScalar(frogScale).applyEuler(this.rotation).add(this.position)
   }
 
   private hunt(){

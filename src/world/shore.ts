@@ -12,7 +12,9 @@ export type Rest = {
   node:Vector3
 }
 const radius=.84
-const surface=-.313
+// About 15 cm from snout to rump. Keep the swim planner's safety margin.
+export const frogScale=.86
+const surface=-.313*frogScale
 const depth=-2.15
 const footprint=[[0,.59],[0,-.59],[.56,0],[-.56,0],[.45,-.42],[-.45,-.42]]
 
@@ -74,7 +76,7 @@ export class Shore {
       if(!side || Math.abs(side.point.y-center.point.y)>.24 || side.normal.y<.6)return
     }
     const point=center.point.clone()
-    point.y+=.374
+    point.y+=.374*frogScale
     // Avoid settling inside a plant or behind a solid wall of leaves.
     if(this.surfaces.cast(point,new Vector3(x,point.y+.53,z),0))return
     let open=0

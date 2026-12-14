@@ -3,11 +3,11 @@ import {
   Matrix4, Mesh, Sphere, Vector3, type ShaderMaterial,
 } from 'three'
 import { V, MeshData } from './mesh.ts'
-import { bed } from './habitat.ts'
+import { ArmContacts, radii, segments } from './armContacts.ts'
 import { rimStone } from './reef.ts'
 import type { Octopus } from './octopus.ts'
 
-const segments=36, sides=12, arms=8
+const sides=12, arms=8
 const tau=2*Math.PI
 const {sin,cos}=Math
 const up=V(0,1,0)
@@ -62,17 +62,21 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
   membrane.boundingSphere=g.boundingSphere
   root.add(new Mesh(membrane,material))
 
-  const trail=new Vector3(),dir=new Vector3(),from=new Vector3(),to=new Vector3(),tip=new Vector3()
+  const contacts=new ArmContacts()
+  const trail=new Vector3(),dir=new Vector3(),from=new Vector3(),tip=new Vector3()
   const elbow=new Vector3(),free=new Vector3()
   const axial=new Vector3(),across=new Vector3(),down=new Vector3(),point=new Vector3(),radial=new Vector3()
   const transform=new Matrix4()
+  let lastTime=-1
   function update(bob:number){
     const t=o.time
+    if(lastTime===t)return
+    lastTime=t
     const speed=o.velocity.length()
-    const land=smooth(o.position.y,-.76,.14)
+    const land=o.grip
     const swim=smooth(speed,.07,2)*(1-land)
     const rest=o.act==='sleep'?1:o.act==='hide'?.95:o.camo*.38
-    trail.copy(o.velocity).normalize().negate()
+    trail.copy(o.velocity).applyQuaternion(o.inverseTilt).normalize().negate()
     let index=0,instance=0
     for(let i=0;i<arms;i++){
       const arm=paths[i],phase=2.41*i,angle=(i+.5)*tau/arms+o.yaw
@@ -81,17 +85,17 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
       const rake=(i===0 || i===7)?smooth(o.digging,0,.64)*(1-smooth(o.digging,1.95,2.87)):0
       const reach=rake || (holding?1:i===0?o.reach:0),wave=i===1?o.wave:0
       const sign=i<4?1:-1
-      const step=sin(o.stride+phase)
+      contacts.actions[i]=Math.max(reach,wave*.98)
       const length=(2.52+.21*cos(phase))*(1-.42*rest)
       const curl=4.72+1.3*sin(t*1.14+phase)
       const toss=.76*sin(phase+t*.85)
       arm[0].set(x*.158,bob-.045,z*.158)
       tip.subVectors(o.target,o.position)
       if(rake)rimStone(sign,o.rubble,tip).sub(o.position)
+      tip.applyQuaternion(o.inverseTilt)
       if(holding)tip.lerp(point.set(.11,-.22,.22).applyAxisAngle(up,o.yaw),1-o.reach)
       elbow.set(Math.cos(o.yaw),0,-Math.sin(o.yaw))
       free.copy(arm[0])
-      let floor=-Infinity
       for(let k=1;k<=segments;k++){
         const u=k/segments
         // Integrate tangent angles, so a coiling tip shortens the arm's
@@ -116,7 +120,6 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
           dir.lerp(radial.set(cos(bend),sin(bend),.24).applyAxisAngle(up,o.yaw),wave)
         }
         const p=arm[k].copy(free).addScaledVector(dir.normalize(),length/segments)
-        if(land)p.addScaledVector(o.velocity,-land*.009*step)
         free.copy(p)
         if(reach){
           // The final ring lands on the exact world target, regardless of
@@ -129,30 +132,27 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
           point.addScaledVector(elbow,arc*sign*((high?.79:rake?.35:.42)+.16*Math.sin(t*8-u*5)*(1-reach)))
           p.lerp(point,reach)
         }
-        if(reach<.96){
-          const wx=p.x+o.position.x,wz=p.z+o.position.z
-          if(land && k%3===1){
-            from.set(wx,o.position.y+.54,wz)
-            to.set(wx,-.05,wz)
-            const hit=o.reef.shore.surfaces.cast(from,to,0,true)
-            floor=hit?.point.y??-Infinity
-          }
-          const lift=land*Math.max(0,step)*.11*sin(Math.PI*u)*smooth(speed,0,.5)
-          const support=Math.max(bed(wx,wz),floor)-o.position.y+.11*(1-u)+lift
-          p.y=Math.max(p.y,Math.min(support,arm[k-1].y+.07))
-          if(land && !reach && !wave)free.y=p.y
-        }
       }
+    }
 
+    contacts.solve(o,paths)
+    for(let i=0;i<arms;i++){
+      const arm=paths[i],angle=(i+.5)*tau/arms+o.yaw
       // Parallel transport the sucker side around the bend. Keep all
       // eight tubes in one dynamic buffer and both rows in one draw.
-      across.set(z,0,-x)
+      across.set(cos(angle),0,-sin(angle))
+      const grip=contacts.grips[i]
+      const inward=elbow.copy(grip.normal).applyQuaternion(o.inverseTilt).negate()
       for(let k=0;k<=segments;k++){
         const u=k/segments,p=arm[k]
         axial.subVectors(arm[Math.min(k+1,segments)],arm[Math.max(0,k-1)]).normalize()
+        if(grip.strength && u>.56){
+          dir.crossVectors(axial,inward)
+          if(dir.lengthSq()>.04)across.lerp(dir.normalize(),grip.strength*smooth(u,.56,.87))
+        }
         across.addScaledVector(axial,-across.dot(axial)).normalize()
         down.crossVectors(across,axial).normalize()
-        const r=.122*Math.pow(1-u,.81)+.005
+        const r=radii[k]
         for(let j=0;j<sides;j++){
           const a=tau*j/sides
           radial.copy(down).multiplyScalar(cos(a)).addScaledVector(across,sin(a))
@@ -180,5 +180,5 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
     membrane.computeVertexNormals()
     positions.needsUpdate=normal.needsUpdate=cups.instanceMatrix.needsUpdate=true
   }
-  return {update,paths}
+  return {update,paths,grips:contacts.grips}
 }

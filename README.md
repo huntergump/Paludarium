@@ -2,7 +2,7 @@
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, and Octa, an algae octopus with a weakness for practical jokes.
 
-[Octa](docs/octa.jpg) · [Octa sneaking up on Gus](docs/octa-and-gus.jpg)
+[Octa](docs/octa.jpg) · [Climbing beside the waterfall](docs/octa-climb.jpg) · [Octa sneaking up on Gus](docs/octa-and-gus.jpg)
 
 [Grandpa Gus](docs/gus.jpg) · [Gus afloat](docs/gus-floating.jpg) · [Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
 
@@ -35,7 +35,7 @@ Consider letting several people care for the same habitat from separate accounts
 ## Explore
 
 - Tap or left-click Octa for a high eight. Right-click or long-press her to inspect her activity, hunger, fun, mood and streak of unseen pokes. She starts in open water in a new habitat and explores during daylight.
-- Choose **Play hide & seek** on her card. After the screen goes dark, find and tap Octa within 25 seconds. You can pan and zoom, or press **2** to return to the aquarium view. **Esc** cancels without scoring. A completed round reveals her and shows the running score.
+- Choose **Play hide & seek** on her card. After the screen goes dark, find and tap Octa within 25 seconds. Each round starts with a random 1× Habitat view. Pan and zoom to search, then press **1** to return to that round’s starting view. **Esc** cancels without scoring. A completed round reveals her and shows the running score.
 
 - Once you spot Gus, **right-click** him or touch and hold for half a second to inspect him at 5×. His activity, daily catch count, hunger and crankiness appear only during inspection. **Esc**, the close button or a right-click elsewhere returns to the previous view. Inspection ends when you pan, orbit or change zoom.
 - **Left-click** or tap Gus to poke him. He dives and gains 40 points of crankiness. At 100% he buries himself in a reachable mud hole for about 40 seconds. Choose **Dusk** or **Night** for his three-part call. Watch his eyes when he swallows.
@@ -43,7 +43,7 @@ Consider letting several people care for the same habitat from separate accounts
 - Watch for [comic speech bubbles](docs/gus-and-fly.jpg) when Gus gets poked or strikes at a fly. The fly that gets away has a comeback. When Gus is well fed and calm, an occasional “...” is all he has to say.
 - Drag horizontally to travel along the glass. Drag vertically to look up into the canopy or down toward the sand.
 - Scroll or pinch to zoom from 1× to 5×. Shift-drag or right-drag to turn the view. The settings panel also has angle and zoom sliders.
-- Press **1** for Habitat, **2** for Aquarium or **3** for Ambient. The tour hides the controls after a few seconds. Move the pointer to reveal them, drag to take control or press **Esc** to return home.
+- Press **1** for Habitat, **2** for Aquarium or **3** for Ambient. The 1× Ambient tour hides the controls after a few seconds. Move the pointer to reveal them, drag to take control or press **Esc** to return home.
 - Press **P** or enable **Show swim paths** in **Settings → Swim lab**. Amber (5.2 cm) and Coral (8 cm) are diagnostic markers. **Follow** tracks a marker and **Seek cover** asks it to find a reachable hiding spot. The dotted line shows the remaining route. The visibility label describes the view from the other marker. The camera can still see a hidden marker.
 - Tap underwater to release bubbles or touch the surface to generate waves. In Aquarium view, click one of the three loose stones on the central sandy patch to roll it. Three more are scattered along the banks.
 - Sound defaults to on. If the browser blocks autoplay, click or tap the habitat to start playback. Press **M** to mute or unmute, **F** for fullscreen or **Space** with the scene focused to pause. Pan past the falls to hear the stereo position change, dive for a muffled mix or zoom toward a flying insect to hear a faint buzz.
@@ -63,6 +63,7 @@ The canvas fills the browser viewport. The camera and pointer controls use the s
 ## Octa
 
 - Eight individually posed arms share one dynamic mesh with a web at the base and two rows of instanced suckers. The arms trail during a swim, brace on the shoreline, curl and reach for world-space targets. The mantle pumps and grows branching tufts. Pigment shifts by mood and can blend with rock, moss or bark.
+- On climbs the body tilts away from the rock. The arm solver plants staggered grips on the rendered triangles, turns the sucker rows toward the surface and separates the tapered arms beyond their shared web. Soft foliage can still brush through them.
 - Octa uses the swim planner and samples solid surfaces for climbs. A prank needs a route behind Gus, a clear reach and time out of his sight. A sustained look breaks the streak. Contact triggers Gus's usual dive and crankiness. Successful attempts are spaced at least 145 seconds apart.
 - Between pranks she bats loose pebbles, harvests mussels that regrow after 215 active seconds and carries shells away from the den. At dusk she sweeps gravel aside at the entrance. She leaves again at dawn.
 - Saves include a safe return point, meters, scores, meals, mussel regrowth and the prank cooldown. A shore excursion resumes in nearby water. Games and limb poses are temporary. The food jar puzzle is reserved for phase two.
