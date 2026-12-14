@@ -23,7 +23,7 @@ export async function account():Promise<Account|null>{
     await Promise.all([loadClerkJSScript(scripts),loadClerkUIScript(scripts)])
     const {Clerk:clerk,__internal_ClerkUICtor:ClerkUI}=window as unknown as ClerkWindow
     await clerk.load({
-      ui:{ClerkUI},afterSignOutUrl:'/',
+      ui:{ClerkUI},afterSignOutUrl:'/',telemetry:false,
       appearance:{variables:{colorPrimary:'#1a5949',fontFamily:'Manrope, sans-serif',borderRadius:'1rem'}},
     })
     const id=clerk.session?.id
