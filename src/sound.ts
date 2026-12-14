@@ -79,7 +79,7 @@ export function soundscape(ctx:BaseAudioContext){
   }
   // Share one buffer, with staggered offsets so each drop has its own spray.
   const water=waterfall(ctx)
-  const waterfallGain=.2 // About -14 dB across all five overlapping sources.
+  const waterfallGain=10**(-7/20) // -7 dB across all five overlapping sources.
   const drops=ear.drops.map((drop,i)=>({
     drop, ...loop(water,i*water.duration/ear.drops.length),
   }))
