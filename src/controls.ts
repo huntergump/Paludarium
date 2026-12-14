@@ -3,7 +3,17 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'
+export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'fly'
+
+const bios={
+  gus:'A grumpy bullfrog who guards his peace and counts every fly. Just don’t call it a competition.',
+  gandalf:'A shy old chameleon trying to out-eat Gus without being spotted. A blush can spoil his best streak.',
+  octa:'A mischievous algae octopus. She sneaks up on friends, solves food jars and hunts shrimp when hungry.',
+  vlad:'A smug vampire crab. He recruits spies and steals shells for the west bank.',
+  carmilla:'A patient vampire crab. She sets ambushes for Vlad and takes his shells east.',
+  fly:'A restless shoreline fly. A sunny leaf makes a fine landing pad, unless Gus or Gandalf is watching.',
+  shrimp:'',
+}
 
 export function controls(clock:HabitatClock) {
   const get = <T extends HTMLElement>(selector:string) => document.querySelector<T>(selector)!
@@ -45,6 +55,7 @@ export function controls(clock:HabitatClock) {
   const state = {
     get camera(){return camera},
     get crab(){return camera==='vlad'?0:camera==='carmilla'?1:-1},
+    shrimp:0,fly:0,nextShrimp:()=>{},
     get revision(){return revision},
     get motion() { return motion.checked },
     get paused() { return pause.checked },
@@ -112,10 +123,16 @@ export function controls(clock:HabitatClock) {
     active('view',camera)
     const octa=camera==='octa',gandalf=camera==='gandalf'
     const crab=state.crab>=0
-    inspection.hidden=camera!=='gus' && !octa && !gandalf && !crab
+    const shrimp=camera==='shrimp',fly=camera==='fly'
+    inspection.hidden=!(camera in bios)
     if(!octa)inspection.classList.remove('feeding')
     if(!inspection.hidden){
-      get('.vitals').hidden=crab
+      inspection.scrollTop=0
+      get('#bio').textContent=bios[camera as keyof typeof bios]
+      get('.vitals').hidden=crab || fly
+      get('#shrimp-actions').hidden=!shrimp
+      get('#shrimp-icon').toggleAttribute('hidden',!shrimp)
+      get('#fly-icon').toggleAttribute('hidden',!fly)
       get('#crab-actions').hidden=!crab
       get('#crab-icon').toggleAttribute('hidden',!crab)
       inspection.dataset.crab=crab?camera:''
@@ -124,7 +141,7 @@ export function controls(clock:HabitatClock) {
       get('#octa-actions').hidden=!octa
       get('#gandalf-icon').toggleAttribute('hidden',!gandalf)
       get('#octa-icon').toggleAttribute('hidden',!octa)
-      get('#gus-icon').toggleAttribute('hidden',octa || gandalf || crab)
+      get('#gus-icon').toggleAttribute('hidden',camera!=='gus')
     }
     for(const button of all('view')){
       if(button.dataset.view==='amber'||button.dataset.view==='coral')
@@ -220,7 +237,7 @@ export function controls(clock:HabitatClock) {
       settings.focus()
     }else if(e.key==='Escape' && state.placing)state.cancelJar()
     else if(e.key==='Escape' && state.playing)state.cancelGame()
-    else if(e.key==='Escape' && (camera==='gus'||camera==='octa'||camera==='gandalf'||state.crab>=0))state.dismiss()
+    else if(e.key==='Escape' && !inspection.hidden)state.dismiss()
     else if(e.key==='Escape' && (camera==='ambient'||following()))select('habitat')
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     if (e.key.toLowerCase()==='f' && document.fullscreenEnabled) expand.click()
@@ -231,6 +248,7 @@ export function controls(clock:HabitatClock) {
     if (e.key==='3')select('ambient')
     if (e.key==='4')select('vlad')
     if (e.key==='5')select('carmilla')
+    if (e.key==='6')state.nextShrimp()
     if (e.code==='Space' && !document.activeElement?.matches('button, input')) {
       e.preventDefault()
       pause.click()

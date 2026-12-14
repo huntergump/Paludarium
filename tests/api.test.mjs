@@ -93,6 +93,20 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     }
     assert.deepEqual(await (await put(cookie,4,{...state,gus,octa,gandalf:stone,crabs})).json(),{revision:5})
     assert.deepEqual((await (await get(cookie)).json()).state.crabs,crabs)
+    const recruit={seed:49,role:'recon',team:0,loyalty:83,fear:4,hunger:62,tasks:3,meals:7,
+      spot:[-4,-4.1,6],returning:true,intel:{base:3,defence:[7,-3],route:'tree',trap:{edge:4,t:.8}}}
+    const wild={...recruit,team:-1,role:'wild',returning:false,seed:77,intel:{}}
+    const shrimp=[recruit,wild]
+    for(const invalid of [[recruit,{...recruit,seed:17}],[{...wild,team:0}],
+      [{...recruit,loyalty:101}],[{...recruit,intel:{base:5}}],
+      [1,2,3,4].map(seed=>({...wild,seed}))]){
+      assert.equal((await put(cookie,5,{...state,shrimp:invalid})).status,400)
+    }
+    const crew=crabs.map(c=>({...c,intel:recruit.intel,meals:1,reports:7}))
+    assert.deepEqual(await (await put(cookie,5,{...state,gus,octa,gandalf:stone,crabs:crew,shrimp})).json(),{revision:6})
+    const restored=(await (await get(cookie)).json()).state
+    assert.deepEqual(restored.shrimp,shrimp)
+    assert.deepEqual(restored.crabs,crew)
   assert.deepEqual((await (await get(cookie)).json()).state.gandalf,stone)
   assert.equal((await (await get('')).json()).state,null)
   const { rows } = await db.query("SELECT to_regclass('public.habitats') AS wrong, owner_hash FROM paludarium.habitats")

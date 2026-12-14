@@ -4,7 +4,7 @@ import type { Speech } from './world/speech.ts'
 
 type Bounds={left:number,top:number,right:number,bottom:number}
 type Speaker={
-  name:string
+  name:string|(()=>string)
   speech:Speech
   inspected?:()=>boolean
   anchor:(out:Vector3)=>Vector3
@@ -37,7 +37,7 @@ export function dialogue(sight:Sight){
   const point=new Vector3(),screen=new Vector3()
   const bounds:Bounds[]=[]
 
-  function add(name:string,speech:Speech,anchor:Speaker['anchor'],inspected?:()=>boolean){
+  function add(name:Speaker['name'],speech:Speech,anchor:Speaker['anchor'],inspected?:()=>boolean){
     speakers.push({name,speech,anchor,inspected,width:0,height:0})
   }
 
@@ -57,7 +57,7 @@ export function dialogue(sight:Sight){
     if(bubble.dataset.tone!==speech.tone || bubble.textContent?.trim()!==speech.text){
       bubble.dataset.tone=speech.tone
       bubble.querySelector('span')!.textContent=speech.text
-      bubble.setAttribute('aria-label',speaker.name+' says '+speech.text)
+      bubble.setAttribute('aria-label',(typeof speaker.name==='function'?speaker.name():speaker.name)+' says '+speech.text)
       bubble.hidden=false
       speaker.width=bubble.offsetWidth
       speaker.height=bubble.offsetHeight

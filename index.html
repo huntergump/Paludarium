@@ -71,9 +71,9 @@
               </button>
             </div>
             <div class="crab-views">
-              <span>Shell heist</span>
               <button data-view="vlad" title="Follow Vlad (4)">Vlad <kbd>4</kbd></button>
               <button data-view="carmilla" title="Follow Carmilla (5)">Carmilla <kbd>5</kbd></button>
+              <button data-view="shrimp" title="Follow shrimp (6)">Shrimp <kbd>6</kbd></button>
             </div>
             <label class="row" for="zoom">Zoom <output for="zoom" id="level">1.0×</output></label>
             <input type="range" id="zoom" min="1" max="5" step=".01" value="1" />
@@ -136,11 +136,19 @@
             <path d="M10 17Q17 5 23 10L21 4Q31 5 35 16Q32 19 25 18L21 21H12a6 6 0 1 1 0-6 4 4 0 1 1-5 0M17 15l-3 5 3 4m9-7-4 4 3 3M12 25h19"/>
             <circle cx="28" cy="12" r="3"/><path d="M28 12h.1"/>
           </svg>
+          <svg id="shrimp-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+            <path d="M32 10Q11 1 6 11Q2 17 10 23L6 27L18 26L14 21Q7 14 17 15Q30 19 32 10ZM16 7L15 15M9 9L12 16M5 14L10 17M7 20L11 19M17 16L19 20M21 16L24 20M25 16L29 19M29 9Q23 1 13 3"/>
+            <circle cx="26" cy="11.6" r="1"/>
+          </svg>
+          <svg id="fly-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+            <ellipse cx="18" cy="16" rx="4" ry="9"/><path d="M14 12C0 3 0 30 14 16M22 12C36 3 36 30 22 16M16 8L12 4M20 8L24 4"/>
+          </svg>
           <div><h2 id="resident-name">Grandpa Gus</h2><small id="gus-status"></small></div>
           <button id="dismiss" aria-label="Close inspection" title="Return to previous view (Esc)">
             <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
         </div>
+        <p id="bio"></p>
         <div class="vitals">
           <div class="need" id="hunger">
             <span>Hunger</span><output></output>
@@ -151,10 +159,16 @@
             <div role="meter" aria-labelledby="trait" aria-valuemin="0" aria-valuemax="100"></div>
           </div>
         </div>
+        <div id="shrimp-actions" hidden>
+          <div id="post"><strong></strong><span></span></div>
+          <div id="promotions"><span>Private</span><span>Sergeant</span><span>Officer</span></div>
+          <div id="assignment"></div>
+          <div id="spotters"><button id="commander"></button><button id="next-shrimp">Next shrimp</button></div>
+        </div>
         <div id="crab-actions" hidden>
           <div id="orders"><span id="crab-plan"></span><span id="crab-lane"></span></div>
           <svg id="raid-map" viewBox="0 0 256 91" aria-label="Routes, HQ and last known rival base" role="img"></svg>
-          <div id="raid-key"><span>◆ Trap</span><span>◉ Shell</span><span id="crab-cargo"></span></div>
+          <div id="raid-key"><span>◆ Trap</span><span>◉ Shell</span><span>▲ Crew</span><span id="crab-cargo"></span></div>
           <div id="raid-intel">
             <div><span id="hq-label">Home base</span><strong id="hq-site"></strong></div>
             <div><span>Rival HQ · last seen</span><strong id="rival-site"></strong></div>
@@ -164,6 +178,8 @@
             <tbody><tr><th>Vlad</th><td></td><td></td><td></td><td></td></tr>
               <tr><th>Carmilla</th><td></td><td></td><td></td><td></td></tr></tbody>
           </table>
+          <div id="crew"><button id="recon"></button><button id="defence"></button></div>
+          <div id="field-report"></div>
           <div id="raid-views">
             <button id="watch-hq" aria-pressed="false">View HQ</button>
             <button id="switch-crab">Follow rival</button>

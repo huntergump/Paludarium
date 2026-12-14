@@ -13,7 +13,7 @@ const shell=12,eye=13,glint=14,stripe=15,seed=16
 const ink=0x130e20,ivory=0xffedb7
 const sphere=new SphereGeometry(1,16,11)
 
-function bead(g:MeshData,p:Vector3,size:Vector3,color:number,kind=shell,roll=0){
+export function bead(g:MeshData,p:Vector3,size:Vector3,color:number,kind=shell,roll=0){
   const first=g.xyz.length/3,v=new Vector3()
   for(let i=0;i<sphere.attributes.position.count;i++){
     v.fromBufferAttribute(sphere.attributes.position,i).multiply(size)
@@ -23,7 +23,7 @@ function bead(g:MeshData,p:Vector3,size:Vector3,color:number,kind=shell,roll=0){
   for(const i of sphere.index!.array)g.indices.push(first+i)
 }
 
-function enamel(uniforms:Uniforms){
+export function enamel(uniforms:Uniforms){
   return new ShaderMaterial({
     uniforms,side:DoubleSide,
     vertexShader:`

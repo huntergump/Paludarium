@@ -11,15 +11,17 @@ import { Sight } from '../src/world/sight.ts'
 import { SwimSpace } from '../src/world/swim.ts'
 import { hardscape } from '../src/world/terrain.ts'
 import { CrabPaths, crabTerrain } from '../src/world/crabPaths.ts'
+import { pipe } from '../src/world/shrimp.ts'
+import { pipeGeometry } from '../src/world/shrimpModel.ts'
 
 export const crabPaths=new CrabPaths(),banks=crabTerrain(crabPaths)
-export const layout=habitat(),surfaces=new FlightSurfaces(),water=new SwimSpace(layout,banks.roots)
+export const layout=habitat(),surfaces=new FlightSurfaces(),water=new SwimSpace(layout,[...banks.roots,pipe])
 for(let x=-60;x<60;x+=10){
   surfaces.add(hardscape(layout,x,x+10))
   surfaces.add(garden(layout,x,x+10))
 }
 for(const geometry of [...banks.sections,banks.leaves])surfaces.add(geometry)
-export const shore=new Shore(layout,water,surfaces),sight=new Sight(layout,banks.sections)
+export const shore=new Shore(layout,water,surfaces),sight=new Sight(layout,[...banks.sections,pipeGeometry()])
 export function make(seed=7){
   const flies=new FlyPopulation(layout,surfaces,randomSource(364),shore.banks)
   const gus=new Bullfrog(flies,shore,()=>{},randomSource(seed))

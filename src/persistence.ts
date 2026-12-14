@@ -49,9 +49,11 @@ function signature(state:Snapshot){
   const climber=gandalf && {...gandalf,perch:undefined,left:undefined,leaf:!!gandalf.leaf,
     best:Math.floor(gandalf.best/30),unseen:Math.floor(gandalf.unseen/30),
     hunger:Math.floor(gandalf.hunger/10),embarrassment:Math.floor(gandalf.embarrassment/10)}
-  const crabs=state.crabs?.map(({shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job})=>
-    [shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job==='move'])
-  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,clock.mode,clock.weather,
+  const crabs=state.crabs?.map(({shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job,reports,meals})=>
+    [shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job==='move',reports,meals])
+  const shrimp=state.shrimp?.map(s=>[s.seed,s.team,s.role,s.tasks,s.meals,s.returning,
+    Math.floor(s.loyalty/10),Math.floor(s.hunger/10),s.intel])
+  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,clock.mode,clock.weather,
     clock.mode==='fixed'?clock.hour:null,camera.mode==='manual'?camera:camera.mode])
 }
 

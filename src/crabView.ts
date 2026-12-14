@@ -1,9 +1,10 @@
 import { MathUtils, Vector3 } from 'three'
 import type { controls } from './controls'
 import type { ShellGame } from './world/shellGame'
+import type { Lagoon } from './world/shrimp'
 import { sites } from './world/crabSites'
 
-export function shellView(game:ShellGame,ui:ReturnType<typeof controls>){
+export function shellView(game:ShellGame,ui:ReturnType<typeof controls>,lagoon:Lagoon){
   const map=document.querySelector<SVGSVGElement>('#raid-map')!
   const swap=document.querySelector<HTMLButtonElement>('#switch-crab')!
   const status=document.querySelector('#gus-status')!
@@ -38,6 +39,21 @@ export function shellView(game:ShellGame,ui:ReturnType<typeof controls>){
     const pads=c.bases.map(node=>shape('circle',{cx:'0',cy:'0',r:'2.15',stroke:color,
       fill:'#12251f',transform:'translate('+coords(game.paths.nodes[node])+')'}))
     const trap=shape('path',{d:'M0 -4L4 0 0 4 -4 0Z',stroke:color,fill:'#10201a','stroke-width':'1.6'})
+    const scouts=(['recon','defence'] as const).map(role=>{
+      const marker=shape('path',{d:'M0 -3.5L3.4 2.5H-3.4Z',stroke:color,'stroke-width':'1.4'})
+      const title=document.createElementNS(map.namespaceURI,'title')
+      marker.append(title)
+      return (local:boolean,viewer:number)=>{
+        const seen=game.pair[viewer].intel[role]
+        const member=local?lagoon.crew(i,role):undefined
+        const position=member?.position??(!local && seen?p.set(seen[0],seen[1],0):undefined)
+        marker.setAttribute('visibility',position?'visible':'hidden')
+        if(!position)return
+        marker.setAttribute('fill',local?color:'none')
+        label(title,member?member.name+' · '+role:'Last sighting · '+role)
+        place(marker,position)
+      }
+    })
     const shell=shape('circle',{r:'3',fill:'#ffe292',stroke:'#fffefa'})
     const dot=shape('circle',{r:'4.8',fill:color,stroke:'#17251d'})
     const load=shape('circle',{r:'2.3',fill:'#ffe292',stroke:'#534129'})
@@ -60,9 +76,12 @@ export function shellView(game:ShellGame,ui:ReturnType<typeof controls>){
       load.setAttribute('visibility',c.loot==='none'?'hidden':'visible')
       if(c.loot!=='none')place(load,c.position)
       if(local)place(ring,watching?position:c.position)
-      trap.setAttribute('visibility',c.trap?'visible':'hidden')
+      for(const draw of scouts)draw(local,viewer)
+      const location=local?c.trap:observer.intel.trap
+      trap.setAttribute('visibility',location?'visible':'hidden')
+      trap.setAttribute('fill',local?color:'none')
       shell.setAttribute('visibility',c.drop?'visible':'hidden')
-      if(c.trap)place(trap,game.paths.point(c.trap,p))
+      if(location)place(trap,game.paths.point(location,p))
       if(c.drop)place(shell,game.paths.point(c.drop,p))
       label(cells[4*i],String(c.shells))
       label(cells[4*i+1],String(c.captures))

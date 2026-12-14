@@ -33,7 +33,7 @@ export class Bullfrog {
   private random:()=>number
   private shore:Shore
   private flies:FlyPopulation
-  private ripple:(p:Vector3,power:number)=>void
+  private ripple:(p:Vector3,power:number,entry?:boolean)=>void
   private time=0
   private nextMove=0
   private nextBlink=3
@@ -118,7 +118,7 @@ export class Bullfrog {
     return this.site==='shelf'?'Basking':'Lying in wait'
   }
 
-  constructor(flies:FlyPopulation,shore:Shore,ripple:(p:Vector3,power:number)=>void,random=Math.random){
+  constructor(flies:FlyPopulation,shore:Shore,ripple:(p:Vector3,power:number,entry?:boolean)=>void,random=Math.random){
     this.random=random
     this.shore=shore
     this.flies=flies
@@ -342,7 +342,7 @@ export class Bullfrog {
       if(kind==='bury')this.dust=smooth(t,.47,1)
       if(kind==='emerge')this.dust=1-smooth(t,.06,.58)
     }
-    if((oldY<0)!==(this.position.y<0))this.ripple(this.position,.17)
+    if((oldY<0)!==(this.position.y<0))this.ripple(this.position,.17,oldY>=0)
     if((kind==='dive' && t<=dt/duration) || (kind==='rise' && t>=1))this.ripple(this.position,.095)
     if(t<1)return
     this.legs.shift()

@@ -9,12 +9,43 @@ const count=z.int().check(z.gte(0),z.lte(1e9))
 const edge=z.int().check(z.gte(0),z.lt(edgeCount))
 const station=z.strictObject({edge,t:range(0,1)})
 const site=z.int().check(z.gte(0),z.lt(sites.length))
+const lane=z.enum(['bank','tree','sand','root'])
+const area=range(-60,60)
+const sighting=z.tuple([area,range(-12,0)])
+const report=z.strictObject({
+  base:z.optional(site),route:z.optional(lane),trap:z.optional(station),
+  recon:z.optional(sighting),defence:z.optional(sighting),
+})
+export type Report=z.infer<typeof report>
+const shrimp=z.strictObject({
+  seed:count,team:z.union([z.literal(-1),z.literal(0),z.literal(1)]),
+  role:z.enum(['wild','recon','defence']),tasks:count,meals:count,
+  spot:z.tuple([area,range(-12,0),range(-16,8)]),
+  hunger:range(0,100),fear:range(0,100),loyalty:range(0,100),intel:report,
+  returning:z.boolean(),
+})
+const shoal=z.array(shrimp).check(z.maxLength(7),z.refine(group=>{
+  const roles=new Set(),names=new Set()
+  let wild=0
+  for(const s of group){
+    if(names.has(s.seed) || (s.role==='wild')!==(s.team===-1))return false
+    names.add(s.seed)
+    if(s.team===-1){if(++wild>3)return false}
+    else{
+      const key=s.team+s.role
+      if(roles.has(key))return false
+      roles.add(key)
+    }
+  }
+  return true
+}))
 const sergeant=z.strictObject({
   site:station,goal:station,trap:z.optional(station),drop:z.optional(station),
   base:z.optional(site),known:z.optional(z.union([site,z.literal(-1)])),moves:z.optional(count),
   checked:z.optional(z.int().check(z.gte(0),z.lt(1<<sites.length))),
   job:z.enum(['brief','set','guard','raid','haul','retreat','recover','search','return','intercept','patrol','move','scout']),
-  lane:z.enum(['bank','tree','sand','root']),loot:z.enum(['none','stolen','own','new']),
+  intel:z.optional(report),reports:z.optional(count),meals:z.optional(count),
+  lane,loot:z.enum(['none','stolen','own','new']),
   shells:count,captures:count,tags:count,sprung:count,plan:z.int().check(z.gte(0),z.lte(5)),
   balance:range(-60,60),wait:range(0,10),pause:range(0,6),dive:range(0,4),lastTrap:z.int().check(z.gte(-1),z.lte(16)),
 })
@@ -35,6 +66,7 @@ export const snapshot=z.strictObject({
   settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
   stones:z.array(stone).check(z.length(6)),
   crabs:z.optional(z.tuple([sergeant,sergeant])),
+  shrimp:z.optional(shoal),
   gandalf:z.optional(z.strictObject({
     trail:z.optional(climb),perch:range(0,37),left:z.boolean(),hunger:range(0,100),embarrassment:range(0,100),
     unseen:range(0,1e9),best:range(0,1e9),leaf:range(0,20),

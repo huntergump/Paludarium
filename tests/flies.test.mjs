@@ -85,6 +85,21 @@ test('future prey can be consumed once within reach and is replenished with a fr
 
 const level=ear=>Math.hypot(...ear.drops.map(d=>d.gain))
 
+test('the submerged waterfall carries across the pool, even when zoomed away from shore',()=>{
+  const ear=new ListenerView(),camera=new PerspectiveCamera()
+  const at=(x,y)=>{
+    frameCamera(camera,1440,900,x,y,0,12)
+    ear.update(camera,[])
+    return ear.submergedGain
+  }
+  assert.equal(at(0,5),0)
+  const near=at(fall.x,-4)
+  const far=at(47,-5)
+  assert.ok(near>far && far>.25)
+  assert.ok(ear.submergedPan<0)
+  assert.equal(at(0,5),0)
+})
+
 test('at 5× the whole waterfall stays audible, growing louder toward the pool',()=>{
   const ear=new ListenerView(),camera=new PerspectiveCamera()
   const points=[...lips,[fall.x,0,fall.z]]

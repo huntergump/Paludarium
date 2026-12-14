@@ -3,7 +3,7 @@ import { CrabPaths, type Lane, type Leg, type Station } from './crabPaths.ts'
 import { baseNodes, sites } from './crabSites.ts'
 import type { Sight } from './sight.ts'
 import { Speech } from './speech.ts'
-import type { Snapshot } from '../save.ts'
+import type { Report, Snapshot } from '../save.ts'
 
 const {clamp,damp,smoothstep}=MathUtils
 const plans=['High wire','Low profile','Silent running','Double bluff','Look alive','Fresh supply'] as const
@@ -29,6 +29,9 @@ export class Sergeant {
   // A remembered site can be wrong. A set bit means a site was checked.
   known=0
   checked=0
+  intel:Report={}
+  reports=0
+  meals=0
   readonly position=new Vector3()
   readonly facing=new Quaternion()
   readonly speech=new Speech()
@@ -153,7 +156,7 @@ export class Sergeant {
     this.pause=0
     this.say(this.side<0?'Tactical exit!':'Missed me.')
   }
-  private fall(dt:number,ripple:(p:Vector3)=>void){
+  private fall(dt:number,ripple:(p:Vector3,jump?:boolean)=>void){
     const old=this.dive
     this.dive+=dt
     const t=this.dive,air=this.flight
@@ -163,7 +166,7 @@ export class Sergeant {
     this.position.y=a.y+8*t-49.05*t*t
     if(t>=air){
       this.position.y=-(t-air)*3.68-1.44*(1-Math.exp(-(t-air)*6))
-      if(old<air)ripple(this.position.clone().setY(0))
+      if(old<air)ripple(this.position.clone().setY(0),true)
       if(this.position.y<=b.y+.106){
         Object.assign(this.site,this.paths.station(this.paths.node(this.site)+4))
         this.dive=0
@@ -173,7 +176,7 @@ export class Sergeant {
     }
   }
 
-  step(dt:number,ripple:(p:Vector3)=>void){
+  step(dt:number,ripple:(p:Vector3,jump?:boolean)=>void){
     this.speech.update(dt)
     this.signal=Math.max(0,this.signal-dt)
     this.flinch=Math.max(0,this.flinch-dt)
@@ -216,7 +219,8 @@ export class Sergeant {
   snapshot():Save{
     const {site,goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap}=this
     return {site:{...site},goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap,
-      dive:this.dive,base:this.base,known:this.known,checked:this.checked,moves:this.moves}
+      dive:this.dive,base:this.base,known:this.known,checked:this.checked,moves:this.moves,
+      intel:{...this.intel},reports:this.reports,meals:this.meals}
   }
   restore(save:Save){
     Object.assign(this.site,save.site)
@@ -225,6 +229,9 @@ export class Sergeant {
     this.known=save.known??0
     this.checked=save.checked??0
     this.moves=save.moves??0
+    this.intel=save.intel??{}
+    this.reports=save.reports??0
+    this.meals=save.meals??0
     this.go(save.job,save.goal,save.lane)
     if(this.moving && this.destination<0)this.homeward('retreat')
     const {shells,captures,tags,sprung,trap,drop,loot,plan,wait,pause,balance}=save
@@ -246,11 +253,11 @@ export class ShellGame {
   readonly paths:CrabPaths
   private random:()=>number
   private sight:Sight
-  private ripple:(p:Vector3)=>void
+  private ripple:(p:Vector3,jump?:boolean)=>void
   private point=new Vector3()
   private eye=new Vector3()
   private scan=0
-  constructor(paths:CrabPaths,sight:Sight,ripple:(p:Vector3)=>void,random=Math.random){
+  constructor(paths:CrabPaths,sight:Sight,ripple:(p:Vector3,jump?:boolean)=>void,random=Math.random){
     this.paths=paths
     this.sight=sight
     this.random=random
@@ -266,6 +273,28 @@ export class ShellGame {
     // A dry spell makes the next expedition a chance to re-wet gills.
     const r=this.random()
     return c.balance>16?'sand':r<(c.balance<0?0:.14)?'sand':r<.57?'tree':'bank'
+  }
+  // The same territorial rules and shell recovery apply to a sentry's tag.
+  defend(team:number){
+    const owner=this.pair[team],rival=this.pair[1-team]
+    if(!rival.away || !rival.underwater || rival.dive || rival.job==='retreat')return false
+    this.tag(owner,rival,false)
+    return true
+  }
+  brief(team:number,intel:Report){
+    const c=this.pair[team],foe=this.pair[1-team]
+    c.intel={...intel}
+    c.reports++
+    if(intel.trap)c.lastTrap=intel.trap.edge
+    if(intel.base!==undefined){
+      c.known=intel.base
+      c.checked=0
+    }
+    // Only re-plan an outbound raid. Never interrupt an escape, delivery or dive.
+    if(!c.dive && (c.job==='scout' || c.job==='raid') && c.known>=0){
+      const lane=bridge(c.lane)===c.lastTrap?c.lane==='bank'?'tree':'bank':c.lane
+      c.go('raid',this.paths.station(foe.bases[c.known]),lane)
+    }
   }
   private relocate(c:Sergeant){
     // A captured shell buys a single move. Keep the first move close
@@ -325,6 +354,8 @@ export class ShellGame {
       return
     }
     let lane=this.draw(c)
+    // A reported sentry is a reason to take the bank over the channel.
+    if(lane==='sand' && c.intel.defence!==undefined && c.balance<20)lane='bank'
     if(bridge(lane)===c.lastTrap)lane=lane==='tree'?'bank':'tree'
     // When behind, scout an exposed entrance instead of repeating
     // a failed crossing. A concealed or distant trap stays unknown.
@@ -352,7 +383,7 @@ export class ShellGame {
   private orders(c:Sergeant,foe:Sergeant){
     if(c.drop || (!c.shells && foe.loot!=='stolen')){this.raid(c,foe);return}
     if(!c.trap || this.random()<.18){
-      const edge=bridge(this.draw(c))
+      const edge=bridge(c.intel.route && c.intel.route!=='root'?c.intel.route:this.draw(c))
       const t=.1+.17*this.random()
       c.plan=4
       c.go('set',{edge,t:c.side>0?1-t:t})

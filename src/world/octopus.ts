@@ -13,7 +13,7 @@ import { JarHunt, planJar, type JarSite } from './jarHunt.ts'
 
 type Save=NonNullable<Snapshot['octa']>
 type Stones=ReturnType<typeof pebbles>
-type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'|'jar'
+type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'|'jar'|'shrimp'
 const smooth=MathUtils.smoothstep
 const up=new Vector3(0,1,0)
 const names:Record<Act,string>={
@@ -22,6 +22,7 @@ const names:Record<Act,string>={
   retreat:'Slipping away',ditch:'Hiding the evidence',hide:'Playing hide & seek',
   dig:'Clearing the den',
   jar:'Opening a jar',
+  shrimp:'Reaching for a shrimp',
 }
 
 export const colors={
@@ -106,6 +107,10 @@ export class Octopus {
   get vessel(){return this.hidden?.jar??this.jar}
   private hunt?:JarHunt
   private prank?:Chameleon
+  private nextShrimp=0
+  private prey?:{position:Vector3,velocity:Vector3,alive:boolean,seed:number}
+  private seize?:()=>void
+  private preySeed=0
   get teasing(){return !!this.prank}
   private beak=new Vector3()
   private cameraPoint=new Vector3()
@@ -181,6 +186,7 @@ export class Octopus {
 
   hideAt(p:Vector3,cover:Octopus['cover']){
     if(this.vessel || this.preview)return
+    this.prey=this.seize=undefined
     this.prank=undefined
     this.returnNode.copy(this.back.at(-1)?.point??this.position)
     this.position.copy(p)
@@ -306,6 +312,7 @@ export class Octopus {
   }
 
   private go(act:Act,path:Vector3[],walk:Step[]=[]){
+    this.prey=this.seize=undefined
     this.prank=undefined
     this.act=act
     this.age=this.reach=this.suspicion=0
@@ -384,6 +391,52 @@ export class Octopus {
       return true
     }
     return false
+  }
+
+  // Opportunistic hunt. Do not abandon a prank, a jar or the walk back
+  // down a bank. A shrimp can dodge after the arm commits to its strike.
+  get wantsShrimp(){
+    return this.hunger.value>=43 && this.time>=this.nextShrimp && !this.carrying &&
+      !this.preview && !this.jar && !this.wave && this.position.y<-.45 &&
+      (this.act==='explore' || (this.act==='snack' && !!this.path.length))
+  }
+  huntShrimp(prey:NonNullable<Octopus['prey']>,seize:()=>void){
+    if(!this.wantsShrimp || !prey.alive)return false
+    const p=prey.position,d=this.position.distanceTo(p)
+    if(d>4.3 || this.reef.sight.blocked(this.position,p))return false
+    const end=this.position.clone().lerp(p,d>2.25?1-1.68/d:0)
+    if(!this.reef.nav.space.clear(this.position,end,this.reef.nav.radius))return false
+    this.go('shrimp',d>2.25?[this.position,end]:[])
+    this.prey=prey
+    this.preySeed=prey.seed
+    this.seize=seize
+    this.target.copy(p)
+    this.nextShrimp=this.time+6
+    return true
+  }
+  private snatch(t:number){
+    const prey=this.prey!
+    const live=prey.alive && prey.seed===this.preySeed
+    if(t<.22 && live && this.position.distanceTo(prey.position)<2.36)
+      this.target.copy(prey.position).addScaledVector(prey.velocity,.08)
+    if(t<.22 && (!live || this.position.distanceTo(prey.position)>2.55 ||
+        this.reef.sight.blocked(this.position,this.target))){
+      this.prey=this.seize=undefined
+      this.leave()
+      return
+    }
+    this.reach=smooth(t,.09,.34)*(1-smooth(t,.39,.92))
+    if(t>=.34 && !this.touched){
+      this.touched=true
+      if(live && prey.position.distanceTo(this.target)<.33 && this.position.distanceTo(prey.position)<2.54 &&
+          !this.reef.sight.blocked(this.position,prey.position)){
+        this.seize!()
+        this.hunger.feed(27)
+        this.meals++
+        this.quip('Room service!',.34)
+      }else this.quip('Too quick…')
+    }
+    if(t>=1.02){this.prey=this.seize=undefined;this.leave()}
   }
 
   private bowl(){
@@ -549,6 +602,7 @@ export class Octopus {
     this.age+=dt
     const t=this.age
     switch(this.act){
+      case 'shrimp':this.snatch(t);break
       case 'stalk':
         this.act='poke'
         this.age=0
@@ -659,6 +713,8 @@ export class Octopus {
     if(this.hidden)this.passJar(dt)
     if((this.act==='stalk'||this.act==='poke') && !this.touched)this.watch(dt)
     if(this.hunt && !this.walk.length)this.lookForJar(dt)
+    if(this.act==='shrimp' && this.path.length && this.position.distanceTo(this.prey!.position)<2.12)
+      this.path=[]
     if(this.path.length || this.walk.length)this.move(dt)
     else if(!this.jar)this.idle(dt,evening)
     if(this.jar)this.puzzle(dt)
@@ -666,7 +722,7 @@ export class Octopus {
     const speed=before.sub(this.position).multiplyScalar(-1/dt)
     this.velocity.lerp(speed,1-Math.exp(-dt*6))
     this.orient(dt)
-    const focus=this.act==='poke' || (!this.path.length && (this.act==='bat'||this.act==='snack'))
+    const focus=this.act==='poke' || this.act==='shrimp' || (!this.path.length && (this.act==='bat'||this.act==='snack'))
     const heading=before.copy(focus?this.target:this.velocity)
     if(focus)heading.sub(this.position)
     heading.applyQuaternion(this.inverseTilt)
@@ -675,8 +731,8 @@ export class Octopus {
       (this.grip>.4?this.yaw:.19*Math.sin(this.time*.83)):Math.atan2(heading.x,heading.z)
     const delta=aim-this.yaw
     this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*4))
-    const stealth=this.act==='sleep' || this.act==='poke' || this.act==='stalk' ||
+    const stealth=this.act==='sleep' || this.act==='poke' || this.act==='stalk' || this.act==='shrimp' ||
       this.act==='shore' || (this.act==='retreat' && this.time<this.gleeful)
-    this.camo=MathUtils.damp(this.camo,stealth && !this.wave?1:0,3.8,dt)
+    this.camo=MathUtils.damp(this.camo,stealth && !this.wave?1:this.wantsShrimp?.65:0,3.8,dt)
   }
 }

@@ -11,6 +11,8 @@ export class ListenerView {
   focus=new Vector3()
   private screen=new Vector3()
   underwater=0
+  submergedGain=0
+  submergedPan=0
   readonly drops=cascade.map(position=>({
     position, strength:1-.52*Math.sqrt(position.y/lips[0][1]), gain:0, pan:0,
   }))
@@ -24,6 +26,10 @@ export class ListenerView {
     // The lens shifts vertically. Blend eye and focus height so inspecting
     // the falls from a low angle still sounds like an above-water view.
     this.underwater=1-MathUtils.smoothstep(.75*this.focus.y+.25*camera.position.y,-2.1,.36)
+    // Sound conducted through the pool stays audible outside the lens.
+    const dx=fall.x-this.focus.x
+    this.submergedGain=this.underwater*(.29+.48/(1+(dx/14)**2))
+    this.submergedPan=MathUtils.clamp(dx/23,-.46,.46)
     const z=camera.zoom
     // The headwaters sit well behind the camera's focus plane. Attenuate
     // from the visible ledges, including the lens shift, orbit and zoom.

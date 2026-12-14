@@ -2,7 +2,7 @@
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him. Two tiny vampire crabs, Vlad and Carmilla, are quietly stealing each other's shells.
 
-[Moving HQ](docs/moving-hq.jpg) · [A false lead](docs/scouting.jpg) · [Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
+[A new recruit](docs/shrimp.jpg) · [Coffee break](docs/coffee-break.jpg) · [Moving HQ](docs/moving-hq.jpg) · [A false lead](docs/scouting.jpg) · [Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
 
 [On Lily ledge](docs/lily-ledge.jpg) · [Climbing the falls](docs/rock-climb.jpg) · [Across the cove](docs/land.jpg) · [Gandalf](docs/gandalf.jpg) · [Colour slip](docs/ooops.jpg) · [Stuck on amber](docs/famished.jpg) · [Catching a fly](docs/fly-race.jpg) · [Perch challenge](docs/perch-challenge.jpg) · [Lantern top](docs/lantern.jpg) · [Just a leaf](docs/just-a-leaf.jpg) · [Octa gets away with it](docs/low-fork.jpg)
 
@@ -39,6 +39,7 @@ Consider letting several people care for the same habitat from separate accounts
 ## Explore
 
 - Press **4** for Vlad or **5** for Carmilla, use the Shell heist buttons in camera settings, or right-click or long-press a crab. Choose **View HQ** to watch the basket while its owner is away. Use the two follow buttons to return to the crab or switch sides. Tap a crab for a salute. **Esc** leaves inspection.
+- Press **6** to follow a shrimp. Press it again or choose **Next shrimp** to cycle through the lagoon. Select a named crew member on a crab’s card to follow that recruit directly. Right-click or long-press any resident, including a fly, for a short bio.
 - The map shows the selected crab's base with a solid pennant and the rival's last known base with an outlined pennant. Empty sites fade as the crab checks them. The gold line traces the plan, diamonds mark traps and a gold dot marks a carried or dropped shell.
 - Gandalf starts on the low branch beside the waterfall. Look for him on the stone walls, the mossy banks and the upper branches. Tap him to make him blush. Right-click or long-press him to check his hunger, embarrassment, unseen streak and fly race against Gus.
 - Tap a dot on his climbing map or use the arrows. Blue dots mark rock destinations, pale dots mark branches, and green marks Gandalf. The gold line leads to the selected perch. Select **Sneak to…** to start. The camera follows him along the route and shows the remaining distance on longer trips.
@@ -57,7 +58,7 @@ Consider letting several people care for the same habitat from separate accounts
 - Press **1** for Habitat, **2** for Aquarium or **3** for Ambient. The 1× Ambient tour hides the controls after a few seconds. Move the pointer to reveal them, drag to take control or press **Esc** to return home.
 - Press **P** or enable **Show swim paths** in **Settings → Swim lab**. Amber (5.2 cm) and Coral (8 cm) are diagnostic markers. **Follow** tracks a marker and **Seek cover** asks it to find a reachable hiding spot. The dotted line shows the remaining route. The visibility label describes the view from the other marker. The camera can still see a hidden marker.
 - Tap underwater to release bubbles or touch the surface to generate waves. In Aquarium view, click one of the three loose stones on the central sandy patch to roll it. Three more are scattered along the banks.
-- Sound defaults to on. If the browser blocks autoplay, click or tap the habitat to start playback. Press **M** to mute or unmute, **F** for fullscreen or **Space** with the scene focused to pause. Pan past the falls to hear the stereo position change, dive for a muffled mix or zoom toward a flying insect to hear a faint buzz.
+- Sound defaults to on. If the browser blocks autoplay, click or tap the habitat to start playback. Press **M** to mute or unmute, **F** for fullscreen or **Space** with the scene focused to pause. Pan past the falls to hear the stereo position change. A low, wavering rumble carries through the water even when the falls are off screen. Listen for a splash when Gus or a crab jumps in.
 - With the scene focused, use the arrow keys to pan, **Q** or **E** to turn, **+** or **−** to zoom and **0** to reset.
 - **Settings → World** offers a 12-minute day (default), a fixed lighting time or the device clock. Dawn and dusk are centred at 06:00 and 18:00. Choosing any bottom lighting preset locks that time. Select Cycle or Local to resume changing light.
 - Auto weather alternates 90–320 seconds of clear skies with mist, occasional showers of varying intensity and a gradual clearing. Choose Clear, Mist or Rain to override it. Across the whole canopy, one leaf falls every 45–105 seconds of unpaused time, sometimes outside the current view. Water applies no directional force to swimmers.
@@ -81,7 +82,18 @@ Sergeant Major Vlad wears purple and orange on the west bank. Sergeant Major Car
 - **Defend** the home half of the cove by tagging an intruder or springing a leaf trap. Each defender has one trap slot. The intruder has to go home and leaves any stolen shell where the tag happened. The defender can retrieve it. Only an empty base with no shell left to recover sends its owner out to find a replacement.
 - **Watch** for stalk eyes peering over moss. The crabs scout from cover, use sightlines to chase intruders, remember sprung traps and sometimes take a different route back. Vlad's quicker stride helps him keep up with Carmilla's more defensible bank.
 - **Routes** follow the tops of the modeled boughs, shoreline ledges, roots and seabed. The crabs walk underwater. They can push off a branch, fall and sink to the bottom. Route choices favour about three quarters of their time on land.
-- **Saves** include moves in progress, each crab's last sighting and search progress, positions, orders, cargo, traps, dropped shells and scores. Existing rivals keep their scores and start on their original banks. The match runs while the habitat is active. Interactions with other species are reserved for a later phase.
+- **Saves** include moves in progress, each crab's last sighting and search progress, positions, orders, cargo, traps, dropped shells and scores. The match runs while the habitat is active. Gus and Gandalf occasionally comment on passing crabs but stay out of the rivalry.
+
+## Shrimp crews
+
+Three wild shrimp forage for floating algae and tuck themselves into pockets beside rock and wood. Watch the old pipe near the middle of the pool for new arrivals. Each has a name, colour and shell pattern. A wild shrimp’s fear rises after a scare and eases in cover. Hunger eventually draws it out.
+
+- Each crab can hire one scout and one guard by meeting a wild shrimp. Vacancies draw new wild shrimp through the pipe, up to seven shrimp in total.
+- **Recon** observes the enemy HQ, routes, traps and crew. A scout has to find its commander again to deliver the report. A crab high in the canopy may keep a scout waiting below. The report can redirect a raid, help avoid a trap or inform the next defence. Map triangles mark crew members and diamonds mark traps. Outlines show reported enemy positions, which can go stale.
+- **Defence** guards the underwater crossing. A successful tag turns the intruder back and drops a stolen shell. An opposing crab can catch and eat either recruit. Octa hunts any shrimp when hungry. Tail flips, cover and a quick reaction can save a shrimp. Opposing shrimp stop for a friendly office chat when the coast is clear.
+- **Loyalty** grows with service and encourages bolder outings. Completed reports or tags earn Private after one, Sergeant after three and Officer after six. Each promotion improves speed, sight and reactions. The habitat saves identities, roles, meals, progress and undelivered reports. On reload shrimp choose fresh paths from their saved positions.
+
+For a future phase, Octa may offer a captured shrimp immunity in exchange for a successful prank on Gus.
 
 ## Gandalf
 
