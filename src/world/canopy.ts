@@ -61,7 +61,7 @@ export function canopy({rock,plant,wood,rng}:Garden, islets:XYZ[], crowns:Crown[
   plant('vine',9.63,14.52,-2,3.64)
   plant('palm',9.38,14.49,-2.48,3.68)
   plant('palm',6.85,19.46,-2.2,5.54)
-  plant('fern',5.81,16.8,-.57,4.19)
+  plant('fern',6.4,16.8,-.74,2.95)
   plant('vine',5.66,16.74,-.53,2.72)
   plant('vine',13.8,7.79,1.2,3.4)
   plant('fern',13.36,7.78,1.12,1.72)

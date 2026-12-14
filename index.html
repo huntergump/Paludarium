@@ -152,6 +152,13 @@
             </tbody>
           </table>
           <div id="sneak-label"><span id="sneak-goal">Reach a perch unseen</span><span id="sneak-score"></span></div>
+          <svg id="climb-map" viewBox="0 0 260 56" aria-label="Branch map. Choose a perch with the arrows or tap its dot.">
+            <g id="climb-branches"></g>
+            <polyline id="climb-route" />
+            <g id="climb-stops"></g>
+            <circle id="climb-location" r="3.2" />
+            <circle id="climb-target" r="4.4" />
+          </svg>
           <div id="sneak-buttons">
             <button id="route-prev" aria-label="Previous perch"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
             <button id="sneak"></button>

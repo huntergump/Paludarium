@@ -1,15 +1,9 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import type { Limb } from './habitat.ts'
-import { V } from './mesh.ts'
 
-// Distances along the actual bark sweep, in decimetres.
-export const perches=[
-  {name:'Falls tip',at:1.55},
-  {name:'Low fork',at:4.42},
-  {name:'Fern bend',at:8.57},
-  {name:'High crook',at:11.84},
-]
-const up=V(0,1,0)
+export interface BranchFrame {
+  frame(distance:number,center:Vector3,rotation?:Quaternion):number
+}
 export class Bough {
   private wood:Limb
   private lengths=[0]
@@ -18,10 +12,25 @@ export class Bough {
   private basis=new Matrix4()
   private normal=new Vector3()
 
+  readonly start=new Vector3()
+  readonly end=new Vector3()
+  readonly maxSlope:number
+  readonly minRadius:number
+  get length(){return this.lengths.at(-1)!}
+
   constructor(wood:Limb){
     this.wood=wood
-    for(let i=1;i<wood.points.length;i++)
-      this.lengths.push(this.lengths[i-1]+wood.points[i].distanceTo(wood.points[i-1]))
+    this.minRadius=Math.min(...wood.radii)
+    const {points}=wood
+    let steepest=0
+    for(let i=1;i<points.length;i++){
+      const step=points[i].distanceTo(points[i-1])
+      this.lengths.push(this.lengths[i-1]+step)
+      steepest=Math.max(steepest,Math.abs(points[i].y-points[i-1].y)/step)
+    }
+    this.maxSlope=Math.asin(steepest)
+    this.start.subVectors(points[1],points[0]).normalize()
+    this.end.subVectors(points.at(-1)!,points.at(-2)!).normalize()
   }
 
   // Interpolate the same ring normals used to sweep the wood. This keeps
@@ -37,7 +46,13 @@ export class Bough {
       const x=this.tangent.subVectors(points[i],points[Math.max(0,i-2)]).normalize()
       const y=this.normal.subVectors(points[Math.min(points.length-1,i+1)],points[i-1]).normalize()
       x.lerp(y,u).normalize()
-      const z=this.side.crossVectors(x,up).normalize()
+      // Blend into a common tangent where several limbs share a fork.
+      x.lerp(this.start,1-MathUtils.smoothstep(d,0,.85))
+      x.lerp(this.end,1-MathUtils.smoothstep(this.length-d,0,.85)).normalize()
+      // Roll onto the forward face on steep climbs. Projecting world up
+      // alone would flip the body at a near-vertical bend.
+      y.set(0,1,MathUtils.smoothstep(Math.abs(x.y),.58,.97))
+      const z=this.side.crossVectors(x,y).normalize()
       y.crossVectors(z,x)
       rotation.setFromRotationMatrix(this.basis.makeBasis(x,y,z))
     }
@@ -55,6 +70,9 @@ export class Grip {
   private to=0
   private phase=1
   private last=-1
+  private transfer=1
+  private planted=new Vector3()
+  private wrist=new Quaternion()
   distance=0
   radius=0
   lift=0
@@ -65,13 +83,25 @@ export class Grip {
     this.front=front
     this.side=side
   }
-  update(wood:Bough,at:number,turn:number,stride:number,dt:number){
+  rebase(delta:number,turning:boolean){
+    this.from+=delta
+    this.to+=delta
+    this.distance+=delta
+    // At a Y turn the new branch diverges on the same side of the
+    // shared knot. Transfer the grips one diagonal pair at a time.
+    if(turning){
+      this.planted.copy(this.point)
+      this.wrist.copy(this.rotation)
+      this.transfer=this.side===this.front?0:-.42
+    }
+  }
+  update(wood:BranchFrame,at:number,turn:number,stride:number,dt:number){
     const phase=Math.floor(stride+(this.side===this.front?0:.5))
-    const goal=at+this.front*.51*Math.cos(turn)+this.side*.12*Math.sin(turn)
+    const goal=at+(this.front*.51+this.side*.091)*Math.cos(turn)+this.side*.12*Math.sin(turn)
     if(this.last<0 || !dt){
       this.distance=this.from=this.to=goal
       this.last=phase
-      this.phase=1
+      this.phase=this.transfer=1
     }
     if(this.phase===1 && (phase!==this.last || Math.abs(goal-this.to)>.36)){
       this.last=phase
@@ -83,7 +113,14 @@ export class Grip {
     this.distance=MathUtils.lerp(this.from,this.to,MathUtils.smoothstep(this.phase,0,1))
     this.lift=.133*Math.sin(Math.PI*this.phase)
     this.radius=wood.frame(this.distance,this.point,this.rotation)
-    this.normal.set(0,this.radius+.022+this.lift,this.side*.05*Math.cos(turn)).applyQuaternion(this.rotation)
+    this.normal.set(0,this.radius+.022+this.lift,0).applyQuaternion(this.rotation)
     this.point.add(this.normal)
+    if(this.transfer<1){
+      this.transfer=Math.min(1,this.transfer+dt*4.7)
+      const t=MathUtils.smoothstep(this.transfer,0,1)
+      this.point.lerp(this.planted,1-t)
+      this.rotation.slerp(this.wrist,1-t)
+      this.point.add(this.normal.set(0,.07*Math.sin(Math.PI*t),0).applyQuaternion(this.rotation))
+    }
   }
 }

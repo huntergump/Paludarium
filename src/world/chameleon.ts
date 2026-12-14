@@ -1,6 +1,7 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { Snapshot } from '../save.ts'
-import { Bough, Grip, perches } from './bough.ts'
+import { Grip } from './bough.ts'
+import { Climber, perches, type Foothold, type LandMap } from './land.ts'
 import type { Bullfrog } from './bullfrog.ts'
 import type { Fly, FlyPopulation } from './flies.ts'
 import { Hunger } from './hunger.ts'
@@ -10,13 +11,13 @@ import { Speech } from './speech.ts'
 
 const {clamp,smoothstep:smooth,damp,lerp}=MathUtils
 const up=V(0,1,0),back=V(0,0,1)
-const min=perches[0].at,max=perches.at(-1)!.at
+const grip={minRadius:.01,maxSlope:Math.PI/2}
 const pulse=(t:number,a:number,b:number,c:number,d:number)=>smooth(t,a,b)*(1-smooth(t,c,d))
 const reach=2.92
 type Save=NonNullable<Snapshot['gandalf']>
 
 export class Chameleon {
-  readonly branch:Bough
+  readonly branch:Climber
   readonly hunger=new Hunger(455,33)
   readonly speech=new Speech()
   readonly position=new Vector3()
@@ -38,7 +39,8 @@ export class Chameleon {
   private sign=-1
   private turn=Math.PI
   private stride=0
-  private goal=8.57
+  private nextExcursion=43
+  private excursion=0
   private nextWalk=9
   private nextMeal=3
   private nextSlip=38
@@ -63,7 +65,8 @@ export class Chameleon {
   private lastGloat=-60
   private drift=0
   private outcomeUntil=0
-  distance=8.57
+  get distance(){return this.branch.at}
+  get facingAlongBranch(){return Math.cos(this.turn)}
   time=0
   speed=0
   blink=0
@@ -90,8 +93,8 @@ export class Chameleon {
   attempts=0
   outcome=''
 
-  constructor(branch:Bough,flies:FlyPopulation,gus:Bullfrog,octa:Octopus,random=Math.random){
-    this.branch=branch
+  constructor(land:LandMap,flies:FlyPopulation,gus:Bullfrog,octa:Octopus,random=Math.random){
+    this.branch=new Climber(land,grip,perches[2])
     this.flies=flies
     this.gus=gus
     this.octa=octa
@@ -117,18 +120,18 @@ export class Chameleon {
   get alert(){return this.risk}
   get beingTeased(){return this.octa.teasing}
   get visitor(){return this.beingTeased?this.octa:undefined}
-  get cover(){return smooth(this.distance,3.3,8.9)}
+  get cover(){return smooth(this.position.y,1.3,4.3)}
   get tally(){return this.gus.today}
 
   snapshot():Save{
     const {hunger,embarrassment,unseen,best,leaf,day,today,meals,record,gusRecord,wins,gusWins,clears,attempts}=this
-    return {perch:this.distance,left:this.sign<0,hunger:hunger.value,embarrassment,unseen,best,leaf,
+    return {trail:this.branch.trail,perch:this.distance,left:this.sign<0,hunger:hunger.value,embarrassment,unseen,best,leaf,
       day,today,meals,record,gusRecord,wins,gusWins,clears,attempts}
   }
   restore(s:Save,elapsed:number){
-    const {perch,left,hunger,...stats}=s
+    const {trail='cove',perch,left,hunger,...stats}=s
     Object.assign(this,stats)
-    this.goal=this.distance=clamp(perch,min,max)
+    this.branch.restore({trail,at:perch})
     this.sign=left?-1:1
     this.turn=left?Math.PI:0
     this.hunger.value=hunger
@@ -166,7 +169,7 @@ export class Chameleon {
     this.say(line)
     if(this.embarrassment===100){
       this.leaf=18
-      this.goal=this.distance
+      this.branch.stop()
       if(this.prey && !this.hit){
         this.prey=undefined
         this.strike=Infinity
@@ -180,10 +183,13 @@ export class Chameleon {
     if(this.leaf || this.hunting)return
     this.blushFor(23,this.embarrassment>45?'Oh, dear.':'Who, me?')
   }
+  nearby(p:Foothold){
+    return p.trail===this.branch.trail && Math.abs(p.at-this.distance)<1.8
+  }
   start(index:number){
     const p=perches[index]
-    if(!p || this.leaf || this.hunting || this.beingTeased || this.challenge>=0 || Math.abs(p.at-this.distance)<1.8)return false
-    this.goal=p.at
+    if(!p || this.leaf || this.hunting || this.beingTeased || this.challenge>=0 || this.nearby(p))return false
+    if(!this.branch.go(p))return false
     this.challenge=index
     this.frozen=false
     this.outcome=''
@@ -194,7 +200,7 @@ export class Chameleon {
     this.attempts++
     this.challenge=-1
     this.frozen=false
-    this.goal=this.distance
+    this.branch.stop()
     this.nextWalk=this.time+9
     this.outcomeUntil=this.time+4.5
     if(success){
@@ -207,7 +213,7 @@ export class Chameleon {
   cancel(){
     if(this.challenge<0)return
     this.challenge=-1
-    this.goal=this.distance
+    this.branch.stop()
     this.frozen=false
     this.nextWalk=this.time+4
   }
@@ -263,7 +269,7 @@ export class Chameleon {
       this.grace=this.time+16
       if(this.challenge>=0)this.finish(false)
       this.blushFor(16,'You saw me?')
-      this.goal=this.distance
+      this.branch.stop()
       this.nextWalk=this.time+6
       if(i){
         this.octa.speech.say(this.octa.spotted%2?'Nice disguise!':'Hi, leaf!',{tone:'reply'})
@@ -274,37 +280,70 @@ export class Chameleon {
   }
 
   private plan(){
-    if(this.challenge>=0 || this.hunting || this.leaf || this.octa.teasing || this.time<this.nextWalk)return
-    const hungry=this.hunger.value>39 || this.today<=this.gus.today
-    let goal=perches[Math.floor(this.random()*perches.length)].at
-    if(hungry){
-      let best=Infinity
-      for(const f of this.flies.flies){
-        if(!f.alive)continue
-        for(let i=min;i<=max;i+=.65){
-          this.branch.frame(i,this.offset)
-          const score=f.position.distanceTo(this.offset)+.16*Math.abs(i-this.distance)
-          if(score<best && score<5.6){best=score;goal=i}
+    if(this.branch.moving || this.hunting || this.leaf || this.octa.teasing || this.time<this.nextWalk)return
+    const map=this.branch.map
+    const pick=<T>(items:T[])=>items[Math.floor(this.random()*items.length)]
+    if(this.time>=this.nextExcursion){
+      // Excursions alternate between exploring and coming back to hunt
+      // over the pool. A sighting can still cut a trip short.
+      const home=this.excursion++%2===1
+      const tall=this.embarrassment>44 || this.random()<.5
+      const choices=perches.filter(p=>{
+        if(home)return p.trail==='cove'
+        const point=map.point(p,this.offset)
+        return !this.nearby(p) && (tall?point.y>14:Math.abs(point.x)>22)
+      })
+      this.branch.go(pick(choices))
+      this.nextExcursion=this.time+this.branch.remaining+48+this.random()*35
+    }else{
+      let destination:Foothold|undefined
+      if(this.hunger.value>39 || this.today<=this.gus.today){
+        let best=5.6
+        for(const f of this.flies.flies){
+          if(!f.alive || f.position.distanceTo(this.position)>11)continue
+          for(const [trail,b] of map.limbs){
+            for(let at=1.2;at<b.length-1;at+=.74){
+              b.frame(at,this.offset)
+              const d=this.offset.distanceTo(f.position)
+              if(d>=best)continue
+              const trip=map.plan(this.branch,{trail,at},grip)
+              if(!trip || trip.length>11)continue
+              const score=d+.16*trip.length
+              if(score<best){best=score;destination={trail,at}}
+            }
+          }
         }
       }
-    }else if(this.embarrassment>52)goal=perches[3].at
-    this.goal=goal
-    this.nextWalk=this.time+Math.abs(this.distance-goal)*1.5+9+this.random()*18
+      if(!destination){
+        const local=perches.filter(p=>!this.nearby(p) && (map.plan(this.branch,p,grip)?.length??Infinity)<16)
+        destination=pick(local)
+      }
+      if(destination)this.branch.go(destination)
+    }
+    this.nextWalk=this.time+this.branch.remaining+9+this.random()*17
   }
 
   private move(dt:number){
-    const gap=this.goal-this.distance
+    const gap=this.branch.gap
     const hold=this.frozen || this.hunting || this.leaf || this.octa.teasing
     if(!hold && Math.abs(gap)>.01)this.sign=Math.sign(gap)
     const desired=this.sign<0?Math.PI:0
     const pivot=hold?0:clamp(desired-this.turn,-3*dt,3*dt)
     this.turn+=pivot
-    const effort=(.78+.29*Math.sin(this.time*6.3))*(this.challenge>=0?.83:1)
-    const step=hold || Math.abs(desired-this.turn)>.05?0:clamp(gap,-dt*effort,dt*effort)
-    this.distance+=step
+    const pace=.78+.39*smooth(this.branch.remaining,7,24)
+    const effort=(pace+.29*Math.sin(this.time*6.3))*(this.challenge>=0?.83:1)
+    const walking=!hold && Math.abs(desired-this.turn)<=.05
+    const step=walking?Math.min(Math.abs(gap),dt*effort):0
+    if(walking && this.branch.moving){
+      const trail=this.branch.trail
+      const shift=this.branch.advance(dt*effort)
+      if(this.branch.trail!==trail){
+        for(const foot of this.feet)foot.rebase(shift,Math.sign(this.branch.gap)!==this.sign)
+      }
+    }
     this.stride+=Math.abs(step)*2.48+Math.abs(pivot)*1.34
     this.speed=damp(this.speed,(Math.abs(step)+Math.abs(pivot)*.21)/dt,12,dt)
-    if(this.challenge>=0 && !hold && Math.abs(this.distance-this.goal)<.002)this.finish(true)
+    if(this.challenge>=0 && !this.branch.moving)this.finish(true)
   }
 
   private preyInSight(){

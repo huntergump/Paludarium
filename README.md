@@ -2,7 +2,7 @@
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him.
 
-[Gandalf](docs/gandalf.jpg) · [Catching a fly](docs/fly-race.jpg) · [Perch challenge](docs/perch-challenge.jpg) · [Just a leaf](docs/just-a-leaf.jpg) · [Octa gets away with it](docs/low-fork.jpg)
+[Across the cove](docs/land.jpg) · [Gandalf](docs/gandalf.jpg) · [Catching a fly](docs/fly-race.jpg) · [Perch challenge](docs/perch-challenge.jpg) · [Lantern top](docs/lantern.jpg) · [Just a leaf](docs/just-a-leaf.jpg) · [Octa gets away with it](docs/low-fork.jpg)
 
 [Octa](docs/octa.jpg) · [Hiding a jar](docs/hide-jar.jpg) · [Opening a food jar](docs/octa-jar.jpg) · [Climbing beside the waterfall](docs/octa-climb.jpg) · [Octa sneaking up on Gus](docs/octa-and-gus.jpg)
 
@@ -36,8 +36,9 @@ Consider letting several people care for the same habitat from separate accounts
 
 ## Explore
 
-- Find Gandalf on the curved branch dipping toward the pool to the right of the waterfall. Tap him to make him blush. Right-click or long-press him to check his hunger, embarrassment, unseen streak and fly race against Gus.
-- Use the arrows on his card to choose a different perch, then select **Sneak to…**. Watch for **Eyes on you!** and press **Freeze** to let his colours settle. Choose **Keep going** when the coast is clear. Tapping Gandalf during the challenge also toggles movement. A sighting ends the attempt. Closing the card or cancelling leaves the score alone.
+- Gandalf starts on the low branch beside the waterfall. Follow the branches out to either bank and up into the canopy to find him later. Tap him to make him blush. Right-click or long-press him to check his hunger, embarrassment, unseen streak and fly race against Gus.
+- Tap a dot on his branch map or use the arrows. The green dot marks Gandalf and the gold line leads to the selected perch. Select **Sneak to…** to start. The camera follows him along the route and shows the remaining distance on longer trips.
+- Watch for **Eyes on you!** and press **Freeze** to let his colours settle. Choose **Keep going** when the coast is clear. Tapping Gandalf during the challenge also toggles movement. A sighting ends the attempt. Closing the card or cancelling leaves the score alone.
 - Tap or left-click Octa for a high eight. Right-click or long-press her to inspect her activity, hunger, fun, mood and streak of unseen pokes. She starts in open water in a new habitat and explores during daylight.
 - Choose **Hide food jar** on Octa’s card. While she closes her eyes, the camera pulls back to 1×. Browse eight hiding spots with the arrows or tap the sand to move the jar. Check the preview, then choose **Hide here** or press **Esc** to cancel. Tight spots snap to nearby clear sand when possible. If Octa is carrying a mussel shell, let her finish first.
 - Choose **Play hide & seek** on her card. After the screen goes dark, find and tap Octa within 25 seconds. Each round starts with a random 1× Habitat view. Pan and zoom to search, then press **1** to return to that round’s starting view. **Esc** cancels without scoring. A completed round reveals her and shows the running score.
@@ -67,7 +68,9 @@ The canvas fills the browser viewport. The camera and pointer controls use the s
 
 ## Gandalf
 
-- The four destinations share one continuous bough. His feet alternate in diagonal pairs and his curled tail lifts over bends. His eyes scan separately until both turn to track a fly. The tongue has to reach that live fly before Gus does.
+- Gandalf explores 21 perches. Two upper loops rejoin the lower branches, two more climbs lead to crowns above the waterfall and stump, and a root on each bank meets the rock shelf. Between excursions he hunts nearby flies and returns to the low cove within Octa’s reach.
+- His feet alternate in diagonal pairs and his curled tail lifts over bends. His eyes scan separately until both turn to track a fly. The tongue has to reach that live fly before Gus does.
+- Saves remember the limb and distance along it. Older saves resume on the original cove branch.
 - Going unseen sets a personal best in active habitat time. Colour slips, missed flies, being noticed and taps raise embarrassment. Catches, successful challenges and stretches of 30 seconds unseen bring it down. At 100% he covers his eyes for 18 seconds and pretends to be a leaf. His streak pauses during the act.
 - A sustained view of his head or flank can give him away. Octa can only try a poke after spotting him near the low fork and finding a clear route and reach. If either eye tracks her long enough during the approach, her poke streak ends. Passing by is safe.
 - The race uses the habitat clock. Each higher daily total earns one win and a tie earns neither animal a win. Both best days, wins, current totals, streaks and challenge scores survive reloads. Time spent away adds no flies or unseen seconds. Restoring a game ends unfinished challenges.
@@ -84,6 +87,8 @@ The canvas fills the browser viewport. The camera and pointer controls use the s
 
 ## Habitat and future residents
 
+- `src/world/trails.ts` builds climbable wood alongside the decorative shoots. To make a fork, share the same endpoint knot on two or more limbs. A crossing seen from the front can have a gap in depth, so only matching 3D endpoints connect.
+- Share one `LandMap(layout.trails)` from `land.ts`. Give each climber its own `new Climber(map, {minRadius, maxSlope}, {trail, at})`. Distances and bark radii are in decimetres and slopes in radians. The planner checks each entire limb against the resident's limits and finds the shortest usable route. `go(foothold)` returns false for a blocked or zero-length trip. Use `gap` to face the next fork, `advance(distance)` to step up to it and `frame(at, center, rotation)` to position the body and grips relative to that limb. Each resident controls its own gait, rests and interactions.
 - `src/world/habitat.ts` defines the bed, boulders, tapered trunk paths and planting positions. `canopy.ts` adds the high rock terraces, branching crowns, ferns and hanging vines. `terrain.ts`, `mesh.ts` and `plants.ts` generate solid rock and wood meshes and curved, two-sided leaf surfaces in spatial batches.
 - `ink.ts` shades the geometry with inked grain, light bands, contact shadows and depth contours. `water.ts` handles the moving wave mesh, reflected view of the banks and four cascading sheets. `particles.ts` simulates spray, suspended particles, bubbles and drifting lights.
 - `src/world/swim.ts` exposes `new SwimSpace(layout)`. Call `obstacle(position, radius)` to check a position and `clear(from, to, radius)` before moving. Both accept decimetres. The spatial index conservatively encloses stone in boxes and root segments in capsules. The floor check reserves clearance for gravel. Leaves are soft cover that residents can pass through.

@@ -274,7 +274,7 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
       lower(elbow,end)
       fingers.position.copy(end)
       fingers.quaternion.copy(foot.rotation).slerp(q.copy(c.gaze).multiply(qTurn),fold)
-      const spread=(foot.radius+.022)/.191
+      const spread=(foot.radius*1.045+.025)/.191
       fingers.scale.set(1,spread,spread).lerp(wrist.setScalar(.78),fold)
     }
   })
@@ -290,10 +290,8 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
     tail.rotation.x=.087*sin(c.time*1.9)+c.speed*.12
     tail.rotation.y=.1+.1*c.speed*sin(c.time*3)
     // Raise the coil when the bark curves up behind him. Pivot at the hip.
-    inverse.copy(c.rotation).invert()
-    local.copy(x).applyQuaternion(c.rotation)
-    const radius=c.branch.frame(c.distance-1.28*local.x,local)
-    local.sub(c.position).applyQuaternion(inverse)
+    const radius=c.branch.frame(c.distance-1.28*c.facingAlongBranch,local)
+    local.sub(c.position).applyQuaternion(inverse.copy(c.rotation).invert())
     tail.rotation.z=-Math.max(0,Math.min(.68,(local.y+radius+.53)*1.15))
     tail.position.set(.46,0,0).applyQuaternion(tail.quaternion)
     tail.position.x-=.46

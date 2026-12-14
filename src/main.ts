@@ -25,7 +25,7 @@ import { Shore } from './world/shore'
 import { frogModel } from './world/frogModel'
 import { Octopus, colors } from './world/octopus'
 import { octopusModel } from './world/octopusModel'
-import { Bough } from './world/bough'
+import { LandMap } from './world/land'
 import { Chameleon } from './world/chameleon'
 import { chameleonModel } from './world/chameleonModel'
 import { perchChallenge } from './perchChallenge'
@@ -94,7 +94,8 @@ async function start() {
   })
   if(session?.state?.octa)octa.restore(session.state.octa,ui.paused?0:session.elapsed)
   const octopus=octopusModel(octa,uniforms)
-  const gandalf=new Chameleon(new Bough(layout.bough),population,gus,octa)
+  const landMap=new LandMap(layout.trails)
+  const gandalf=new Chameleon(landMap,population,gus,octa)
   if(session?.state?.gandalf)gandalf.restore(session.state.gandalf,ui.paused?0:session.elapsed)
   const chameleon=chameleonModel(gandalf,uniforms)
   const challenge=perchChallenge(gandalf,ui)

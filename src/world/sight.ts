@@ -24,13 +24,13 @@ export class Sight {
       this.field.add(geometry)
     }
     for(const stone of layout.rocks){
-      if(stone.center.y-stone.radii.y>7)continue
+      if(stone.center.y-stone.radii.y>20)continue
       const data=new MeshData()
       boulder(data,stone)
       add(data,'slate')
     }
     for(const limb of layout.limbs){
-      if(limb.points.every((p,i)=>p.y-limb.radii[i]>7))continue
+      if(limb.points.every((p,i)=>p.y-limb.radii[i]>20))continue
       const data=new MeshData()
       timber(data,limb)
       add(data,'bark')

@@ -311,6 +311,17 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 #fly-race th:first-child { text-align: left }
 #fly-race thead, #sneak-score { font-size: 11px; color: #bbd3c8 }
 #sneak-goal.warning { color: #ffb08b }
+#climb-map { display: block; margin-top: 7px; width: 100%; height: 56px; cursor: pointer; background: #06181480; border-radius: 10px }
+#climb-map.travelling { cursor: default }
+#climb-branches { stroke: #98b19b; stroke-width: 1.25; fill: none }
+#climb-route { stroke: #ffbd71; stroke-width: 2; fill: none; stroke-linejoin: round }
+#climb-stops { fill: #c5d8be }
+#climb-location { fill: #d5ef96; stroke: #13281b; stroke-width: 1.25 }
+#climb-target { fill: none; stroke: #ffbd71; stroke-width: 1.65 }
+#perch-flag.distant { top: calc(var(--y) + 40px); transform: translate(-50%,-100%); white-space: nowrap }
+#perch-flag.distant::after { display: none }
+@media (max-width: 930px) { #perch-flag.distant { top: calc(var(--y) + 94px) } }
+@media (max-height: 700px) { #climb-map { height: 44px } }
 #sneak-buttons { display: flex; gap: 7px; margin-top: 10px }
 #sneak-buttons button { height: 37px; width: 37px; border: var(--fine-line) }
 #sneak-buttons svg { width: 17px }

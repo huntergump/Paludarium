@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Texture, Vector3 } from 'three'
-import { Bough, perches } from '../src/world/bough.ts'
+import { LandMap, perches } from '../src/world/land.ts'
 import { Chameleon } from '../src/world/chameleon.ts'
 import { chameleonModel } from '../src/world/chameleonModel.ts'
 import { randomSource } from '../src/world/habitat.ts'
@@ -10,7 +10,7 @@ import { layout, make } from './residents.mjs'
 
 function family(seed=7){
   const all=make(seed)
-  const c=new Chameleon(new Bough(layout.bough),all.flies,all.gus,all.o,randomSource(seed+777))
+  const c=new Chameleon(new LandMap(layout.trails),all.flies,all.gus,all.o,randomSource(seed+777))
   return {...all,c}
 }
 
@@ -51,6 +51,63 @@ test('independent eyes and planted diagonal grips follow the curved wood through
   assert.equal(c.attempts,2)
   assert.equal(c.challenge,-1)
   assert.equal(c.frozen,false)
+})
+
+test('Gandalf can cross both ways and climb the four crowns without snapping between forks',()=>{
+  const {c,gus,o}=family()
+  gus.position.y=-3
+  o.act='sleep'
+  const last=c.position.clone(),rotation=c.rotation.clone(),feet=c.feet.map(f=>f.point.clone())
+  const stops=['West bank','East bank','West bank','Orchid top','West shelf','Falls crown',
+    'East shelf','Fig crown','Lantern top']
+  for(const name of stops){
+    const i=perches.findIndex(p=>p.name===name)
+    assert.ok(c.start(i),name)
+    for(let t=0;t<3600 && c.challenge>=0;t++){
+      c.update(.05,1)
+      assert.ok(c.position.distanceTo(last)<.18,c.branch.trail)
+      assert.ok(c.rotation.angleTo(rotation)<.25,c.branch.trail)
+      last.copy(c.position)
+      rotation.copy(c.rotation)
+      c.feet.forEach((f,j)=>{
+        assert.ok(f.point.distanceTo(feet[j])<.34,c.branch.trail)
+        feet[j].copy(f.point)
+      })
+    }
+    assert.equal(c.branch.trail,perches[i].trail)
+    assert.equal(c.distance,perches[i].at)
+  }
+  assert.equal(c.clears,stops.length)
+})
+
+test('without a challenge Gandalf ventures away from the cove and returns to hunt',()=>{
+  const {c,gus,o}=family(22)
+  o.act='sleep'
+  gus.position.y=-3
+  let explored=false
+  for(let i=0;i<6600;i++){
+    c.update(.05,1)
+    if(c.position.y>14 || Math.abs(c.position.x)>22)explored=true
+    if(explored && c.branch.trail==='cove')break
+  }
+  assert.ok(explored)
+  assert.equal(c.branch.trail,'cove')
+  assert.equal(c.attempts,0)
+})
+
+test('saved climbs resume on the same limb and old saves still use the cove',()=>{
+  const {c}=family()
+  const {trail,...legacy}=c.snapshot()
+  assert.equal(trail,'cove')
+  c.restore({...legacy,trail:'lantern',perch:30.1,left:false},0)
+  const twin=family().c
+  twin.restore(c.snapshot(),0)
+  assert.equal(twin.branch.trail,'lantern')
+  assert.equal(twin.distance,30.1)
+  assert.ok(twin.position.distanceTo(c.position)<1e-6)
+  twin.restore(legacy,0)
+  assert.equal(twin.branch.trail,'cove')
+  assert.equal(twin.distance,legacy.perch)
 })
 
 test('Gus needs a sustained view to spot Gandalf and end a challenge',()=>{

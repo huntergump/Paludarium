@@ -70,13 +70,17 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   }
   const gandalf={perch:8.57,left:true,hunger:14,embarrassment:61,unseen:3.15,best:54,leaf:0,
     day:3,today:3,meals:8,record:4,gusRecord:5,wins:1,gusWins:1,clears:2,attempts:3}
-  for(const invalid of [{embarrassment:101},{unseen:-1},{perch:33},{wins:1.2},{challenge:2}]){
+  for(const invalid of [{embarrassment:101},{unseen:-1},{perch:33},{wins:1.2},{challenge:2},
+    {trail:'missing'},{trail:'orchid',perch:38}]){
     assert.equal((await put(cookie,2,{...state,gus,octa,gandalf:{...gandalf,...invalid}})).status,400)
   }
   assert.deepEqual(await (await put(cookie,2,{...state,gus,octa,gandalf})).json(),{revision:3})
   assert.deepEqual((await (await get(cookie)).json()).state.gandalf,gandalf)
   assert.deepEqual((await (await get(cookie)).json()).state.octa,octa)
   assert.deepEqual((await (await get(cookie)).json()).state.gus,gus)
+  const climb={...gandalf,trail:'orchid',perch:17.1}
+  assert.deepEqual(await (await put(cookie,3,{...state,gus,octa,gandalf:climb})).json(),{revision:4})
+  assert.deepEqual((await (await get(cookie)).json()).state.gandalf,climb)
   assert.equal((await (await get('')).json()).state,null)
   const { rows } = await db.query("SELECT to_regclass('public.habitats') AS wrong, owner_hash FROM paludarium.habitats")
   assert.equal(rows.length,1)
