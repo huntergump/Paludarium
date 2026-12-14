@@ -1,6 +1,7 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import type { Habitat } from './habitat.ts'
 import type { Rest } from './shore.ts'
+import { Speech } from './speech.ts'
 import { FlightSurfaces, samplePerch, type Perch } from './perches.ts'
 
 const up=new Vector3(0,1,0)
@@ -16,6 +17,7 @@ function orient(rotation:Quaternion,heading:Vector3,normal:Vector3){
 
 export class Fly {
   id:number
+  readonly speech=new Speech()
   readonly position=new Vector3()
   readonly rotation=new Quaternion()
   readonly home:number
@@ -76,6 +78,7 @@ export class FlyPopulation {
 
   private spawn(f:Fly){
     const r=this.random
+    f.speech.clear()
     f.position.set(f.home+2*r()-1,.6+r()*6,5.2+r()*1.4)
     f.untilLanding=1+r()*9
     f.duration=0
@@ -99,6 +102,7 @@ export class FlyPopulation {
     const fly=this.flies.find(f=>f.id===id && f.alive)
     if(!fly || !(mouth.distanceTo(fly.position)<=reach))return false
     fly.absent=60+120*this.random()
+    fly.speech.clear()
     fly.perch=undefined
     return true
   }
@@ -176,7 +180,7 @@ export class FlyPopulation {
       f.position.copy(f.perch.point).addScaledVector(f.perch.normal,.019*f.size)
       orient(f.rotation,f.heading,f.perch.normal)
       f.rest-=dt
-      if(f.rest>0)return
+      if(f.rest>0 || f.speech.text)return
       f.untilLanding=(3+this.random()*9)*(1-rain*.63)*(night?.51:1)
       if(!this.dart(f,f.perch.normal)){
         f.rest=.45+this.random()
@@ -204,11 +208,13 @@ export class FlyPopulation {
       f.rotation.slerp(this.aim,1-Math.exp(-dt*28))
       f.position.copy(this.next)
     }
-    if(u===1 && f.elapsed>f.duration+f.hover)this.dart(f)
+    // Finish the escape dart, then hover for the punchline.
+    if(u===1 && f.elapsed>f.duration+f.hover && !f.speech.text)this.dart(f)
   }
 
   update(dt:number,rain:number,night:boolean){
     this.night=night
+    for(const fly of this.flies)fly.speech.update(dt)
     // Cap the distance between contact tests on slower frames.
     const n=Math.ceil(dt*60)
     for(let i=0;i<n;i++){

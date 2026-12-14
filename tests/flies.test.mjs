@@ -145,7 +145,7 @@ test('Gus strikes a reachable fly, retracts the tongue, then swallows with his e
   const {frog,fly}=ambush()
   const model=frogModel(frog,makeUniforms(new Texture(),new Texture()))
   frog.crankiness=35
-  let maxJaw=0,hit=false,retracted=false,swallow=false
+  let maxJaw=0,hit=false,retracted=false,swallow=false,spoke=false
   for(let n=0;n<330;n++){
     frog.update(1/60,1,false)
     model.update()
@@ -157,12 +157,18 @@ test('Gus strikes a reachable fly, retracts the tongue, then swallows with his e
       hit=true
     }
     if(hit && !fly.carried)retracted=true
+    assert.equal(fly.speech.text,'')
+    if(frog.speech.visible){
+      assert.ok(retracted)
+      assert.equal(frog.speech.text,'Yup...')
+      spoke=true
+    }
     if(frog.eyes>.8){
       assert.ok(retracted && frog.jaw===0)
       swallow=true
     }
   }
-  assert.ok(maxJaw>.9 && hit && swallow)
+  assert.ok(maxJaw>.9 && hit && swallow && spoke)
   assert.equal(frog.meals,1)
   assert.equal(frog.today,1)
   assert.ok(frog.crankiness<12 && frog.hunger.value<1)
@@ -401,4 +407,66 @@ test('the softer meal grumble waits for the swallow to finish',()=>{
     }
   }
   assert.equal(calls,1)
+})
+
+test('a miss gives only the escaping fly a delayed reply, then both lines expire',()=>{
+  const {frog,pop,fly}=ambush()
+  const events=[]
+  for(let i=0;i<155;i++){
+    fly.speech.update(.05)
+    frog.update(.05,1,false)
+    if(frog.extension>.15)fly.position.z+=2
+    for(const {speech} of [frog,fly]){
+      if(speech.visible && !events.includes(speech.text))events.push(speech.text)
+    }
+    assert.ok(pop.flies.slice(1).every(f=>!f.speech.text))
+  }
+  assert.deepEqual(events,['Uggh...','Fast food!'])
+  assert.ok(!frog.speech.text && !fly.speech.text)
+  assert.ok(fly.alive)
+})
+
+test('a fly finishes its dart and holds for its reply, which cannot outlive the fly',()=>{
+  const pop=population(),fly=pop.flies[0]
+  fly.speech.say('Fast food!',{delay:.8})
+  pop.update(1,0,false)
+  assert.ok(fly.speech.visible)
+  const arrived=fly.position.clone()
+  pop.update(.4,0,false)
+  assert.ok(arrived.distanceTo(fly.position)<.001)
+  assert.ok(pop.consume(fly.id,fly.position,.1))
+  assert.ok(!fly.speech.text)
+})
+
+test('Gus only muses when fed and calm, a poke interrupts him, and speech is transient',()=>{
+  const pop=population()
+  pop.flies.forEach(f=>f.absent=999)
+  const make=()=>new Bullfrog(pop,shore,()=>{},randomSource(23))
+  const fed=make(),hungry=make(),cranky=make()
+  fed.hunger.value=cranky.hunger.value=0
+  hungry.hunger.value=75
+  cranky.crankiness=85
+  let mused=false
+  for(let i=0;i<1200;i++){
+    for(const f of [fed,hungry,cranky])f.update(.1,1,false)
+    assert.ok(!hungry.speech.text && !cranky.speech.text)
+    if(!fed.speech.visible)continue
+    assert.equal(fed.speech.text,'...')
+    assert.ok(!fed.motion && fed.site!=='mud')
+    mused=true
+    break
+  }
+  assert.ok(mused)
+  fed.disturb('tap')
+  assert.equal(fed.speech.text,'Arggh..')
+  assert.ok(fed.speech.visible)
+  fed.update(.25,1,false)
+  const age=fed.speech.age
+  fed.update(0,1,false)
+  assert.equal(fed.speech.age,age)
+  const restored=make()
+  restored.restore(fed.snapshot(),0)
+  assert.ok(!restored.speech.text)
+  for(let i=0;i<20;i++)fed.update(.1,1,false)
+  assert.ok(!fed.speech.visible)
 })

@@ -11,6 +11,17 @@
     <main>
       <canvas aria-label="A forest pool with a waterfall, ferns and submerged driftwood" aria-describedby="guide" tabindex="0"></canvas>
       <div class="shade"></div>
+      <div id="dialogue"></div>
+      <template id="balloon">
+        <div class="balloon" hidden role="img">
+          <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+            <path class="paper" d="M26 43C10 41 2 35 2 24C2 10 20 3 48 2C79 1 98 9 98 23C98 37 82 46 53 46L40 45Q34 53 21 58Q27 51 26 43Z"/>
+            <path class="hatching" d="M68 40l4-4m1 3 5-5m0 4 6-6m-1 4 5-6"/>
+            <path class="emphasis" d="M7 9l-7-5 2-2zm6-4-4-9 3-1zM4 15l-8-1v-2z"/>
+          </svg>
+          <span></span>
+        </div>
+      </template>
       <header>
         <h1><img src="/mark.svg" width="42" height="42" alt="" />Paludarium</h1>
         <div class="tools">

@@ -1,6 +1,7 @@
 import { Euler, MathUtils, Vector3 } from 'three'
 import { leap, type Rest, type Shore } from './shore.ts'
 import { Hunger } from './hunger.ts'
+import { Speech } from './speech.ts'
 import type { Fly, FlyPopulation } from './flies.ts'
 import type { Snapshot } from '../save.ts'
 
@@ -24,6 +25,8 @@ export class Bullfrog {
   readonly mouth=new Vector3()
   readonly tongue=new Vector3()
   readonly hunger=new Hunger(480)
+  readonly speech=new Speech()
+  private nextMusing=0
   private target=new Vector3()
   private direction=new Vector3()
   private rotation=new Euler(0,0,0,'YXZ')
@@ -156,6 +159,8 @@ export class Bullfrog {
   }
 
   restore(saved:Save,elapsed:number){
+    this.speech.clear()
+    this.nextMusing=0
     const {shore}=this
     const [x,z,yaw]=saved.spot??[this.rest.entry.x,this.rest.entry.z,this.yaw]
     // Revalidate saved coordinates against today's geometry, including older saves.
@@ -221,6 +226,8 @@ export class Bullfrog {
 
   disturb(reason:'tap'|'visitor'){
     if((this.site==='mud' && !this.motion) || this.crankiness>=100)return
+    this.speech.say('Arggh..',{duration:1.38,tone:'startled'})
+    this.nextMusing=0
     const before=this.crankiness
     this.crankiness=Math.min(100,this.crankiness+40)
     this.moodChanged(before)
@@ -414,16 +421,22 @@ export class Bullfrog {
     const to=this.direction.subVectors(this.target,this.mouth).clampLength(0,reach)
     if(s>=.49 && !this.hitTested){
       this.hitTested=true
+      this.nextMusing=0
       // Test the actual tip at peak extension even on a slow frame.
       this.tongue.copy(this.mouth).add(to)
       if(!this.shore.surfaces.cast(this.mouth,this.tongue,t) && this.flies.consume(this.preyId,this.tongue,.142)){
         this.caught=this.flies.flies.find(f=>f.id===this.preyId)
+        this.speech.say('Yup...',{delay:.53})
         this.meals++
         this.today++
         this.hunger.feed(32)
         const before=this.crankiness
         this.crankiness=Math.max(0,this.crankiness-24)
         this.moodChanged(before)
+      }else{
+        this.speech.say('Uggh...',{duration:1.42,delay:.13})
+        const escaped=this.flies.flies.find(f=>f.id===this.preyId && f.alive)
+        escaped?.speech.say('Fast food!',{delay:.88,tone:'reply'})
       }
       if(float)this.ripple(this.position,.063)
     }
@@ -437,6 +450,7 @@ export class Bullfrog {
   update(dt:number,day:number,evening:boolean){
     if(day!==this.day){this.today=0;this.day=day}
     if(!dt)return
+    this.speech.update(dt)
     this.time+=dt
     this.tread=Math.sin(this.time*1.63)
     this.strikeTime+=dt
@@ -473,5 +487,13 @@ export class Bullfrog {
       this.croak(0)
       this.nextCall=t+18+this.random()*32
     }else if(this.hunger.value>6 && (t>=this.nextMeal || this.hunger.value>70))this.hunt()
+
+    if(this.motion || this.calling || this.hunting || this.site==='mud' ||
+      this.hunger.value>25 || this.crankiness>=10 || this.speech.text)return
+    if(!this.nextMusing)this.nextMusing=t+38+this.random()*45
+    if(t>=this.nextMusing){
+      this.speech.say('...',{duration:1.92,tone:'quiet'})
+      this.nextMusing=t+75+this.random()*55
+    }
   }
 }

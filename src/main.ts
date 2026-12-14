@@ -9,6 +9,7 @@ import { garden } from './world/plants'
 import { particles } from './world/particles'
 import { viewpoint } from './world/view'
 import { controls } from './controls'
+import { dialogue } from './dialogue'
 import { guides } from './world/guides'
 import { HabitatClock } from './world/clock'
 import { places } from './world/places'
@@ -79,6 +80,9 @@ async function start() {
   if(session?.state?.gus)gus.restore(session.state.gus,ui.paused?0:session.elapsed)
   const frog=frogModel(gus,uniforms)
   land.add(frog.group)
+  const lines=dialogue(sight)
+  lines.add('Grandpa Gus',gus.speech,frog.speechAnchor)
+  for(const fly of population.flies)lines.add('Fly',fly.speech,p=>p.copy(fly.position))
   // Include the moving resident in reflections, but never bake him into the static sun map.
   function sunlightChanged(force=false){
     frog.group.visible=false
@@ -183,6 +187,7 @@ async function start() {
     population.update(elapsed,uniforms.rain.value,clock.isNight)
     gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
     frog.update()
+    lines.update(view.camera,width,height)
     if(ui.camera==='gus'){
       ui.readGus(gus.status,gus.today)
       ui.readMeters(gus.hunger.value,'Crankiness',gus.crankiness)

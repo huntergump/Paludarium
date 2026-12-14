@@ -2,6 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { viewpoint } from '../src/world/view.ts'
+import { placeBalloon } from '../src/dialogue.ts'
+
+test('comic balloons point inward near edges and never stack on top of another speaker',()=>{
+  const first=placeBalloon(260,90,100,55,300,false,[])
+  assert.ok(first.leftward && first.right<300)
+  assert.equal(placeBalloon(250,90,90,50,300,true,[first]),undefined)
+  const reply=placeBalloon(138,90,90,50,300,false,[first])
+  assert.ok(reply.leftward && reply.right<first.left)
+  assert.equal(placeBalloon(40,30,80,50,300,false,[]),undefined)
+})
 
 test('inspection is transient, left-click only interacts, and gestures never poke',t=>{
   const fields=new Map()

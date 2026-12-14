@@ -473,6 +473,12 @@ export function frogModel(frog:Bullfrog,uniforms:Uniforms){
   const stretch=tongueMesh(group,material)
   const cloud=silt(group,uniforms)
   const hit=(ray:Raycaster)=>ray.intersectObject(root,true)[0]
+  function speechAnchor(out:Vector3){
+    // Follow the head turn, but keep the balloon above his back in a dive.
+    head.localToWorld(out.set(0,.57,.42))
+    out.y=Math.max(out.y,frog.position.y+.56)
+    return out
+  }
   function update(){
     const b=frog.breath,call=frog.throat
     root.position.copy(frog.position)
@@ -502,5 +508,5 @@ export function frogModel(frog:Bullfrog,uniforms:Uniforms){
     uniforms.frog.value.set(frog.position.x,frog.position.y,frog.position.z,frog.yaw)
   }
   update()
-  return {group,hit,update}
+  return {group,hit,update,speechAnchor}
 }
