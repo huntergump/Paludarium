@@ -57,6 +57,7 @@ export function painted(uniforms:Uniforms) {
       uniform vec3 sun;
       uniform mat4 shadowView;
       uniform float mirrorSide;
+      uniform vec4 frog;
       varying vec4 info;
       varying vec3 point,n,base;
       float visibility(vec3 norm) {
@@ -101,6 +102,9 @@ export function painted(uniforms:Uniforms) {
         vec3 c=base;
         if(kind<.5){
           float grain=noise(p.xz*121.);
+          float loam=length((p.xz-vec2(.88,4.95))*vec2(.54,.72))+.24*noise(p.xz*5.)+.14*grain;
+          float mud=1.-smoothstep(.94,1.18,loam);
+          c=mix(c,vec3(.29,.195,.111)*(.62+.57*noise(p.xz*15.)+.4*grain),mud);
           c*=.87+.15*mottling+.23*noise(p.xz*8.)+.17*(grain-.5);
           c*=1.-.49*smoothstep(.85,.92,grain);
           lit+=.24;
@@ -149,6 +153,13 @@ export function painted(uniforms:Uniforms) {
         float ink=sin((p.x+p.y*.64+p.z*.33)*116.+mottling*7.);
         float mark=smoothstep(.64,.94,ink)*(1.-smoothstep(.38,.7,lit))*(1.-smoothstep(.29,.73,fwidth(p.x)*22.));
         c*=1.-.32*mark;
+        if(rock || kind<.5){
+          vec3 delta=frog.xyz-p;
+          vec2 d=delta.xz-(delta.y-.36)*sun.xz;
+          vec2 along=vec2(sin(frog.w),cos(frog.w));
+          float contact=length(vec2(dot(d,along)*.86,dot(d,vec2(along.y,-along.x))));
+          c*=1.-.76*(1.-smoothstep(.48,.94,contact))*(1.-smoothstep(.52,1.37,abs(delta.y)));
+        }
         vec3 aqua=c*vec3(.88,.99,1.02)+vec3(.005,.034,.057);
         if(kind<.5) aqua=mix(aqua,c*vec3(1.02,1.,.9),.79);
         float caustic=sunPool(p.xz+p.y*.45);

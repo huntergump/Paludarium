@@ -136,6 +136,12 @@ main input:checked { background: #b7e2bb }
 main input:checked::after { transform: translateX(15px); background: #12332d }
 main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; margin: 12px 0 16px }
 #reset { border: var(--fine-line); width: 100%; height: 38px }
+#gus { width: 100%; gap: 11px; padding: 10px 12px; text-align: left; margin-top: 16px; border-radius: 14px; background: #aacb8719; border: var(--fine-line) }
+#gus svg { flex: none; width: 32px; height: 29px; color: #d5eba1 }
+#gus small { display: block; font-size: 11px; font-weight: 500; margin-top: 3px; opacity: .83 }
+#gus-action { margin-left: auto; font-size: 12px }
+#gus[aria-pressed=true] svg { color: #345a31 }
+#gus + p { margin-bottom: 0 }
 #notice {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
   border-radius: 20px; padding: 16px 22px; text-align: center;

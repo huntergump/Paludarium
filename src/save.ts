@@ -8,7 +8,7 @@ const stone=z.tuple([range(-60,60),range(-16,8),component,component,component,co
 export const snapshot=z.strictObject({
   format:z.literal(1),
   camera:z.strictObject({
-    mode:z.enum(['habitat','aquarium','ambient','manual']),
+    mode:z.enum(['habitat','aquarium','ambient','manual','gus']),
     x:range(-60,60),y:range(-9,22),turn:range(-48,48),zoom:range(1,5),tour:range(0,1e9),
   }),
   clock:z.strictObject({
@@ -17,6 +17,10 @@ export const snapshot=z.strictObject({
   }),
   settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
   stones:z.array(stone).check(z.length(6)),
+  gus:z.optional(z.strictObject({
+    site:z.enum(['shelf','pool','mud']),temper:z.int().check(z.gte(0),z.lte(3)),
+    day:z.int().check(z.gte(1)),today:z.int().check(z.gte(0)),meals:z.int().check(z.gte(0)),
+  })),
 })
 export type Snapshot=z.infer<typeof snapshot>
 

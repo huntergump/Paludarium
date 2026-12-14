@@ -30,6 +30,8 @@ export class Fly {
   untilLanding=0
   rest=0
   absent=0
+  hover=0
+  carried=false
   get alive(){return this.absent<=0}
   get flying(){return this.alive && !this.perch}
 
@@ -49,6 +51,7 @@ export class FlyPopulation {
   private random:()=>number
   private surfaces:FlightSurfaces
   private serial=0
+  private night=false
   private time=0
   private next=new Vector3()
   private aim=new Quaternion()
@@ -73,6 +76,7 @@ export class FlyPopulation {
     f.position.set(f.home+2*r()-1,.6+r()*6,5.2+r()*1.4)
     f.untilLanding=1+r()*9
     f.duration=0
+    f.carried=false
     f.absent=0
     f.perch=undefined
     this.dart(f)
@@ -100,6 +104,7 @@ export class FlyPopulation {
     const r=this.random, p=f.position
     f.start.copy(p)
     const goal=f.target
+    f.hover=.055
     if(takeoff){
       // Prefer an escape along the surface normal. In dense fronds also
       // try the arrival corridor and several outward launch angles.
@@ -125,6 +130,13 @@ export class FlyPopulation {
       else goal.set(f.home,1,-4)
       goal.y-=.33
       goal.z-=.45
+    }else if(Math.abs(f.home-3)<=4 && r()<(this.night?.32:.115)){
+      // The damp moss and quiet surface attract short, irregular visits.
+      // These are fixed habitat features, independent of any predator.
+      const moss=r()<.57
+      goal.set((moss?2.66:.96)+(r()-.5)*2.36,(moss?.88:.19)+r()*.77,
+        (moss?2.68:5.05)+r()*1.24)
+      f.hover=.43+r()*.91
     }else{
       const hop=.33+2.67*r()**1.5
       goal.set(p.x+(r()-.5)*hop*2+(f.home-p.x)*.095,
@@ -186,10 +198,11 @@ export class FlyPopulation {
       f.rotation.slerp(this.aim,1-Math.exp(-dt*28))
       f.position.copy(this.next)
     }
-    if(u===1 && f.elapsed>f.duration+.055)this.dart(f)
+    if(u===1 && f.elapsed>f.duration+f.hover)this.dart(f)
   }
 
   update(dt:number,rain:number,night:boolean){
+    this.night=night
     // Cap the distance between contact tests on slower frames.
     const n=Math.ceil(dt*60)
     for(let i=0;i<n;i++){

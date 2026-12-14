@@ -19,6 +19,8 @@ import { weather } from './world/weather'
 import { FlightSurfaces } from './world/perches'
 import { FlyPopulation } from './world/flies'
 import { flyModel } from './world/flyModel'
+import { Bullfrog } from './world/bullfrog'
+import { frogModel } from './world/frogModel'
 import { autosave, openHabitat } from './persistence'
 
 const canvas = document.querySelector('canvas')!
@@ -68,13 +70,36 @@ async function start() {
   const stones=pebbles(space,sight,material)
   const rings=uniforms.ripples.value
   let ripple=0, small=0
+  const gus=new Bullfrog(population,surfaces,(p,power)=>{
+    rings[ripple++%5].set(p.x,p.z,clock.seconds,power)
+    if(power>.1 && ui.bubbles)spray.emit(p)
+  })
+  if(session?.state?.gus)gus.restore(session.state.gus,ui.paused?0:session.elapsed)
+  const frog=frogModel(gus,uniforms)
+  land.add(frog.group)
+  // Include the moving resident in reflections, but never bake him into the static sun map.
+  function sunlightChanged(force=false){
+    frog.group.visible=false
+    bake(force)
+    frog.group.visible=true
+  }
   const climate=weather(layout,uniforms,material,space,p=>{
     rings[5+small++%3].set(p.x,p.z,clock.seconds,.048)
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,paths.position,stones,p => {
+  const view = viewpoint(canvas,ui,i=>i===2?gus.position:paths.position(i),{
+    pick:ray=>frog.hit(ray) || stones.pick(ray),
+    interact(ray){
+      const hit=frog.hit(ray)
+      if(!hit || sight.blocked(ray.ray.origin,hit.point))return stones.interact(ray)
+      if(ui.camera!=='gus')ui.select('gus')
+      else gus.disturb('tap')
+      return true
+    },
+  },p => {
     if (ui.paused) return
+    if(p.distanceToSquared(gus.position)<3.6)gus.disturb('splash')
     if (p.y<0 && ui.bubbles) spray.emit(p)
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
@@ -103,11 +128,11 @@ async function start() {
     view.restore(session.state.camera)
   }
   if(session)autosave(session,()=>({
-    format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:view.snapshot(),
+    format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:view.snapshot(),gus:gus.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
-  canvas.addEventListener('webglcontextrestored',()=>{ratio=0; bake(true); size()})
+  canvas.addEventListener('webglcontextrestored',()=>{ratio=0; sunlightChanged(true); size()})
   let last = performance.now()
   const lastView = new Matrix4()
   const projection = new Matrix4()
@@ -134,7 +159,7 @@ async function start() {
     if(!sun.equals(clock.sun)){
       sun.lerp(clock.sun,1-Math.exp(-dt*2.7)).normalize()
       if(sun.distanceToSquared(clock.sun)<1e-7)sun.copy(clock.sun)
-      bake()
+      sunlightChanged()
       changing=true
     }
     for(const [setting,target] of [[uniforms.rain,clock.rain],[uniforms.mistLevel,clock.mist]] as const){
@@ -153,8 +178,11 @@ async function start() {
     stones.update(elapsed)
     climate.update(clock.seconds)
     population.update(elapsed,uniforms.rain.value,clock.isNight)
+    gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
+    frog.update()
+    ui.readGus(gus.status,gus.today)
     insects.update(clock.seconds)
-    ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies)
+    ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies,gus)
     spray.update(uniforms.time.value,lastBubbles)
     reflect(view.camera)
     art.print(scene)

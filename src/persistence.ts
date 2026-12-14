@@ -41,7 +41,7 @@ export async function openHabitat():Promise<Session|undefined>{
 // checking for edits. Include their precise values whenever we do save.
 function signature(state:Snapshot){
   const {clock,camera,settings,stones}=state
-  return JSON.stringify([settings,stones,clock.mode,clock.weather,
+  return JSON.stringify([settings,stones,state.gus,clock.mode,clock.weather,
     clock.mode==='fixed'?clock.hour:null,camera.mode==='manual'?camera:camera.mode])
 }
 

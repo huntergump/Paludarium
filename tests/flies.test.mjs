@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Vector3 } from 'three'
-import { fall, habitat, lips, randomSource } from '../src/world/habitat.ts'
+import { PerspectiveCamera, Texture, Vector3 } from 'three'
+import { bed, fall, habitat, lips, randomSource } from '../src/world/habitat.ts'
+import { Bullfrog } from '../src/world/bullfrog.ts'
+import { frogModel } from '../src/world/frogModel.ts'
+import { makeUniforms } from '../src/world/space.ts'
+import { SwimSpace } from '../src/world/swim.ts'
 import { garden } from '../src/world/plants.ts'
 import { hardscape } from '../src/world/terrain.ts'
 import { FlightSurfaces } from '../src/world/perches.ts'
@@ -123,4 +127,103 @@ test('listener pans with camera, attenuates distant falls, and suppresses out-of
   look(0,-3.45,2.32)
   assert.equal(ear.underwater,1)
   assert.equal(ear.buzz,0)
+})
+
+function ambush(){
+  const pop=population()
+  const frog=new Bullfrog(pop,surfaces,()=>{},randomSource(38))
+  const fly=pop.flies[0]
+  for(const insect of pop.flies)insect.position.set(17,3,2)
+  fly.position.copy(frog.mouth).add(new Vector3(-.59,.4,.74))
+  fly.elapsed=fly.duration
+  return {pop,frog,fly}
+}
+
+test('Gus strikes a reachable fly, retracts the tongue, then swallows with his eyes',()=>{
+  const {frog,fly}=ambush()
+  const model=frogModel(frog,makeUniforms(new Texture(),new Texture()))
+  let maxJaw=0,hit=false,retracted=false,swallow=false
+  for(let n=0;n<330;n++){
+    frog.update(1/60,1,false)
+    model.update()
+    maxJaw=Math.max(maxJaw,frog.jaw)
+    if(fly.carried){
+      assert.ok(!fly.alive && !fly.flying)
+      assert.ok(fly.position.distanceTo(frog.tongue)<.0001)
+      assert.ok(frog.tongue.distanceTo(frog.mouth)<=1.381)
+      hit=true
+    }
+    if(hit && !fly.carried)retracted=true
+    if(frog.eyes>.8){
+      assert.ok(retracted && frog.jaw===0)
+      swallow=true
+    }
+  }
+  assert.ok(maxJaw>.9 && hit && swallow)
+  assert.equal(frog.meals,1)
+  assert.equal(frog.today,1)
+  assert.equal(frog.eyes,0)
+  frog.update(.01,2,false)
+  assert.equal(frog.today,0)
+  assert.equal(frog.meals,1)
+})
+
+test('an escaping fly is never eaten remotely and a missed strike has no swallow',()=>{
+  const {fly,frog}=ambush()
+  let attempted=false
+  for(let i=0;i<120;i++){
+    frog.update(.05,1,true)
+    if(frog.extension>.15){
+      attempted=true
+      fly.position.z+=2
+    }
+    assert.equal(frog.eyes,0)
+  }
+  assert.ok(attempted && fly.alive)
+  assert.equal(frog.meals,0)
+})
+
+test('Gus calls at dusk, dives down a clear route when irritated, then cools off and returns',()=>{
+  const pop=population(),water=new SwimSpace(layout),rings=[]
+  const frog=new Bullfrog(pop,surfaces,p=>rings.push(p.clone()),randomSource(82))
+  const start=frog.position.clone()
+  for(const f of pop.flies)f.absent=200
+  const states=new Set()
+  let loud=0
+  for(let i=0;i<600;i++){
+    frog.update(1/60,1,true)
+    loud=Math.max(loud,frog.throat)
+    assert.ok(frog.position.distanceTo(start)<.01)
+  }
+  assert.ok(loud>.95)
+  for(const reason of ['tap','visitor','splash'])frog.disturb(reason)
+  for(let i=0;i<7200;i++){
+    frog.update(1/60,1,false)
+    const p=frog.position
+    if(p.y<-.7)assert.equal(water.solid(p,.55),null)
+    if(!frog.motion)states.add(frog.site)
+    if(frog.site==='mud' && !frog.motion){
+      assert.ok(p.y<bed(p.x,p.z))
+      const restore=new Bullfrog(pop,surfaces,()=>{})
+      restore.restore(frog.snapshot(),60)
+      assert.equal(restore.site,'pool')
+      assert.equal(restore.temper,0)
+    }
+  }
+  assert.ok(states.has('mud') && states.has('pool') && states.has('shelf'))
+  assert.equal(frog.temper,0)
+  assert.ok(rings.length>=2)
+  const before=frog.position.clone()
+  frog.update(0,1,true)
+  assert.ok(before.equals(frog.position))
+})
+
+test('the original flies can visit both hunting sites and feed a stationary resident',()=>{
+  const pop=population(),frog=new Bullfrog(pop,surfaces,()=>{},randomSource(23))
+  for(let i=0;i<10800;i++){
+    pop.update(1/60,0,true)
+    frog.update(1/60,1,true)
+  }
+  assert.ok(frog.meals>=2)
+  assert.equal(pop.flies.length,14)
 })

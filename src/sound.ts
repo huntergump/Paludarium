@@ -1,5 +1,6 @@
 import type { PerspectiveCamera, Vector4 } from 'three'
 import { ListenerView, type FlyingSource } from './world/acoustics.ts'
+import { bellow, type Bullfrog } from './world/bullfrog.ts'
 
 // Local stereo water ambience. A broad, soft wash sits behind the more
 // directional splash of drops hitting the pool at the left bank.
@@ -90,6 +91,23 @@ export function soundscape(ctx:BaseAudioContext){
   tone.connect(wings.volume)
   tone.start()
 
+  // A low pulsed reed with two broad resonances. Drive its amplitude and
+  // changing pitch from Gus's throat animation, including pauses and taps.
+  const croak=channel(),reed=ctx.createOscillator(),rasp=ctx.createOscillator()
+  reed.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(14),
+    new Float32Array([0,.67,.94,.84,.42,.23,.28,.41,.32,.15,.09,.081,.045,.02])))
+  const flutter=ctx.createGain()
+  rasp.frequency.value=23
+  flutter.gain.value=3.4
+  rasp.connect(flutter).connect(reed.frequency)
+  reed.connect(croak.volume)
+  reed.start()
+  rasp.start()
+  const snap=channel(),click=ctx.createOscillator()
+  click.connect(snap.volume)
+  click.start()
+  const bearing=ear.focus.clone()
+
   // A short phrase at a random bearing, followed by a stretch of quiet.
   // Sparse descending whistles give way to quick cricket pulses at night.
   function call(night:boolean,level:number){
@@ -116,7 +134,7 @@ export function soundscape(ctx:BaseAudioContext){
     voice.onended=()=>{voice.disconnect();env.disconnect();pan.disconnect()}
   }
   let nextCall=ctx.currentTime+3+Math.random()*8, nextMix=-1
-  function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[]){
+  function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog?:Bullfrog){
     const t=ctx.currentTime
     if(t<nextMix)return
     nextMix=t+.03
@@ -138,6 +156,21 @@ export function soundscape(ctx:BaseAudioContext){
     set(wings.volume.gain,ear.buzz*.006,.044)
     set(wings.pan,ear.buzzPan,.055)
     set(tone.frequency,ear.pitch+4.8*Math.sin(t*34)+2.7*Math.sin(t*63),.025)
+    if(frog){
+      const p=bearing.copy(frog.position).project(camera)
+      const pan=Math.max(-.94,Math.min(.94,p.x))
+      const level=(.64+.072*camera.zoom)*(1-.55*depth)/(1+.38*(p.x**2*camera.aspect**2+p.y**2))
+      const a=frog.callTime,s=frog.strikeTime
+      const voice=bellow(a)
+      const note=a<.32?94:a<.55?81:72
+      set(croak.pan,pan)
+      set(croak.volume.gain,level*voice*(.245+.027*Math.sin(t*78)),.024)
+      set(reed.frequency,note+voice*14-3*frog.temper+1.3*Math.sin(t*41),.027)
+      set(snap.pan,pan)
+      const smack=Math.exp(-(((s-.52)/.042)**2))+.56*Math.exp(-(((s-.75)/.04)**2))
+      set(snap.volume.gain,smack*.041*level,.011)
+      set(click.frequency,s<.53?410:172,.012)
+    }
     if(t>=nextCall){
       const night=sky.w>.45
       const level=(1-rain*.88)*(1-depth)
@@ -175,7 +208,7 @@ export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
   }
   document.addEventListener('visibilitychange',sync)
   pause.addEventListener('change',sync)
-  return (camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[])=>{
-    if(enabled && !document.hidden && !pause.checked)mixer?.update(camera,sky,rain,flies)
+  return (camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog:Bullfrog)=>{
+    if(enabled && !document.hidden && !pause.checked)mixer?.update(camera,sky,rain,flies,frog)
   }
 }

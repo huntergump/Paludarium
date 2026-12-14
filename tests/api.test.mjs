@@ -46,7 +46,11 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   assert.equal((await put(cookie,0,{...state,extra:'a'.repeat(9000)})).status,413)
   assert.deepEqual(await (await put(cookie,0)).json(),{revision:1})
   assert.equal((await put(cookie,0)).status,409)
-  const next = {...state,clock:{...state.clock,weather:'rain'}}
+  // A guest save from before the first resident upgrades on the next write.
+  const next = {...state,clock:{...state.clock,weather:'rain'},
+    camera:{...state.camera,mode:'gus',zoom:5},
+    gus:{site:'pool',temper:1,meals:7,today:2,day:3}}
+  assert.equal((await put(cookie,1,{...next,gus:{...next.gus,temper:4}})).status,400)
   assert.deepEqual(await (await put(cookie,1,next)).json(),{revision:2})
   assert.equal((await put(cookie,1)).status,409)
   await db.query("UPDATE paludarium.habitats SET saved_at = now() - interval '2 minutes'")

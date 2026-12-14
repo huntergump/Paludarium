@@ -117,7 +117,7 @@ export function flyModel(flies:Fly[],u:Uniforms){
   function update(t:number){
     let count=0,resting=0
     for(const f of flies){
-      if(!f.alive)continue
+      if(!f.alive && !f.carried)continue
       frame.compose(f.position,f.rotation,scale.setScalar(f.size))
       bodies.setMatrixAt(count,frame)
       if(f.perch)shadows.setMatrixAt(resting++,frame)

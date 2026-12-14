@@ -24,6 +24,7 @@ export function makeUniforms(stone: Texture, bark: Texture) {
     noiseTex: {value: makeNoise()},
     time: {value: 0},
     rain: {value: 0},
+    frog: {value: new Vector4(0,100,0,0)},
     mistLevel: {value: 0},
     sky: {value: new Vector4(0, 1, 0, 0)},
     pixels: {value: 1},

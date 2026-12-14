@@ -158,17 +158,18 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
 
   function update(dt:number) {
     const mode=ui.camera
-    const following=mode==='amber'||mode==='coral'
+    const following=mode==='amber'||mode==='coral'||mode==='gus'
     if(revision!==ui.revision){
       revision=ui.revision
       if(mode!=='manual'){
         pointer.set(0,0)
-        adjust(following?3.3:mode==='aquarium'?2.32:mode==='ambient'?1.62:1)
+        adjust(mode==='gus'?5:following?3.3:mode==='aquarium'?2.32:mode==='ambient'?1.62:1)
         rotate(0)
         if(mode==='ambient')tour=0
         if(!following)focus.set(0,mode==='aquarium'?-3.45:homeY)
       }
     }
+    let lift=0
     if(mode==='ambient'){
       if(!ui.paused)tour+=dt
       const x=35*Math.sin(tour*.027), y=.5+5.3*Math.cos(tour*.057)
@@ -176,8 +177,9 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       rotate(6*Math.sin(tour*.049))
     }else if(following){
       // Compensate for the target's depth in the shifted perspective lens.
-      const p=follow(mode==='amber'?0:1), z=p.z/radius
-      focus.set(p.x,(p.y-z*(1.06-.55*homeY))/(1-z*.45))
+      const p=follow(mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
+      if(mode==='gus')lift=2.94*MathUtils.smoothstep(p.y,-4,-.35)
+      focus.set(p.x,(p.y-z*(1.06+lift-.55*homeY))/(1-z*.45))
     }
     const motion=ui.motion && !ui.paused && !following && mode!=='ambient'
     zoom=MathUtils.damp(zoom,target,13,dt)
@@ -192,14 +194,14 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     const frame=cameraBounds(aspect,zoom,MathUtils.radToDeg(yaw))
     const maxYaw=MathUtils.degToRad(frame.maxTurn)
     yaw=clamp(yaw,-maxYaw,maxYaw)
-    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,-9+8/target,22-12/target))
-    const pace=drag?32:following?4.5:mode==='ambient'?1.6:13
+    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,mode==='gus'?-9:-9+8/target,22-12/target))
+    const pace=drag?32:mode==='gus'?7:following?4.5:mode==='ambient'?1.6:13
     pan.lerp(focus,1-Math.exp(-dt*pace))
     pan.x=clamp(pan.x,frame.left,frame.right)
     if(motion)gaze.lerp(pointer,1-Math.exp(-dt*3.1))
     else gaze.multiplyScalar(Math.exp(-dt*8))
     const swing=clamp(yaw+gaze.x*.025,-maxYaw,maxYaw)
-    frameCamera(camera,width,pixelsHigh,pan.x,pan.y,swing,zoom,gaze.y*.18)
+    frameCamera(camera,width,pixelsHigh,pan.x,pan.y,swing,zoom,gaze.y*.18+lift)
     return camera.projectionMatrix.elements[5]*.5
   }
   function snapshot():Snapshot['camera']{

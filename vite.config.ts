@@ -1,4 +1,11 @@
 import { defineConfig, loadEnv } from 'vite'
+import type { PGlite } from '@electric-sql/pglite'
+
+// Vite can configure a replacement server before closing the old one.
+// Share a single writer across hot restarts and await the final checkpoint.
+type DevelopmentStore={db:PGlite,users:number}
+const runtime=globalThis as typeof globalThis & {paludariumStore?:DevelopmentStore}
+let store:DevelopmentStore|undefined
 
 // Keep the engine cached when the habitat and its shaders change.
 export default defineConfig({
@@ -15,14 +22,22 @@ export default defineConfig({
       const { createApp }=await import('./server/app.mjs')
       const { clerkAuth }=await import('./server/auth.mjs')
       const env=loadEnv(server.config.mode,server.config.root,['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY'])
-      const db=new PGlite('tmp/development.pglite')
+      store=runtime.paludariumStore??={db:new PGlite('tmp/development.pglite'),users:0}
+      store.users++
+      const {db}=store
       await initialize(db)
-      server.httpServer?.once('close',()=>void db.close())
       const api=createApp(db,false,clerkAuth(env))
       server.middlewares.use((req,res,next)=>{
         if(req.url?.startsWith('/api/'))api(req,res,next)
         else next()
       })
+    },
+    async closeBundle(){
+      if(store && --store.users===0){
+        await store.db.close()
+        delete runtime.paludariumStore
+      }
+      store=undefined
     },
   }],
   build: {

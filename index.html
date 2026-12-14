@@ -66,6 +66,15 @@
             <label class="row">Pointer motion<input type="checkbox" role="switch" id="motion" checked /></label>
             <p id="guide">Drag to pan, scroll to zoom or Shift-drag to turn. Press 1 for the full habitat, 2 to dive or 3 for a quiet tour.</p>
             <button id="reset">Reset view</button>
+            <button id="gus" data-view="gus" aria-pressed="false" title="Follow Grandpa Gus (G)">
+              <svg viewBox="0 0 32 28" aria-hidden="true">
+                <path d="M5 13Q2 5 9 5Q12 5 13 8H19Q20 5 23 5Q30 5 27 13C35 20 23 24 16 24S-3 20 5 13Z"/>
+                <path d="M7 10L11 11M25 10L21 11M7 19Q16 15 25 19M14 14h.2M18 14h.2"/>
+              </svg>
+              <span>Grandpa Gus<small id="gus-status"></small></span>
+              <span id="gus-action">Follow</span>
+            </button>
+            <p>Press G to watch Gus. Tap him to test his patience, or listen for his call at dusk.</p>
           </section>
           <section id="world" hidden>
             <div class="row"><span>Habitat clock</span><output id="time"></output></div>

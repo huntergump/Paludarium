@@ -1,8 +1,8 @@
 # Paludarium
 
-An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Tiny flies are the first food source. The habitat has no personality or quest logic yet.
+An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Grandpa Gus, a grumpy male bullfrog, guards the mossy shelf beside the central stump.
 
-[Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
+[Grandpa Gus](docs/gus.jpg) · [Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
 
 ## Run
 
@@ -26,8 +26,14 @@ Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` in `.env.local` for Vite and in the web 
 - A guest's save belongs to a hashed HttpOnly cookie. On sign-in, `POST /api/habitat` verifies the bearer token and provisions the account. If the account has no save, the guest habitat moves to its UUID and the guest cookie is cleared. Existing account saves always take precedence and a separate guest save stays on the device.
 - `GET /api/habitat` returns the snapshot, revision and elapsed seconds. `PUT /api/habitat` takes a validated snapshot and the last known revision. Signed-in requests use a fresh session token. A stale write gets HTTP 409. Check **Settings → World** for save errors.
 
+### Future idea — family habitats
+
+Consider letting several people care for the same habitat from separate accounts. A membership table could link each person's user UUID to the shared habitat UUID. Decide which settings stay personal, such as camera position, and how to handle simultaneous changes to the shared environment.
+
 ## Explore
 
+- Press **G**, tap Gus or select **Settings → Camera → Grandpa Gus** to follow him. Press **G** again to return home. His camera control shows his current activity and today's catch count.
+- Turn on sound with **M** and choose **Dusk** or **Night** for his three-part call. Watch his eyes when he swallows. Tapping him repeatedly while following him will send him to the mud for a little peace and quiet.
 - Drag horizontally to travel along the glass. Drag vertically to look up into the canopy or down toward the sand.
 - Scroll or pinch to zoom from 1× to 5×. Shift-drag or right-drag to turn the view. The settings panel also has angle and zoom sliders.
 - Press **1** for Habitat, **2** for Aquarium or **3** for Ambient. The tour hides the controls after a few seconds. Move the pointer to reveal them, drag to take control or press **Esc** to return home.
@@ -58,7 +64,8 @@ The canvas fills the browser viewport. The camera and pointer controls use the s
 - `sight.ts` tests the centre and six extremities against the modeled stone and wood and samples the bed along each sightline. Soft plants do not guarantee concealment. It checks visibility when choosing shelter and again on arrival.
 - `clock.ts` exposes elapsed simulation seconds, day count, hour, light weights and weather. Time presets do not advance the day counter. `weather.ts` animates droplets, rain and leaf settling. `pebbles.ts` exposes `push(id, direction, power)` for residents to use the same loose objects as the pointer.
 - `flies.ts` maintains 14 flies across the 12 m bank. They dart above the water and land on leaves, wood and rocks, resting longer during rain and at night. `perches.ts` indexes the habitat triangles and follows swaying leaves. `flyModel.ts` draws the bodies, wings and contact shadows in three instanced batches.
-- For a future feeding action, use `FlyPopulation.nearest(point, range)` to find live prey. Save the fly's numeric ID and call `consume(id, mouth, reach)` at the strike. All distances use decimetres. The caller supplies any species-specific visibility and attack rules. A successful catch removes the fly for 60–180 seconds before the slot receives a fresh ID.
+- `bullfrog.ts` handles basking, floating, diving, calling and ambush timing. `frogModel.ts` articulates the jaw, tongue, eyes, throat, bent legs and webbed feet. A tongue strike checks a 3D line of sight and calls `FlyPopulation.consume` at contact. The captured fly rides the tongue back into the mouth. A miss skips the swallow. The fly slot replenishes after 60–180 seconds with a fresh ID.
+- Call `gus.disturb('visitor')` for an intrusive encounter with a future creature. A meal or a quiet spell calms Gus. Saves remember his resting site, temper, daily and lifetime catches. On reload he settles at the destination of an interrupted move. Older snapshots start him on the shelf.
 - `src/sound.ts` synthesizes the waterfall, wind, rainfall, distant whistles, night chirps and wing tone locally. `acoustics.ts` pans and attenuates the four waterfall ledges and the louder pool splash independently as the camera moves. It also tracks the strongest audible flyer. Perched flies are silent.
 
 [Surface textures and prompts](docs/artwork.md) · [Archived first-pass artwork](docs/relief/docs/artwork.md)
