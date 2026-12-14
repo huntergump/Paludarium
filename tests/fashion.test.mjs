@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Texture, Vector3 } from 'three'
+import { randomSource } from '../src/world/habitat.ts'
+import { ShellGame } from '../src/world/shellGame.ts'
+import { Lagoon, pipe } from '../src/world/shrimp.ts'
+import { Fashion } from '../src/world/fashion.ts'
+import { designers, floor, ground, matches, palette, snailLimit } from '../src/world/fashionData.ts'
+import { fashionModels } from '../src/world/fashionModel.ts'
+import { Speech } from '../src/world/speech.ts'
+import { makeUniforms } from '../src/world/space.ts'
+import { crabPaths as paths, make, sight, water } from './residents.mjs'
+
+function family(seed=75){
+  const {o,gus}=make(seed)
+  const game=new ShellGame(paths,sight,()=>{},randomSource(seed))
+  const lagoon=new Lagoon(water,sight,game,o,randomSource(235+seed))
+  const gandalf={position:new Vector3(2,.82,2),speech:new Speech(),challenge:-1}
+  const f=new Fashion(lagoon,gandalf,sight,1,randomSource(653+seed))
+  return {f,gus,o,game,lagoon}
+}
+const allIds=f=>[...f.loose,...f.hermits,...f.snails.filter(s=>s.alive)].map(a=>a.shell)
+const fit=(f,h,item)=>{h.target=item.shell;h.job='change';h.stop();h.wait=0;h.site={...item.site};h.pose(0)}
+function heard(f,h,colours){
+  h.heard=[]
+  let i=1001
+  for(const c of colours){
+    while(f.likes(i)!==c)i++
+    h.heard.push(i++)
+  }
+  h.poll(f.seed,f.day)
+}
+
+test('five independent listeners, selective praise, ties, and one vote per speaker for either stripe',()=>{
+  const {f}=family(),[h,other]=f.hermits
+  assert.equal(new Set(f.hermits.map(a=>a.name)).size,5)
+  const both=f.shell(12)
+  assert.notEqual(both.main,both.accent)
+  heard(f,h,[both.main,both.accent,both.main])
+  assert.equal(h.lead,both.main)
+  assert.equal(h.value(both),3)
+  assert.equal(h.value({...both,accent:both.main}),2)
+  assert.equal(other.lead,-1)
+  heard(f,h,[both.main,both.accent])
+  assert.equal(h.lead,-1)
+  const gus={id:1,name:'Gus',kind:'gus',speech:new Speech()}
+  const gandalf={id:3,name:'Gandalf',kind:'gandalf',speech:new Speech()}
+  const single=hue=>({...both,main:hue,accent:hue})
+  const start=h.confidence
+  assert.equal(h.ask(gus,f.seed,1,single(f.likes(1))),false)
+  assert.equal(h.ask(gandalf,f.seed,1,single((f.likes(3)+1)%6)),false)
+  assert.equal(h.confidence,start)
+  assert.ok(h.ask(gus,f.seed,1,single((f.likes(1)+1)%6)))
+  assert.ok(h.confidence<start && gus.speech.text)
+  const down=h.confidence
+  gus.speech.clear()
+  assert.equal(h.ask(gus,f.seed,1,single((f.likes(1)+1)%6)),false)
+  assert.ok(h.ask(gandalf,f.seed,1,single(f.likes(3))))
+  assert.ok(h.confidence>down && gandalf.speech.text)
+  assert.equal(other.heard.length,0)
+})
+
+test('a rival bluffs, drops her old shell only at the end of a fitting, and the critic can claim it',()=>{
+  const {f}=family(),[h,victim]=f.hermits,item=f.loose[0]
+  const wanted=victim.shell,old=h.shell
+  const c=f.shell(wanted).main
+  heard(f,h,[c,c])
+  assert.ok(!matches(f.shell(old),c))
+  const start=victim.confidence
+  h.strut(victim,true)
+  assert.equal(h.wants,wanted)
+  assert.ok(victim.confidence<start && victim.speech.text)
+  assert.equal(victim.heard.length,0)
+  assert.equal(victim.shell,wanted)
+  fit(f,victim,item)
+  f.seek(victim,.1)
+  f.seek(victim,1.6)
+  assert.equal(victim.shell,wanted)
+  const saved=f.snapshot(),clone=family(15).f
+  clone.restore(saved,1)
+  assert.deepEqual(clone.snapshot(),saved)
+  assert.equal(clone.hermits[0].wants,wanted)
+  f.seek(victim,1.3)
+  assert.equal(item.shell,wanted)
+  assert.ok(victim.shell!==wanted)
+  h.site={...item.site}
+  h.pose(0)
+  h.stop()
+  h.hunger=0
+  f.choose(h)
+  assert.equal(h.target,wanted)
+  h.stop()
+  f.seek(h,.1);f.seek(h,3)
+  assert.equal(h.shell,wanted)
+  assert.equal(h.wants,undefined)
+  assert.equal(item.shell,old)
+  assert.equal(new Set(allIds(f)).size,allIds(f).length)
+})
+
+test('day change judges confidence before the new draw, shares a tie and cannot double-award a save',()=>{
+  const {f}=family(),[a,b]=f.hermits
+  const votes=()=>Array.from({length:45},(_,i)=>f.likes(i+1))
+  const dayOne=votes()
+  heard(f,a,[0,1,1])
+  a.confidence=b.confidence=98
+  const stored=f.snapshot()
+  f.update(0,1)
+  assert.deepEqual(f.snapshot(),stored)
+  f.update(.05,2)
+  assert.deepEqual(f.last,{day:1,score:98,winners:3})
+  assert.equal(a.wins,1)
+  assert.equal(b.wins,1)
+  assert.ok(!a.heard.length && a.lead===-1)
+  assert.notDeepEqual(votes(),dayOne)
+  const other=family(99).f
+  other.restore(stored,2)
+  assert.deepEqual(other.last,f.last)
+  other.restore(other.snapshot(),2)
+  assert.equal(other.hermits[0].wins,1)
+  assert.equal(other.likes(1),f.likes(1))
+  assert.ok(votes().every(c=>palette[c]))
+})
+
+test('a hungry hermit can eat a snail and wear that exact shell, with no duplicate or lost equipment',()=>{
+  const {f}=family(),h=f.hermits[0],s=f.snails[2]
+  const before=allIds(f),id=s.shell,old=h.shell
+  const model=fashionModels(f,makeUniforms(new Texture(),new Texture()))
+  assert.ok(model.group.getObjectByName(designers[0]))
+  h.hunger=98
+  h.wants=id
+  fit(f,h,s)
+  f.seek(h,.05)
+  model.update()
+  assert.ok(!s.alive && h.meals===1 && h.hunger<50)
+  assert.ok(f.loose.some(a=>a.shell===id))
+  assert.equal(h.shell,old)
+  h.stop()
+  h.eating=0
+  f.seek(h,.05)
+  f.seek(h,1)
+  model.update()
+  f.seek(h,2)
+  model.update()
+  assert.equal(h.shell,id)
+  assert.ok(f.loose.some(a=>a.shell===old))
+  assert.equal(allIds(f).length,before.length-1)
+  assert.equal(new Set(allIds(f)).size,allIds(f).length)
+  model.group.updateMatrixWorld()
+  model.group.traverse(m=>assert.ok(m.matrixWorld.elements.every(Number.isFinite)))
+})
+
+test('arrivals crawl from the pipe, graze on regrowing patches and stay within the population limit',()=>{
+  const {f}=family(),s=f.snails.find(a=>a.entry<1)
+  assert.ok(s.position.distanceTo(pipe.points.at(-1))<.31)
+  for(const h of f.hermits)h.wait=1e4
+  let grazed=false,recovered=false,patch
+  for(let i=0;i<2600;i++){
+    f.update(.1,1)
+    assert.ok(f.snails.filter(a=>a.alive).length<=snailLimit)
+    if(!grazed && f.algae.some(a=>a.regrow)){
+      patch=f.algae.find(a=>a.regrow);grazed=true
+    }
+    if(grazed && !patch.regrow)recovered=true
+    assert.ok(f.snails.every(a=>!a.alive || floor.includes(a.site.edge) && a.position.y<0))
+  }
+  assert.ok(grazed && recovered && s.entry===1 && s.meals>0)
+  assert.equal(f.snails.filter(a=>a.alive).length,snailLimit)
+  assert.ok(f.snails.filter(a=>Math.abs(a.position.x)>5).length>=12)
+})
+
+test('a full day stays grounded, favours water, reaches banks and changes real shells',()=>{
+  const {f}=family()
+  const times=f.hermits.map(()=>({wet:0,land:0})),ids=new Set()
+  for(let i=0;i<7200;i++){
+    f.update(.1,1)
+    for(const h of f.hermits){
+      const row=times[h.index]
+      if(h.position.y<0)row.wet++
+      if(h.bank)row.land++
+      assert.ok(ground.includes(h.site.edge) && h.site.t>=0 && h.site.t<=1)
+      if(h.wants)ids.add(h.wants)
+    }
+    if(i%30===0)assert.equal(allIds(f).length,new Set(allIds(f)).size)
+  }
+  assert.ok(times.every(row=>row.wet>3600 && row.land>0))
+  assert.ok(ids.size>0)
+  assert.ok(f.hermits.every(h=>h.changes && h.heard.length && h.meals))
+  const snapshot=f.snapshot()
+  const other=family(90).f
+  other.restore(snapshot,1)
+  assert.deepEqual(other.snapshot(),snapshot)
+  assert.deepEqual(other.hermits.map(h=>h.votes),f.hermits.map(h=>h.votes))
+})

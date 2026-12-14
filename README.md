@@ -2,7 +2,7 @@
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him. Two tiny vampire crabs, Vlad and Carmilla, are quietly stealing each other's shells.
 
-[Octa’s deal](docs/octas-deal.jpg) · [A new recruit](docs/shrimp.jpg) · [Coffee break](docs/coffee-break.jpg) · [Moving HQ](docs/moving-hq.jpg) · [A false lead](docs/scouting.jpg) · [Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
+[Shell rivalry](docs/rivalry.jpg) · [Bijou](docs/bijou.jpg) · [A lagoon snail](docs/snail.jpg) · [Octa’s deal](docs/octas-deal.jpg) · [A new recruit](docs/shrimp.jpg) · [Coffee break](docs/coffee-break.jpg) · [Moving HQ](docs/moving-hq.jpg) · [A false lead](docs/scouting.jpg) · [Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
 
 [On Lily ledge](docs/lily-ledge.jpg) · [Climbing the falls](docs/rock-climb.jpg) · [Across the cove](docs/land.jpg) · [Gandalf](docs/gandalf.jpg) · [Colour slip](docs/ooops.jpg) · [Stuck on amber](docs/famished.jpg) · [Catching a fly](docs/fly-race.jpg) · [Perch challenge](docs/perch-challenge.jpg) · [Lantern top](docs/lantern.jpg) · [Just a leaf](docs/just-a-leaf.jpg) · [Octa gets away with it](docs/low-fork.jpg)
 
@@ -39,7 +39,8 @@ Consider letting several people care for the same habitat from separate accounts
 ## Explore
 
 - Press **4** for Vlad or **5** for Carmilla, use the Shell heist buttons in camera settings, or right-click or long-press a crab. Choose **View HQ** to watch the basket while its owner is away. Use the two follow buttons to return to the crab or switch sides. Tap a crab for a salute. **Esc** leaves inspection.
-- Press **6** to follow a shrimp. Press it again or choose **Next shrimp** to cycle through the lagoon. Select a named crew member on a crab’s card to follow that recruit directly. Right-click or long-press any resident, including a fly, for a short bio.
+- Press **6** to follow a shrimp. Press it again or choose **Next shrimp** to cycle through the lagoon. Select a named crew member on a crab’s card to follow that recruit directly. Right-click or long-press any resident, including a fly, for a short bio and today’s favourite colour.
+- Press **7** for the five hermit crabs or **8** for the snails. Repeat to cycle. Left-click a hermit for a pose or tap a snail to make it duck inside its shell.
 - The map shows the selected crab's base with a solid pennant and the rival's last known base with an outlined pennant. Empty sites fade as the crab checks them. The gold line traces the plan, diamonds mark traps and a gold dot marks a carried or dropped shell.
 - Gandalf starts on the low branch beside the waterfall. Look for him on the stone walls, the mossy banks and the upper branches. Tap him to make him blush. Right-click or long-press him to check his hunger, embarrassment, unseen streak and fly race against Gus.
 - Tap a dot on his climbing map or use the arrows. Blue dots mark rock destinations, pale dots mark branches, and green marks Gandalf. The gold line leads to the selected perch. Select **Sneak to…** to start. The camera follows him along the route and shows the remaining distance on longer trips.
@@ -83,6 +84,16 @@ Sergeant Major Vlad wears purple and orange on the west bank. Sergeant Major Car
 - **Watch** for stalk eyes peering over moss. The crabs scout from cover, use sightlines to chase intruders, remember sprung traps and sometimes take a different route back. Vlad's quicker stride helps him keep up with Carmilla's more defensible bank.
 - **Routes** follow the tops of the modeled boughs, shoreline ledges, roots and seabed. The crabs walk underwater. They can push off a branch, fall and sink to the bottom. Route choices favour about three quarters of their time on land.
 - **Saves** include moves in progress, each crab's last sighting and search progress, positions, orders, cargo, traps, dropped shells and scores. The match runs while the habitat is active. Gus and Gandalf occasionally comment on passing crabs but stay out of the rivalry.
+
+## Shell fashion
+
+Bijou, Dapper, Moxie, Velvet and Basilio walk the sand, climb the exit roots and take the occasional trip along the moss banks. They have their own shells, separate from Vlad and Carmilla’s capture game.
+
+- Every resident draws a personal favourite from six colours each habitat day. **Word on the reef** counts only the preferences that particular hermit has heard in person. The underlined colour leads that private poll. A tie reads **No consensus**. Gus only complains, Gandalf only compliments, and the two sergeants have firm views about regulation colours.
+- A two-colour shell appeals to fans of either shade. The hermits look farther and move faster when their confidence falls. A crab with its eye on a rival’s shell can talk it down. The owner always boasts back, even if the remark stung. Only a discarded shell can change hands.
+- **At midnight** the highest displayed confidence wins, with a win each for ties. Check the crown for the latest result and that crab’s total. Cycle and local time advance the day. A fixed lighting preset holds the day still. The save records the last contest played, without inventing winners for days spent away.
+- Snails crawl out of the old pipe, look for quiet stretches of sand and graze on 26 regrowing algae patches. The colony has room for 20. A hermit can eat a snail and try on its exact shell. There’s room for 18 loose shells before the oldest unclaimed one sinks into the sand.
+- Shell identities, positions, daily preferences, heard opinions, confidence, wins, grazers and algae recovery persist. A reload during a fitting keeps the previous owner until a new fitting completes.
 
 ## Shrimp crews
 

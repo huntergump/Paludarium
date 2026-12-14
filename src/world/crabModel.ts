@@ -13,14 +13,14 @@ const shell=12,eye=13,glint=14,stripe=15,seed=16
 const ink=0x130e20,ivory=0xffedb7
 const sphere=new SphereGeometry(1,16,11)
 
-export function bead(g:MeshData,p:Vector3,size:Vector3,color:number,kind=shell,roll=0){
+export function bead(g:MeshData,p:Vector3,size:Vector3,color:number,kind=shell,roll=0,shape=sphere){
   const first=g.xyz.length/3,v=new Vector3()
-  for(let i=0;i<sphere.attributes.position.count;i++){
-    v.fromBufferAttribute(sphere.attributes.position,i).multiply(size)
+  for(let i=0;i<shape.attributes.position.count;i++){
+    v.fromBufferAttribute(shape.attributes.position,i).multiply(size)
     if(roll)v.applyAxisAngle(toward,roll)
     g.point(v.add(p),color,kind)
   }
-  for(const i of sphere.index!.array)g.indices.push(first+i)
+  for(const i of shape.index!.array)g.indices.push(first+i)
 }
 
 export function enamel(uniforms:Uniforms){

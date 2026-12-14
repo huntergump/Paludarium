@@ -70,7 +70,7 @@ export function createApp(db, hosted = false, auth = null) {
   app.get('/api/habitat', async (_req, res) => {
     res.json(await load(db, res.locals.owner))
   })
-  app.put('/api/habitat', express.json({ limit: '8kb', inflate: false }), async (req, res) => {
+  app.put('/api/habitat', express.json({ limit: '24kb', inflate: false }), async (req, res) => {
     if (!req.is('application/json')) return res.sendStatus(415)
     const data = saveRequest.safeParse(req.body)
     if (!data.success) return res.sendStatus(400)

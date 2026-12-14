@@ -32,7 +32,7 @@ export class Bullfrog {
   private rotation=new Euler(0,0,0,'YXZ')
   private random:()=>number
   private shore:Shore
-  private flies:FlyPopulation
+  readonly flies:FlyPopulation
   private ripple:(p:Vector3,power:number,entry?:boolean)=>void
   private time=0
   private nextMove=0

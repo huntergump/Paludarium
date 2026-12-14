@@ -54,7 +54,10 @@ function signature(state:Snapshot){
   const shrimp=state.shrimp?.map(s=>[s.seed,s.team,s.role,s.tasks,s.meals,s.returning,
     Math.floor(s.loyalty/10),Math.floor(s.hunger/10),s.intel,s.deal?.state,s.deal?.pokes,
     s.deal && Math.ceil(s.deal.left/10)])
-  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,clock.mode,clock.weather,
+  const f=state.fashion
+  const fashion=f && [f.day,f.serial,f.hermits.map(h=>[h.shell,h.heard.length,h.meals,h.wants,h.wins,
+    Math.floor(h.confidence/10),Math.floor(h.hunger/10)]),f.snails.map(s=>[s.shell,s.meals])]
+  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,fashion,clock.mode,clock.weather,
     clock.mode==='fixed'?clock.hour:null,camera.mode==='manual'?camera:camera.mode])
 }
 

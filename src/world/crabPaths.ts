@@ -4,6 +4,7 @@ import { BARK, MeshData, ROCK, V, sweep } from './mesh.ts'
 import { blade, frond, vine } from './plants.ts'
 import { boulder } from './terrain.ts'
 import { baseNodes, edgeCount } from './crabSites.ts'
+import { ground } from './fashionData.ts'
 
 export type Station={edge:number,t:number}
 export type Leg=Station & {from:number}
@@ -155,7 +156,7 @@ export class CrabPaths {
   }
   // Dijkstra from any point along a support, including a dropped shell.
   // A plan specifies the preferred crossing of the territorial boundary.
-  route(from:Station,to:Station,prefer?:Lane,avoid=-1){
+  route(from:Station,to:Station,prefer?:Lane,avoid=-1,groundOnly=false){
     type Option={id:number,cost:number,legs:Leg[]}
     const open:Option[]=[],seen=new Set<number>()
     const add=(state:Option,id:number,edge:number,start:number,t:number)=>{
@@ -176,6 +177,7 @@ export class CrabPaths {
       if(seen.has(n))continue
       seen.add(n)
       for(const [i,e] of this.edges.entries()){
+        if(groundOnly && !ground.includes(i))continue
         if(e.a!==n && e.b!==n)continue
         const at=e.a===n?0:1
         if(i===to.edge)add(best,-2,i,at,to.t)

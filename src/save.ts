@@ -1,6 +1,7 @@
 import * as z from 'zod/mini'
 import { trailIds } from './world/trails.ts'
 import { edgeCount, sites } from './world/crabSites.ts'
+import { algaeCount, beaches, designers, floor, ground, looseLimit, snailLimit } from './world/fashionData.ts'
 
 const range=(from:number,to:number)=>z.number().check(z.gte(from),z.lte(to))
 const component=range(-1.001,1.001)
@@ -45,6 +46,28 @@ const shoal=z.array(shrimp).check(z.maxLength(7),z.refine(group=>{
   }
   return true
 }))
+const footing=(edges:number[])=>station.check(z.refine(p=>edges.includes(p.edge)))
+const positive=z.int().check(z.gte(1),z.lte(1e9))
+const hermit=z.strictObject({
+  site:footing(ground),shell:positive,hunger:range(0,100),confidence:range(0,100),
+  meals:count,changes:count,wins:count,wants:z.optional(positive),
+  heard:z.array(z.int().check(z.gte(1),z.lte(3e9))).check(z.maxLength(48),
+    z.refine(keys=>new Set(keys).size===keys.length)),
+})
+const snail=z.strictObject({
+  site:footing(floor),shell:positive,hunger:range(0,100),meals:count,entry:range(0,1),
+})
+const fashion=z.strictObject({
+  day:positive,seed:count,serial:positive,arrival:range(0,60),
+  last:z.optional(z.strictObject({day:positive,score:range(0,100),winners:z.int().check(z.gte(1),z.lte(31))})),
+  hermits:z.array(hermit).check(z.length(designers.length)),
+  snails:z.array(snail).check(z.maxLength(snailLimit)),
+  loose:z.array(z.strictObject({site:footing([...floor,...beaches]),shell:positive})).check(z.maxLength(looseLimit)),
+  algae:z.array(range(0,120)).check(z.length(algaeCount)),
+}).check(z.refine(f=>{
+  const ids=[...f.hermits,...f.snails,...f.loose].map(a=>a.shell)
+  return ids.every(id=>id<=f.serial) && ids.length===new Set(ids).size && (!f.last || f.last.day<f.day)
+}))
 const sergeant=z.strictObject({
   site:station,goal:station,trap:z.optional(station),drop:z.optional(station),
   base:z.optional(site),known:z.optional(z.union([site,z.literal(-1)])),moves:z.optional(count),
@@ -73,6 +96,7 @@ export const snapshot=z.strictObject({
   stones:z.array(stone).check(z.length(6)),
   crabs:z.optional(z.tuple([sergeant,sergeant])),
   shrimp:z.optional(shoal),
+  fashion:z.optional(fashion),
   gandalf:z.optional(z.strictObject({
     trail:z.optional(climb),perch:range(0,37),left:z.boolean(),hunger:range(0,100),embarrassment:range(0,100),
     unseen:range(0,1e9),best:range(0,1e9),leaf:range(0,20),

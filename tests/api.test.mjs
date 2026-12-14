@@ -43,7 +43,7 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   assert.equal((await put(cookie,0,state,{'sec-fetch-site':'cross-site'})).status,403)
   assert.equal((await put(cookie,0,{...state,owner:'other'})).status,400)
   assert.equal((await put(cookie,0,{...state,camera:{...state.camera,zoom:50}})).status,400)
-  assert.equal((await put(cookie,0,{...state,extra:'a'.repeat(9000)})).status,413)
+  assert.equal((await put(cookie,0,{...state,extra:'a'.repeat(25000)})).status,413)
   assert.deepEqual(await (await put(cookie,0)).json(),{revision:1})
   assert.equal((await put(cookie,0)).status,409)
   // A guest save from before the first resident upgrades on the next write.
@@ -113,6 +113,23 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     const restored=(await (await get(cookie)).json()).state
     assert.deepEqual(restored.shrimp,shrimp)
     assert.deepEqual(restored.crabs,crew)
+    const at=(shell,edge=7)=>({site:{edge,t:.53789123456},shell})
+    const fashion={
+      seed:987654,day:3,serial:43,arrival:4.4,last:{day:2,score:91,winners:5},
+      hermits:Array.from({length:5},(_,i)=>({...at(i+1,i===1?14:7),hunger:58,confidence:73,
+        changes:5,meals:3,wins:1,heard:Array.from({length:48},(_,n)=>1e9+n)})),
+      snails:Array.from({length:20},(_,i)=>({...at(24+i),hunger:22,meals:1,entry:1})),
+      loose:Array.from({length:18},(_,i)=>at(6+i,1)),algae:Array(26).fill(25.25),
+    }
+    const full={...restored,fashion}
+    for(const invalid of [{hermits:fashion.hermits.slice(1)},{snails:[...fashion.snails,fashion.snails[0]]},
+      {loose:[at(2)]},{loose:[at(7,4)]},{algae:[-1]},{serial:42},
+      {snails:[{...fashion.snails[0],...at(35,1)}]},{last:{day:3,winners:32,score:99}}]){
+      assert.equal((await put(cookie,6,{...full,fashion:{...fashion,...invalid}})).status,400)
+    }
+    assert.ok(JSON.stringify(full).length>8192)
+    assert.deepEqual(await (await put(cookie,6,full)).json(),{revision:7})
+    assert.deepEqual((await (await get(cookie)).json()).state.fashion,fashion)
   assert.deepEqual((await (await get(cookie)).json()).state.gandalf,stone)
   assert.equal((await (await get('')).json()).state,null)
   const { rows } = await db.query("SELECT to_regclass('public.habitats') AS wrong, owner_hash FROM paludarium.habitats")

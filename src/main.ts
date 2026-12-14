@@ -37,6 +37,9 @@ import { shellView } from './crabView'
 import { Lagoon, pipe, sidelines } from './world/shrimp'
 import { pipeGeometry, shrimpModels, smallHit } from './world/shrimpModel'
 import { shrimpView } from './shrimpView'
+import { Fashion } from './world/fashion'
+import { fashionModels } from './world/fashionModel'
+import { fashionView } from './fashionView'
 import { Reef } from './world/reef'
 import { hideAndSeek } from './seek'
 import { jarPlacement } from './jarPlacement'
@@ -123,11 +126,15 @@ async function start() {
   const lagoon=new Lagoon(space,sight,heist,octa)
   const crabs=crabModels(heist,uniforms),watch=shellView(heist,ui,lagoon)
   if(session?.state?.shrimp)lagoon.restore(session.state.shrimp,session.state.gus?.site==='mud')
+  const fashion=new Fashion(lagoon,gandalf,sight,clock.day)
+  if(session?.state?.fashion)fashion.restore(session.state.fashion,clock.day)
+  const wardrobe=fashionModels(fashion,uniforms)
+  const style=fashionView(fashion,ui)
   const shoal=shrimpModels(lagoon,uniforms)
   const little=shrimpView(lagoon,population.flies,ui)
   const comment=sidelines(heist,sight,gus,gandalf)
   shoal.group.add(new Mesh(elbow,shoal.material))
-  scene.add(shoal.group)
+  scene.add(shoal.group,wardrobe.group)
   land.add(frog.group,octopus.group,chameleon.group,crabs.group)
   const lines=dialogue(sight)
   lines.add('Grandpa Gus',gus.speech,frog.speechAnchor)
@@ -136,6 +143,10 @@ async function start() {
   heist.pair.forEach((c,i)=>lines.add(c.name,c.speech,crabs.models[i].anchor,()=>ui.crab===i))
   lagoon.shrimp.forEach(s=>lines.add(()=>s.name,s.speech,p=>p.copy(s.position).setY(s.position.y+.13),
     ()=>ui.camera==='shrimp' && ui.shrimp===s.index))
+  fashion.hermits.forEach((h,i)=>lines.add(h.name,h.speech,p=>p.copy(h.position).setY(h.position.y+.52),
+    ()=>ui.camera==='hermit' && ui.hermit===i))
+  fashion.snails.forEach((s,i)=>lines.add('Snail',s.speech,p=>p.copy(s.position).setY(s.position.y+.41),
+    ()=>ui.camera==='snail' && ui.snail===i))
   for(const fly of population.flies)lines.add('Fly',fly.speech,p=>p.copy(fly.position))
   // Include moving residents in reflections, but never bake them into the static sun map.
   function sunlightChanged(force=false){
@@ -148,7 +159,7 @@ async function start() {
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
+  const view = viewpoint(canvas,ui,i=>i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
@@ -162,7 +173,20 @@ async function start() {
           crab=i?'carmilla':'vlad'
         }
       })
-      let tiny:{kind:'fly'|'shrimp',index:number}|undefined
+      let tiny:{kind:'fly'|'shrimp'|'hermit'|'snail',index:number}|undefined
+      for(const kind of ['hermit','snail'] as const){
+        const group=kind==='hermit'?fashion.hermits:fashion.snails
+        for(const [index,r] of group.entries()){
+          if(!r.shell)continue
+          const centre=r.position.clone().setY(r.position.y+.2)
+          const contact=smallHit(ray,centre,kind==='hermit'?.32:.25)
+          if(contact && contact.distance<closest && ((ui.camera===kind && ui[kind]===index) ||
+            !sight.blocked(ray.ray.origin,contact.point))){
+            closest=contact.distance
+            tiny={kind,index}
+          }
+        }
+      }
       for(const kind of ['shrimp','fly'] as const){
         const group=kind==='shrimp'?lagoon.shrimp:population.flies
         for(const [index,r] of group.entries()){
@@ -190,7 +214,17 @@ async function start() {
       }
       const who=this.inspect(ray)
       if(!who)return stones.interact(ray)
-      if(typeof who==='object')return true
+      if(typeof who==='object'){
+        if(who.kind==='hermit'){
+          const h=fashion.hermits[who.index]
+          if(!h.speech.text && !h.fitting){h.flourish=h.wait=2;h.speech.say('My good side.')}
+        }else if(who.kind==='snail'){
+          const s=fashion.snails[who.index]
+          s.retreat=1
+          s.wait=2
+        }
+        return true
+      }
       if(who==='vlad' || who==='carmilla')heist.pair[who==='vlad'?0:1].salute()
       else if(who==='gandalf')gandalf.tap()
       else if(who==='octa')octa.waveBack()
@@ -230,7 +264,7 @@ async function start() {
   }
   if(session)autosave(session,()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
-    gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
+    gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),fashion:fashion.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -251,7 +285,9 @@ async function start() {
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
     heist.update(elapsed)
     lagoon.update(elapsed)
-    const close=little.update(width/height)??watch.update(width/height)
+    fashion.update(elapsed,clock.day)
+    const smallZoom=little.update(width/height)
+    const close=style.update(width/height)??smallZoom??watch.update(width/height)
     const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),close)
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
@@ -292,6 +328,7 @@ async function start() {
     gandalf.update(elapsed,clock.day,clock.isNight)
     comment(elapsed)
     shoal.update()
+    wardrobe.update()
     crabs.update(elapsed)
     const g=gandalf.position
     uniforms.climber.value.set(g.x,g.y,g.z,0)
@@ -312,7 +349,7 @@ async function start() {
     spray.update(uniforms.time.value,lastBubbles)
     reflect(view.camera)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
-      ui.crab>=0?watch.focus:ui.camera==='shrimp'||ui.camera==='fly'?little.focus:undefined)
+      ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='fly'?little.focus:undefined,ui.onFoot)
   })
 }
 

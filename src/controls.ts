@@ -3,7 +3,7 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'fly'
+export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'fly'|'hermit'|'snail'
 
 const bios={
   gus:'A grumpy bullfrog who guards his peace and counts every fly. Just don’t call it a competition.',
@@ -13,6 +13,8 @@ const bios={
   carmilla:'A patient vampire crab. She sets ambushes for Vlad and takes his shells east.',
   fly:'A restless shoreline fly. A sunny leaf makes a fine landing pad, unless Gus or Gandalf is watching.',
   shrimp:'',
+  hermit:'',
+  snail:'A quiet grazer from the pipe. A patch of green and a little distance from shell collectors would be lovely.',
 }
 
 export function controls(clock:HabitatClock) {
@@ -56,6 +58,8 @@ export function controls(clock:HabitatClock) {
     get camera(){return camera},
     get crab(){return camera==='vlad'?0:camera==='carmilla'?1:-1},
     shrimp:0,fly:0,nextShrimp:()=>{},
+    hermit:0,snail:0,nextWalker:(_kind:'hermit'|'snail')=>{},
+    get onFoot(){return camera==='hermit' || camera==='snail'},
     get revision(){return revision},
     get motion() { return motion.checked },
     get paused() { return pause.checked },
@@ -130,6 +134,9 @@ export function controls(clock:HabitatClock) {
       inspection.scrollTop=0
       get('#bio').textContent=bios[camera as keyof typeof bios]
       get('.vitals').hidden=crab || fly
+      get('#personality').hidden=camera==='snail'
+      get('#fashion').hidden=!state.onFoot
+      get('#shell-icon').toggleAttribute('hidden',!state.onFoot)
       get('#shrimp-actions').hidden=!shrimp
       get('#shrimp-icon').toggleAttribute('hidden',!shrimp)
       get('#fly-icon').toggleAttribute('hidden',!fly)
@@ -152,6 +159,7 @@ export function controls(clock:HabitatClock) {
   }
   all('view').forEach(button=>button.onclick=()=>{
     const view=button.dataset.view as CameraMode
+    if(view==='hermit' || view==='snail'){state.nextWalker(view);return}
     select(following() && view===camera?'manual':view)
   })
   get('#reset').onclick=()=>select('habitat')
@@ -249,6 +257,8 @@ export function controls(clock:HabitatClock) {
     if (e.key==='4')select('vlad')
     if (e.key==='5')select('carmilla')
     if (e.key==='6')state.nextShrimp()
+    if (e.key==='7')state.nextWalker('hermit')
+    if (e.key==='8')state.nextWalker('snail')
     if (e.code==='Space' && !document.activeElement?.matches('button, input')) {
       e.preventDefault()
       pause.click()
