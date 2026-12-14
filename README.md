@@ -33,7 +33,7 @@ Consider letting several people care for the same habitat from separate accounts
 ## Explore
 
 - Once you spot Gus, **right-click** him or touch and hold for half a second to inspect him at 5×. His activity, daily catch count, hunger and crankiness appear only during inspection. **Esc**, the close button or a right-click elsewhere returns to the previous view. Inspection ends when you pan, orbit or change zoom.
-- **Left-click** or tap Gus to poke him. He dives and gains 40 points of crankiness. At 100% he buries himself in a reachable mud hole for about 40 seconds. Turn on sound with **M** and choose **Dusk** or **Night** for his three-part call. Watch his eyes when he swallows.
+- **Left-click** or tap Gus to poke him. He dives and gains 40 points of crankiness. At 100% he buries himself in a reachable mud hole for about 40 seconds. Choose **Dusk** or **Night** for his three-part call. Watch his eyes when he swallows.
 - Listen for a short complaint as crankiness rises through a multiple of 10% and a softer grumble as it falls. Each poke or meal gets one response even if it crosses several thresholds. Gus finishes swallowing before he grumbles.
 - Watch for [comic speech bubbles](docs/gus-and-fly.jpg) when Gus gets poked or strikes at a fly. The fly that gets away has a comeback. When Gus is well fed and calm, an occasional “...” is all he has to say.
 - Drag horizontally to travel along the glass. Drag vertically to look up into the canopy or down toward the sand.
@@ -41,11 +41,11 @@ Consider letting several people care for the same habitat from separate accounts
 - Press **1** for Habitat, **2** for Aquarium or **3** for Ambient. The tour hides the controls after a few seconds. Move the pointer to reveal them, drag to take control or press **Esc** to return home.
 - Press **P** or enable **Show swim paths** in **Settings → Swim lab**. Amber (5.2 cm) and Coral (8 cm) are diagnostic markers. **Follow** tracks a marker and **Seek cover** asks it to find a reachable hiding spot. The dotted line shows the remaining route. The visibility label describes the view from the other marker. The camera can still see a hidden marker.
 - Tap underwater to release bubbles or touch the surface to generate waves. In Aquarium view, click one of the three loose stones on the central sandy patch to roll it. Three more are scattered along the banks.
-- Press **F** for fullscreen, **M** for sound or **Space** with the scene focused to pause. Audio starts muted. Pan past the falls to hear the stereo position change, dive for a muffled mix or zoom toward a flying insect to hear a faint buzz.
+- Sound defaults to on. If the browser blocks autoplay, click or tap the habitat to start playback. Press **M** to mute or unmute, **F** for fullscreen or **Space** with the scene focused to pause. Pan past the falls to hear the stereo position change, dive for a muffled mix or zoom toward a flying insect to hear a faint buzz.
 - With the scene focused, use the arrow keys to pan, **Q** or **E** to turn, **+** or **−** to zoom and **0** to reset.
 - **Settings → World** offers a 12-minute day (default), a fixed lighting time or the device clock. Dawn and dusk are centred at 06:00 and 18:00. Choosing any bottom lighting preset locks that time. Select Cycle or Local to resume changing light.
 - Auto weather alternates 90–320 seconds of clear skies with mist, occasional showers of varying intensity and a gradual clearing. Choose Clear, Mist or Rain to override it. Across the whole canopy, one leaf falls every 45–105 seconds of unpaused time, sometimes outside the current view. Water applies no directional force to swimmers.
-- Lighting presets work while paused. Reduced-motion preferences start a new habitat paused with pointer motion off. The camera, lighting, weather mode, pause, pointer motion, bubbles and loose stones persist. The day cycle advances while away unless paused. Fixed lighting stays fixed. Local time follows the device. Audio starts muted and diagnostic swimmers reset on each visit.
+- Lighting presets work while paused. Reduced-motion preferences start a new habitat paused with pointer motion off. The camera, lighting, weather mode, pause, pointer motion, bubbles and loose stones persist. The day cycle advances while away unless paused. Fixed lighting stays fixed. Local time follows the device. Diagnostic swimmers reset on each visit.
 
 ## Scale and camera
 

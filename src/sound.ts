@@ -79,6 +79,7 @@ export function soundscape(ctx:BaseAudioContext){
   }
   // Share one buffer, with staggered offsets so each drop has its own spray.
   const water=waterfall(ctx)
+  const waterfallGain=.2 // About -14 dB across all five overlapping sources.
   const drops=ear.drops.map((drop,i)=>({
     drop, ...loop(water,i*water.duration/ear.drops.length),
   }))
@@ -143,7 +144,7 @@ export function soundscape(ctx:BaseAudioContext){
     const depth=ear.underwater
     set(filter.frequency,16000*(1-depth)**3+540)
     for(const {drop,volume,pan,speed} of drops){
-      set(volume.gain,drop.gain*(1-depth*.44))
+      set(volume.gain,waterfallGain*drop.gain*(1-depth*.44))
       set(pan,drop.pan*.84)
       set(speed,1+(1-drop.strength)*.24+.015*Math.sin(t*.28)+.009*Math.sin(t*.69),.3)
     }
@@ -184,21 +185,36 @@ export function soundscape(ctx:BaseAudioContext){
 export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
   let audio: AudioContext | undefined
   let mixer:ReturnType<typeof soundscape> | undefined
-  let enabled = false
+  let enabled = true
   let stopTimer: number
+  const shouldPlay=()=>enabled && !document.hidden && !pause.checked
+  function resume(){
+    if(audio && audio.state!=='running' && shouldPlay()){
+      // Autoplay can be blocked until a user gesture. Retry in that gesture.
+      void audio.resume().catch(()=>{})
+    }
+  }
   function sync() {
+    const play=shouldPlay()
+    if(play && !audio){
+      try{
+        audio=new AudioContext()
+        mixer=soundscape(audio)
+      }catch(error){
+        console.warn('Habitat sound unavailable',error)
+        void audio?.close()
+        enabled=false
+        button.hidden=true
+        return
+      }
+    }
     if (!audio || !mixer) return
     clearTimeout(stopTimer)
-    const play = enabled && !document.hidden && !pause.checked
-    if (play) void audio.resume()
+    if (play) resume()
     mixer.master.gain.setTargetAtTime(play ? .62 : 0,audio.currentTime,play ? .24 : .08)
     if (!play) stopTimer = window.setTimeout(()=>void audio?.suspend(),480)
   }
   button.onclick = () => {
-    if (!audio) {
-      audio = new AudioContext()
-      mixer = soundscape(audio)
-    }
     enabled = !enabled
     const label = enabled ? 'Mute sound' : 'Turn on sound'
     button.setAttribute('aria-label',label)
@@ -206,9 +222,21 @@ export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
     button.title = label+' (M)'
     sync()
   }
+  document.addEventListener('pointerdown',event=>{
+    if(!button.contains(event.target as Node))resume()
+  })
+  document.addEventListener('pointerup',event=>{
+    if(event.pointerType!=='mouse' && !button.contains(event.target as Node))resume()
+  })
+  document.addEventListener('keydown',event=>{
+    if(event.key.toLowerCase()!=='m' && event.target!==button)resume()
+  })
   document.addEventListener('visibilitychange',sync)
   pause.addEventListener('change',sync)
   return (camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog:Bullfrog)=>{
-    if(enabled && !document.hidden && !pause.checked)mixer?.update(camera,sky,rain,flies,frog)
+    if(!shouldPlay())return
+    // Wait for the first scene frame so restored pause and camera settings apply.
+    if(!audio)sync()
+    if(audio?.state==='running')mixer?.update(camera,sky,rain,flies,frog)
   }
 }
