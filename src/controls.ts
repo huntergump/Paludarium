@@ -134,6 +134,9 @@ export function controls(clock:HabitatClock) {
   document.addEventListener('pointerdown',wake)
   document.addEventListener('focusin',wake)
   document.addEventListener('keydown', e=>{
+    if(e.target instanceof Element && e.target!==document.body){
+      if(!e.target.closest('main') || e.target.closest('#user-button, input[type=text], textarea, [contenteditable]'))return
+    }
     wake()
     if (e.key==='Escape' && !panel.hidden) {
       toggle(false)

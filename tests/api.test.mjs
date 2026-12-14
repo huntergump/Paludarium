@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
+import { buildPublishableKey } from '@clerk/shared/keys'
+import { clerkAuth } from '../server/auth.mjs'
 import { PGlite } from '@electric-sql/pglite'
 import { createApp } from '../server/app.mjs'
 import { initialize } from '../server/database.mjs'
@@ -56,4 +59,81 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   assert.equal(rows.length,1)
   assert.equal(rows[0].wrong,null)
   assert.ok(!cookie.includes(rows[0].owner_hash))
+})
+
+test('verified sessions adopt an old guest save once and always use the same internal UUID', async t => {
+  const db = new PGlite()
+  t.after(()=>db.close())
+  const guest='g'.repeat(43)
+  const hash=createHash('sha256').update(guest).digest('hex')
+  await db.exec(`CREATE SCHEMA paludarium;
+    CREATE TABLE paludarium.habitats (
+      owner_hash text PRIMARY KEY, revision integer NOT NULL DEFAULT 1,
+      state jsonb NOT NULL, saved_at timestamptz NOT NULL DEFAULT now()
+    )`)
+  await db.query('INSERT INTO paludarium.habitats (owner_hash,revision,state) VALUES ($1,7,$2)',[hash,JSON.stringify(state)])
+  await initialize(db)
+  await initialize(db)
+
+  // Verify signed session claims with local fixture keys, without a Clerk account.
+  const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048})
+  const auth=clerkAuth({
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:buildPublishableKey('fixture.clerk.accounts.dev'),
+    APP_ORIGIN:'https://habitat.example',
+  },publicKey)
+  const server=createApp(db,false,auth).listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const api='http://127.0.0.1:'+server.address().port+'/api/'
+  const fixture=(extra={})=>{
+    const now=Math.floor(Date.now()/1000)
+    const json=data=>Buffer.from(JSON.stringify(data)).toString('base64url')
+    const payload={iss:auth.issuer,sub:'user_1',sid:'sess_1',azp:'https://habitat.example',
+      nbf:now-10,iat:now,exp:now+60,sts:'active',...extra}
+    const data=json({alg:'RS256',kid:'fixture',typ:'JWT'})+'.'+json(payload)
+    return 'Bearer '+data+'.'+sign('RSA-SHA256',Buffer.from(data),privateKey).toString('base64url')
+  }
+  const request=(method,authorization,cookie='',body)=>fetch(api+'habitat',{
+    method,headers:{...(authorization?{authorization}:{}),cookie,'Content-Type':'application/json'},
+    body:body && JSON.stringify(body),
+  })
+  const cookie='paludarium='+guest
+  const first=fixture()
+  const second=fixture({sub:'user_2',sid:'sess_2'})
+  assert.deepEqual(await (await fetch(api+'config')).json(),{publishableKey:auth.publishableKey})
+  assert.equal((await (await request('GET',null,cookie)).json()).revision,7)
+  for(const token of [null,'Bearer invalid',fixture({azp:'https://other.example'}),
+      fixture({iss:'https://other.clerk.accounts.dev'}),fixture({exp:0}),fixture({sts:'pending'})]){
+    assert.equal((await request('POST',token,cookie)).status,401)
+  }
+  assert.equal((await db.query('SELECT * FROM paludarium.users')).rows.length,0)
+  const opens=await Promise.all([request('POST',first,cookie),request('POST',first,cookie)])
+  for(const opened of opens){
+    assert.equal(opened.status,200)
+    const saved=await opened.json()
+    assert.deepEqual(saved.state,state)
+    assert.equal(saved.revision,7)
+  }
+  assert.equal(opens.filter(r=>r.headers.has('set-cookie')).length,1)
+  const {rows}=await db.query(`SELECT u.id, i.subject, h.owner_hash
+    FROM paludarium.users u JOIN paludarium.user_identities i ON i.user_id=u.id
+    JOIN paludarium.habitats h ON h.user_id=u.id`)
+  assert.equal(rows.length,1)
+  assert.match(rows[0].id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  assert.equal(rows[0].subject,'user_1')
+  assert.equal(rows[0].owner_hash,null)
+  assert.equal((await (await request('GET',null,cookie)).json()).state,null)
+  assert.equal((await request('PUT','Bearer invalid',cookie,{revision:7,state})).status,401)
+  assert.equal((await request('PUT',first,'',{revision:7,state})).status,200)
+  assert.equal((await (await request('POST',second)).json()).state,null)
+  assert.equal((await request('PUT',second,'',{revision:8,state})).status,409)
+  const other={...state,clock:{...state.clock,day:14}}
+  assert.equal((await request('PUT',null,cookie,{revision:0,state:other})).status,200)
+  const anotherDevice=await request('POST',fixture({sid:'sess_3'}),cookie)
+  assert.equal(anotherDevice.headers.has('set-cookie'),false)
+  assert.equal((await anotherDevice.json()).revision,8)
+  assert.deepEqual((await (await request('GET',null,cookie)).json()).state,other)
+  const users=await db.query('SELECT id FROM paludarium.users')
+  assert.equal(users.rows.length,2)
+  assert.ok(users.rows.some(row=>row.id===rows[0].id))
 })

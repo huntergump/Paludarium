@@ -6,19 +6,25 @@ An explorable tropical lagoon built with Three.js. The waterfall cove sits betwe
 
 ## Run
 
-Use Node.js 24, npm and a WebGL 2 browser. Install with `npm ci`, then start with `npm run dev` and open the local URL. All runtime assets are local.
+Use Node.js 24, npm and a WebGL 2 browser. Install with `npm ci`, then start with `npm run dev` and open the local URL. Habitat assets are local. Sign-in loads Clerk's JavaScript and UI from the configured instance.
 
-- `npm test` checks body clearance, occlusion, navigation, stuck recovery, habitat time, weather, object interactions, flight, perching, feeding, spatial audio and camera bounds. It includes a five-minute simulated swim.
+- `npm test` checks signed sessions, identity mapping, guest migration, save conflicts, movement, habitat time, weather, interactions, spatial audio and camera bounds. It includes a five-minute simulated swim.
 - `npm run build` type-checks and builds into `dist/`.
-- `npm run preview` serves the build locally. This static preview and the Vite dev server save in local storage.
+- `npm run dev` runs the same API locally with a separate PGlite database under `tmp/development.pglite`. It imports the old browser save on the first guest visit. `npm run preview` serves a static, guest-only build with local storage.
 
 ## Hosting and saves
 
 The Render Blueprint in [render.yaml](render.yaml) defines one Node web service for the app and API and a private PostgreSQL database in Virginia. Render injects the internal `DATABASE_URL` into the web service. The Render management key stays on the developer machine. Keep credentials out of Git and out of variables prefixed with `VITE_`.
 
-For a local server with Postgres, set `DATABASE_URL` in the server environment, run `npm run build`, then `npm start`. The default port is 3000. Startup creates the `paludarium` schema and `paludarium.habitats` table if missing. The database user needs permission to create the schema on first run. The health check at `/healthz` verifies access to that table. The API tests use a disposable PGlite database.
+For a local server with Postgres, set `DATABASE_URL` in the server environment, run `npm run build`, then `npm start`. The default port is 3000. Startup creates or upgrades the `paludarium` schema in a transaction. The database user needs permission to create the schema on first run. The health check at `/healthz` verifies access to all three tables.
 
-Each browser gets a private guest save. A random HttpOnly cookie identifies it, and only a hash of the identifier goes into Postgres. Clearing cookies loses access to that save. There is no cross-device login. `GET /api/habitat` returns the snapshot, revision and elapsed seconds. `PUT /api/habitat` accepts a validated snapshot and the last known revision. A stale write gets HTTP 409. Check **Settings → World** for save errors.
+### Accounts
+
+Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` in `.env.local` for Vite and in the web service environment for Render. Without it the app runs in guest mode. The API verifies the signature against the configured instance's public JWKS, checks the session and issuer, and restricts the authorized party to the app origin. Render supplies `RENDER_EXTERNAL_URL`. Set `APP_ORIGIN` if using a custom domain. The current Clerk development instance is for testing. Session verification does not require `CLERK_SECRET_KEY`.
+
+- `paludarium.users.id` is a Postgres-generated UUID. Reference this ID for future residents, inventories and quests. `paludarium.user_identities` maps a provider, issuer and subject to that UUID. To switch identity providers, link the verified replacement identity to the existing UUID. Development and production Clerk instances have different issuers.
+- A guest's save belongs to a hashed HttpOnly cookie. On sign-in, `POST /api/habitat` verifies the bearer token and provisions the account. If the account has no save, the guest habitat moves to its UUID and the guest cookie is cleared. Existing account saves always take precedence and a separate guest save stays on the device.
+- `GET /api/habitat` returns the snapshot, revision and elapsed seconds. `PUT /api/habitat` takes a validated snapshot and the last known revision. Signed-in requests use a fresh session token. A stale write gets HTTP 409. Check **Settings → World** for save errors.
 
 ## Explore
 

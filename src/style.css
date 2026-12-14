@@ -23,9 +23,9 @@
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body { margin: 0; overflow: hidden; user-select: none }
-main, canvas, .shade { position: fixed; inset: 0; width: 100%; height: 100% }
+main, main > canvas, .shade { position: fixed; inset: 0; width: 100%; height: 100% }
 main { background: linear-gradient(#195445, #103c4b) }
-canvas { touch-action: none; outline: 0; cursor: grab }
+main > canvas { touch-action: none; outline: 0; cursor: grab }
 canvas.interactive { cursor: pointer }
 canvas.dragging { cursor: grabbing }
 .shade {
@@ -34,8 +34,8 @@ canvas.dragging { cursor: grabbing }
     linear-gradient(to bottom, #03130c55, transparent 22%, transparent 76%, #020f12a1 100%),
     radial-gradient(ellipse at center, transparent 41%, #010f1540 100%);
 }
-header, .lighting { position: fixed; transition: opacity .35s ease }
-header {
+main > header, .lighting { position: fixed; transition: opacity .35s ease }
+main > header {
   pointer-events: none;
   z-index: 1;
   inset: max(env(safe-area-inset-top), var(--y)) max(env(safe-area-inset-right), var(--x)) auto max(env(safe-area-inset-left), var(--x));
@@ -43,8 +43,8 @@ header {
   justify-content: space-between;
   align-items: center;
 }
-h1, h2 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 455; letter-spacing: -.04em }
-h1 {
+main h1, main h2 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 455; letter-spacing: -.04em }
+main h1 {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -52,10 +52,10 @@ h1 {
   text-shadow: 0 1px 12px #03140ea0;
 }
 h1 img { width: 1.4em; height: 1.4em; filter: drop-shadow(0 1px 7px #061b18a0) }
-.tools, .lighting, .row, button { display: flex; align-items: center }
+.tools, .lighting, .row, :where(main) button { display: flex; align-items: center }
 .tools, #panel { pointer-events: auto }
 .tools { gap: 11px }
-button {
+:where(main) button:where(:not(#user-button *)) {
   color: inherit;
   font: inherit;
   border: none;
@@ -67,7 +67,7 @@ button {
   transition: color .2s, background-color .2s, transform .2s;
   -webkit-tap-highlight-color: transparent;
 }
-svg {
+:where(main) svg:where(:not(#user-button *)) {
   width: 21px;
   height: 21px;
   stroke: currentColor;
@@ -84,13 +84,15 @@ svg {
   box-shadow: 0 3px 20px #03150f22, inset 0 1px 1px #ffffff0c;
 }
 .round { width: 44px; height: 44px; background: rgba(8, 25, 20, .47) }
+#sign-in { width: auto; padding: 0 17px 0 13px; gap: 7px }
+#user-button { display: grid; place-items: center; border-radius: 50% }
 [aria-pressed=false] .on, [aria-pressed=true] .off { display: none }
 @media (hover: hover) {
-  button:hover { background-color: #f1ffef20 }
+  :where(main) button:hover { background-color: #f1ffef20 }
   .round:hover { background-color: #1c362dd9 }
 }
-button:active { transform: scale(.95) }
-button:focus-visible, input:focus-visible { outline: 2px solid white; outline-offset: 3px }
+main button:active { transform: scale(.95) }
+main button:focus-visible, main input:focus-visible { outline: 2px solid white; outline-offset: 3px }
 .lighting {
   bottom: max(env(safe-area-inset-bottom), var(--y));
   left: 50%;
@@ -116,42 +118,45 @@ button:focus-visible, input:focus-visible { outline: 2px solid white; outline-of
   background: #0a201eeb;
   border-radius: 23px;
 }
-h2 { font-size: 21px; letter-spacing: -.025em }
+main h2 { font-size: 21px; letter-spacing: -.025em }
 .row { justify-content: space-between; height: 38px }
 #close { width: 32px; height: 32px; margin-right: -7px }
-label, input { cursor: pointer }
-input { accent-color: #f7f6e5; margin: 0 }
+main label, main input { cursor: pointer }
+main input { accent-color: #f7f6e5; margin: 0 }
 input[type=range] { width: 100%; margin-bottom: 12px }
-input[type=checkbox] {
+main input[type=checkbox] {
   appearance: none; width: 36px; height: 21px; border-radius: 23px;
   background: #ffffff30; transition: background-color .2s;
 }
-input[type=checkbox]::after {
+main input[type=checkbox]::after {
   content: ""; display: block; width: 15px; height: 15px; margin: 3px;
   border-radius: 100%; background: #fffdf4; transition: transform .2s;
 }
-input:checked { background: #b7e2bb }
-input:checked::after { transform: translateX(15px); background: #12332d }
-p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; margin: 12px 0 16px }
+main input:checked { background: #b7e2bb }
+main input:checked::after { transform: translateX(15px); background: #12332d }
+main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; margin: 12px 0 16px }
 #reset { border: var(--fine-line); width: 100%; height: 38px }
 #notice {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
   border-radius: 20px; padding: 16px 22px; text-align: center;
 }
-.quiet header, .quiet .lighting { opacity: 0; pointer-events: none }
+.quiet main > header, .quiet .lighting { opacity: 0; pointer-events: none }
 .quiet .tools { pointer-events: none }
 .quiet canvas { cursor: none }
 @media (max-width: 640px) {
   :root { --x: 15px; --y: 18px }
-  h1 { font-size: 22px; gap: 6px }
+  main h1 { font-size: 22px; gap: 6px }
   .tools { gap: 6px }
   .round { width: 37px; height: 37px }
-  svg { width: 18px; height: 18px }
+  #sign-in { width: 37px; padding: 0 }
+  #sign-in span { display: none }
+  main svg { width: 18px; height: 18px }
   .lighting { padding: 5px; font-size: 12px; gap: 0 }
   .lighting button { padding: 0 clamp(8px, 2.5vw, 14px); gap: 5px; height: 38px }
 }
 @media (max-width: 359px) {
-  h1 { font-size: 19px }
+  main h1 { font-size: 19px }
+  main h1 img { display: none }
   .lighting button { padding: 0 7px; gap: 4px }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }

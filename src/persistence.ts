@@ -1,8 +1,9 @@
 import { snapshot, type Snapshot } from './save'
+import { account, type Account } from './account'
 
 const path='/api/habitat'
 const key='paludarium.v1'
-type Session={local:boolean,revision:number,state:Snapshot|null,elapsed:number}
+type Session={account:Account|null,revision:number,state:Snapshot|null,elapsed:number}
 
 function status(message:string){
   document.querySelector('#save-status')!.textContent=message
@@ -10,20 +11,26 @@ function status(message:string){
 
 function localSession():Session{
   const raw=localStorage.getItem(key)
-  if(!raw)return {local:true,revision:0,state:null,elapsed:0}
+  if(!raw)return {account:null,revision:0,state:null,elapsed:0}
   const {state,revision,savedAt}=JSON.parse(raw)
-  return {local:true,revision,state:snapshot.parse(state),elapsed:Math.max(0,(Date.now()-savedAt)/1000)}
+  return {account:null,revision,state:snapshot.parse(state),elapsed:Math.max(0,(Date.now()-savedAt)/1000)}
 }
 
 export async function openHabitat():Promise<Session|undefined>{
   try{
-    if(import.meta.env.DEV)return localSession()
-    const response=await fetch(path,{signal:AbortSignal.timeout(6000),cache:'no-store'})
+    const user=await account()
+    if(!user)return localSession()
+    const response=await fetch(path,{
+      method:user.signedIn?'POST':'GET',headers:await user.headers(),
+      signal:AbortSignal.timeout(6000),cache:'no-store',
+    })
     if(!response.ok)throw new Error()
-    // Vite's static preview serves index.html for unknown routes.
-    if(response.headers.get('Content-Type')?.includes('text/html'))return localSession()
     const {state,revision,elapsed}=await response.json()
-    return {local:false,revision,elapsed,state:state===null?null:snapshot.parse(state)}
+    if(import.meta.env.DEV && !user.signedIn && !state){
+      const old=localSession()
+      if(old.state)return {...old,account:user,revision:0}
+    }
+    return {account:user,revision,elapsed,state:state===null?null:snapshot.parse(state)}
   }catch{
     // A failed load must never result in overwriting a good save with defaults.
     status('Your habitat could not be loaded. Saving is off until you reload.')
@@ -49,7 +56,7 @@ export function autosave(session:Session,read:()=>Snapshot){
     busy=true
     try{
       const revision=session.revision
-      if(session.local){
+      if(!session.account){
         const current=JSON.parse(localStorage.getItem(key)??'null')
         conflict=(current?.revision??0)!==revision
         if(!conflict){
@@ -58,13 +65,14 @@ export function autosave(session:Session,read:()=>Snapshot){
         }
       }else{
         const response=await fetch(path,{
-          method:'PUT',headers:{'Content-Type':'application/json'},
+          method:'PUT',headers:{'Content-Type':'application/json',...await session.account.headers()},
           body:JSON.stringify({revision,state}),keepalive:true,signal:AbortSignal.timeout(10000),
         })
         conflict=response.status===409
         if(!conflict){
           if(!response.ok)throw new Error()
           session.revision=(await response.json()).revision
+          if(import.meta.env.DEV && !session.account.signedIn)localStorage.removeItem(key)
         }
       }
       if(conflict){
