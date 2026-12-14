@@ -267,3 +267,37 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
   #panel { padding: 12px 15px }
   .segments button,.views button { font-size: 12px }
 }
+
+main:has(#jar-setup:not([hidden])) :is(.lighting,#inspection,#settings) { display: none }
+main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
+#jar-setup { position: fixed; inset: 0; pointer-events: none }
+#jar-instructions, #jar-picker {
+  position: absolute; left: 50%; transform: translateX(-50%); pointer-events: auto;
+  display: flex; align-items: center; gap: 10px; white-space: nowrap;
+  border-radius: 40px; border: var(--fine-line); background: #081f1bef;
+  box-shadow: 0 4px 18px #02100942; backdrop-filter: blur(16px);
+}
+#jar-instructions { top: var(--y); padding: 6px 6px 6px 19px }
+#jar-cancel { width: 32px; height: 32px; background: #ffffff18 }
+#jar-cancel svg { width: 17px }
+#jar-pointer { position: absolute; top: 0; left: 0; width: 34px; height: 32px;
+  stroke: #1c2029; stroke-width: 2.1; fill: #ffdf79; filter: drop-shadow(1px 2px 0 #0e181ea1) }
+#jar-picker { bottom: var(--y); padding: 8px }
+#jar-picker > div { text-align: center; min-width: 132px }
+#jar-picker small { color: #bae0d5; font-size: 11px; display: block }
+#jar-place { font-family: Fraunces, Georgia, serif; font-size: 17px; font-weight: 530 }
+#jar-prev, #jar-next { width: 42px; height: 42px; border: var(--fine-line) }
+#jar-hide { height: 44px; padding: 0 22px; background: #fffbea; color: #102920; font-weight: 800 }
+#jar-hide:enabled:hover { background: #ffdfa4 }
+#jar-hide:disabled { opacity: .65 }
+@media(max-width: 930px) {
+  #jar-instructions { top: calc(var(--y) + 54px) }
+}
+@media(max-width: 440px) {
+  #jar-picker { gap: 5px; padding: 6px }
+  #jar-picker > div { min-width: 114px }
+  #jar-instructions { font-size: 12px }
+  #jar-place { font-size: 15px }
+  #jar-hide { padding: 0 13px; font-size: 13px }
+  #jar-prev, #jar-next { width: 36px; height: 38px }
+}

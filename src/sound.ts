@@ -5,7 +5,7 @@ import type { FoodJar, JarCue } from './world/foodJar.ts'
 
 // Start and end frequencies, decay, peak gain and number of pulses.
 const jarNotes:Record<JarCue,number[]>={
-  splash:[145,383,.1,.046,3], land:[126,59,.19,.052,1],
+  land:[126,59,.19,.052,1],
   tap:[600,533,.13,.023,1], turn:[362,291,.071,.014,3],
   pop:[218,628,.145,.059,1], bite:[303,132,.092,.026,2],
 }

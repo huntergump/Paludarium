@@ -212,7 +212,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
     pump(breath,move,o.camo)
     for(const {pivot,glance,side} of eyes){
       const wink=o.wave*Number(side===1)*Math.max(0,Math.sin(t*6))
-      const narrow=Math.max(wink,o.blink,.2*o.camo,.91*gulp)
+      const narrow=o.preview?1:Math.max(wink,o.blink,.2*o.camo,.91*gulp)
       pivot.rotation.z=side*(.12-.15*o.camo)+.16*o.wave
       pivot.position.y=.163+.026*side*Math.sin(t*1.2)+.023*o.wave
       glance.rotation.y=.17*Math.sin(t*1.9)-side*(.16+.15*o.reach)

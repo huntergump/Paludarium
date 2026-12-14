@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PerspectiveCamera, Texture, Vector3 } from 'three'
+import { PerspectiveCamera, Ray, Texture, Vector3 } from 'three'
 import { Bullfrog } from '../src/world/bullfrog.ts'
 import { FlyPopulation } from '../src/world/flies.ts'
 import { habitat, randomSource } from '../src/world/habitat.ts'
@@ -18,6 +18,7 @@ import { hardscape } from '../src/world/terrain.ts'
 import { frameCamera } from '../src/world/view.ts'
 import { searchFrame } from '../src/seek.ts'
 import { radii } from '../src/world/armContacts.ts'
+import { coves, pickSand } from '../src/world/jarHunt.ts'
 
 const layout=habitat(),surfaces=new FlightSurfaces(),water=new SwimSpace(layout)
 for(let x=-60;x<60;x+=10){
@@ -212,13 +213,73 @@ test('hide and seek has visible, escapable spots and no permanent follow or forc
   assert.ok(o.fun>saved.fun)
 })
 
+test('previewing a jar is reversible and rejects inaccessible or occupied sand',()=>{
+  const {o,reef,stones}=make()
+  const start=o.snapshot()
+  assert.ok(o.previewJar(-.45,3.9))
+  const preview=o.preview
+  assert.equal(o.jar,undefined)
+  assert.equal(o.previewJar(0,10),false)
+  assert.equal(o.previewJar(NaN,0),false)
+  assert.equal(o.previewJar(-1.36,1.82),false)
+  assert.equal(o.preview,preview)
+  o.update(4,false)
+  assert.deepEqual(o.snapshot(),start)
+  const top=preview.base.clone().setY(-5)
+  const p=pickSand(new Ray(top,new Vector3(0,-1,0)),reef)
+  assert.ok(p && p.distanceTo(preview.base)<.11)
+  stones.stones[0].mesh.position.copy(preview.base)
+  assert.equal(o.hideJar(),false)
+  assert.equal(o.jar,undefined)
+  o.preview=undefined
+  assert.equal(o.hideJar(),false)
+  assert.deepEqual(o.snapshot(),start)
+})
+
+test('each hiding spot requires a search and an unobstructed view before opening',()=>{
+  const {o,reef}=make()
+  const start=o.position.clone()
+  for(const {name,x,z} of coves){
+    o.position.copy(start)
+    assert.ok(o.previewJar(x,z),name)
+    const base=o.preview.base.clone()
+    assert.ok(o.hideJar())
+    const jar=o.jar
+    assert.ok(!o.preview && !jar.found)
+    assert.equal(o.status,'Searching for the jar')
+    const meals=o.meals
+    let spotted=false
+    for(let i=0;i<1000 && o.jar;i++){
+      const before=o.position.clone(),yaw=o.yaw
+      o.update(.05,false)
+      assert.ok(before.distanceTo(o.position)<.23)
+      assert.ok(jar.position.equals(base))
+      if(!jar.found){
+        assert.equal(jar.time,0)
+        assert.equal(jar.rotation,0)
+        assert.equal(o.meals,meals)
+      }else if(!spotted){
+        assert.ok(i>=30 && before.distanceTo(jar.lid)<=4.5)
+        before.y+=.15
+        assert.ok(!reef.sight.blocked(before,jar.lid))
+        assert.ok((x-before.x)*Math.sin(yaw)+(z-before.z)*Math.cos(yaw)>0)
+        spotted=true
+      }
+    }
+    assert.ok(spotted,name)
+    assert.equal(o.meals,meals+1)
+    assert.equal(o.jar,undefined)
+  }
+})
+
 test('Octa braces the jar, regrips between turns and earns a single meal at the beak',()=>{
   const {o}=make()
   o.hunger.value=75
   const model=octopusModel(o,makeUniforms(new Texture(),new Texture()))
   const world=(i,k=36)=>model.arms.paths[i][k].clone().applyQuaternion(o.tilt).add(o.position)
-  assert.ok(o.dropJar())
-  assert.equal(o.dropJar(),false)
+  assert.ok(o.previewJar(-.45,3.9) && o.hideJar())
+  assert.equal(o.hideJar(),false)
+  assert.equal(o.previewJar(3.4,5.7),false)
   const jar=o.jar,events=[]
   const base=jar.base.clone()
   let last,grips=0,resets=0,inside=false,side=false,foodOut=false
@@ -240,7 +301,7 @@ test('Octa braces the jar, regrips between turns and earns a single meal at the 
       assert.ok(foodOut && world(0).distanceTo(o.position)<.3)
       assert.ok(o.hunger.value<appetite-45 && o.fun>fun+27)
     }
-    if(!o.jar || !jar.settled)continue
+    if(!o.jar || !jar.found)continue
     assert.ok(jar.base.equals(base))
     const tip=world(0)
     if(jar.status==='Twisting the lid'){
@@ -276,7 +337,7 @@ test('Octa braces the jar, regrips between turns and earns a single meal at the 
       assert.ok(d>=.51+radii[k]-.001)
     }
   }
-  assert.deepEqual(events,['splash','land','tap','turn','turn','turn','turn','pop','bite'])
+  assert.deepEqual(events,['land','tap','turn','turn','turn','turn','pop','bite'])
   assert.ok(grips>45 && resets>8 && foodOut)
   assert.equal(o.meals,1)
   assert.equal(o.jar,undefined)
@@ -286,7 +347,7 @@ test('Octa braces the jar, regrips between turns and earns a single meal at the 
   assert.equal(copy.meals,1)
   assert.equal(copy.hunger.value,o.hunger.value)
   assert.equal(copy.fun,o.fun)
-  assert.ok(o.dropJar())
+  assert.ok(o.previewJar(3.4,5.7) && o.hideJar())
 })
 
 test('a jar waits for Octa to descend the waterfall or leave her den',()=>{
@@ -302,14 +363,14 @@ test('a jar waits for Octa to descend the waterfall or leave her den',()=>{
       for(let i=0;i<800 && o.position.y<2.5;i++)o.update(.05,false)
       assert.ok(o.position.y>2.49)
     }
-    assert.ok(o.dropJar())
+    assert.ok(o.previewJar(-.45,3.9) && o.hideJar())
     const jar=o.jar
     for(let i=0;i<800 && o.jar;i++){
       const p=o.position.clone()
       o.update(.05,night)
       assert.ok(p.distanceTo(o.position)<.23)
       if(jar.time>0){
-        assert.ok(jar.settled)
+        assert.ok(jar.found)
         assert.ok(o.position.distanceTo(jar.base)<2.1)
       }
     }

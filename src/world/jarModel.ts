@@ -153,25 +153,20 @@ export function jarModel(parent:Group,o:Octopus,uniforms:Uniforms){
   group.add(body,wall,lid,meal)
   parent.add(group)
   return ()=>{
-    const jar=o.jar
+    const jar=o.preview??o.jar
     group.visible=!!jar
     const shadow=uniforms.jar.value
     if(!jar){shadow.w=0;return}
     opacity.value=jar.opacity
     shadow.set(jar.position.x,jar.position.y,jar.position.z,jar.opacity)
     body.position.copy(jar.position)
-    body.rotation.z=jar.wobble
     wall.position.copy(body.position)
-    wall.rotation.copy(body.rotation)
     lid.position.copy(jar.lid)
-    lid.rotation.set(0,jar.rotation,jar.wobble+jar.lidTilt,'ZXY')
+    lid.rotation.set(0,jar.rotation,jar.lidTilt,'ZXY')
     meal.position.copy(jar.food)
-    meal.rotation.z=.14+jar.wobble*2+Math.min(1,Math.max(0,jar.food.y-jar.position.y-.5))
+    meal.rotation.z=.14+Math.min(1,Math.max(0,jar.food.y-jar.position.y-.5))
     meal.visible=jar.foodSize>0
     meal.scale.setScalar(jar.foodSize)
-    if(jar.wobble){
-      for(const m of [lid,meal])m.position.sub(body.position).applyAxisAngle(z,jar.wobble).add(body.position)
-    }
     dust(jar.dust,jar.position)
   }
 }

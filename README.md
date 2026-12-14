@@ -2,7 +2,7 @@
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, and Octa, an algae octopus with a weakness for practical jokes.
 
-[Octa](docs/octa.jpg) · [Opening a food jar](docs/octa-jar.jpg) · [Climbing beside the waterfall](docs/octa-climb.jpg) · [Octa sneaking up on Gus](docs/octa-and-gus.jpg)
+[Octa](docs/octa.jpg) · [Hiding a jar](docs/hide-jar.jpg) · [Opening a food jar](docs/octa-jar.jpg) · [Climbing beside the waterfall](docs/octa-climb.jpg) · [Octa sneaking up on Gus](docs/octa-and-gus.jpg)
 
 [Grandpa Gus](docs/gus.jpg) · [Gus afloat](docs/gus-floating.jpg) · [Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
 
@@ -35,7 +35,7 @@ Consider letting several people care for the same habitat from separate accounts
 ## Explore
 
 - Tap or left-click Octa for a high eight. Right-click or long-press her to inspect her activity, hunger, fun, mood and streak of unseen pokes. She starts in open water in a new habitat and explores during daylight.
-- Choose **Drop food jar** on Octa’s card to send a shrimp down to a clear patch of sand. The camera follows the jar, then frames Octa as she opens it. You can leave the close-up and she’ll keep working. If she’s carrying a mussel shell, let her finish first.
+- Choose **Hide food jar** on Octa’s card. While she closes her eyes, use the arrows to browse eight hiding spots or tap the sand to move the jar. Check the preview, then choose **Hide here** or press **Esc** to cancel. Tight spots snap to nearby clear sand when possible. If Octa is carrying a mussel shell, let her finish first.
 - Choose **Play hide & seek** on her card. After the screen goes dark, find and tap Octa within 25 seconds. Each round starts with a random 1× Habitat view. Pan and zoom to search, then press **1** to return to that round’s starting view. **Esc** cancels without scoring. A completed round reveals her and shows the running score.
 
 - Once you spot Gus, **right-click** him or touch and hold for half a second to inspect him at 5×. His activity, daily catch count, hunger and crankiness appear only during inspection. **Esc**, the close button or a right-click elsewhere returns to the previous view. Inspection ends when you pan, orbit or change zoom.
@@ -67,6 +67,7 @@ The canvas fills the browser viewport. The camera and pointer controls use the s
 - On climbs the body tilts away from the rock. The arm solver plants staggered grips on the rendered triangles, turns the sucker rows toward the surface and separates the tapered arms beyond their shared web. Soft foliage can still brush through them.
 - Octa uses the swim planner and samples solid surfaces for climbs. A prank needs a route behind Gus, a clear reach and time out of his sight. A sustained look breaks the streak. Contact triggers Gus's usual dive and crankiness. Successful attempts are spaced at least 145 seconds apart.
 - Between pranks she bats loose pebbles, harvests mussels that regrow after 215 active seconds and carries shells away from the den. At dusk she sweeps gravel aside at the entrance. She leaves again at dawn.
+- Octa searches nearby patches and looks around for the jar. She needs a close, unobstructed view of the lid to spot it. The camera follows her search and moves in for the opening. She keeps looking if you leave the close-up.
 - Octa tries the lid, holds the glass with two arms and regrips with a third between quarter-turns. She lifts the loose lid away before reaching inside. Eating the shrimp lowers hunger by 46 points, adds 28 fun and counts as one meal. The jar and lid fade away afterward.
 - Saves include a safe return point, meters, scores, meals, mussel regrowth and the prank cooldown. A shore excursion resumes in nearby water. Reloading clears in-progress games, jars and limb poses.
 

@@ -27,6 +27,7 @@ import { Octopus, colors } from './world/octopus'
 import { octopusModel } from './world/octopusModel'
 import { Reef } from './world/reef'
 import { hideAndSeek } from './seek'
+import { jarPlacement } from './jarPlacement'
 import { autosave, openHabitat } from './persistence'
 
 const canvas = document.querySelector('canvas')!
@@ -105,7 +106,6 @@ async function start() {
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  ui.dropJar=()=>!ui.paused && !ui.playing && octa.dropJar()
   const view = viewpoint(canvas,ui,i=>i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
@@ -115,6 +115,7 @@ async function start() {
       return !!hit && !sight.blocked(ray.ray.origin,hit.point)
     },
     interact(ray){
+      if(ui.placing){placement.move(ray.ray);return true}
       if(ui.playing){
         const hit=octopus.hit(ray)
         seek.tryFind(ray,!!hit && !sight.blocked(ray.ray.origin,hit.point))
@@ -133,6 +134,7 @@ async function start() {
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
   })
   const seek=hideAndSeek(octa,ui,view)
+  const placement=jarPlacement(octa,ui,view.camera,canvas)
   const art=printing(renderer,view.camera)
 
   let dirty = true, width = 0, height = 0, ratio = 0
@@ -177,7 +179,8 @@ async function start() {
     seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
-    const zoom = view.update(dt,octa.jar?.zoom(width/height))
+    const zoom = view.update(dt,ui.placing?Math.min(3.2,4.5*width/height):octa.jar?.zoom(width/height),octa.jar?.found)
+    if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
     const from = uniforms.sky.value
     const to = clock.sky

@@ -7,7 +7,8 @@ import type { pebbles } from './pebbles.ts'
 import { den, doorstep, facing, nursery, type Mussels, type Reef, type Step, type Trip } from './reef.ts'
 import { Speech } from './speech.ts'
 import { frogScale } from './shore.ts'
-import { FoodJar, planJar } from './foodJar.ts'
+import { FoodJar } from './foodJar.ts'
+import { JarHunt, planJar } from './jarHunt.ts'
 
 type Save=NonNullable<Snapshot['octa']>
 type Stones=ReturnType<typeof pebbles>
@@ -94,7 +95,9 @@ export class Octopus {
   stride=0
   carrying=false
   readonly discarded:Vector3[]=[]
+  preview?:FoodJar
   jar?:FoodJar
+  private hunt?:JarHunt
   private beak=new Vector3()
   private cameraPoint=new Vector3()
 
@@ -108,7 +111,8 @@ export class Octopus {
   get status(){return this.jar?.status??names[this.act]}
   get focus(){
     const jar=this.jar
-    if(!jar)return this.position
+    if(this.preview)return this.preview.focus
+    if(!jar?.found)return this.position
     return this.cameraPoint.lerpVectors(this.position,jar.focus,smooth(jar.opacity,0,1))
   }
   get digging(){return this.act==='dig'?this.age:0}
@@ -154,14 +158,14 @@ export class Octopus {
     this.speech.say(line,{tone:'reply',delay,duration:1.7})
   }
   waveBack(){
-    if(this.jar || this.act==='hide' || this.waveUntil>this.time)return
+    if(this.jar || this.preview || this.act==='hide' || this.waveUntil>this.time)return
     this.waveUntil=this.time+2.1
     this.enjoy(7)
     this.quip(this.random()<.5?'High eight!':'Tag!')
   }
 
   hideAt(p:Vector3,cover:Octopus['cover']){
-    if(this.jar)return
+    if(this.jar || this.preview)return
     this.returnNode.copy(this.back.at(-1)?.point??this.position)
     this.position.copy(p)
     this.velocity.setScalar(0)
@@ -181,19 +185,50 @@ export class Octopus {
     this.age=0
   }
 
-  dropJar(){
-    if(this.jar || this.act==='hide' || this.carrying)return false
+  private get jarExit(){
     // Finish descending a bank or emerging from the den before swimming.
-    const exit=this.path.length?[]:this.back.length?this.back:this.walk
-    const from=exit.at(-1)?.point??this.position
-    const plan=planJar(this.reef,from,this.stones,this.gus.position)
-    if(!plan)return false
-    this.jar=new FoodJar(plan.base,line=>this.quip(line),this.ripple)
+    return this.path.length?[]:this.back.length?this.back:this.walk
+  }
+
+  private jarSite(x:number,z:number){
+    if(this.jar || this.act==='hide' || this.carrying)return
+    const from=this.jarExit.at(-1)?.point??this.position
+    return planJar(this.reef,from,this.stones,this.gus.position,x,z)
+  }
+
+  previewJar(x:number,z:number){
+    const site=this.jarSite(x,z)
+    if(!site)return false
+    this.preview=new FoodJar(site.base,line=>this.quip(line),this.ripple)
+    return true
+  }
+
+  hideJar(){
+    if(!this.preview)return false
+    const {x,z}=this.preview.base
+    // Recheck moving residents and loose stones at confirmation.
+    const site=this.jarSite(x,z)
+    if(!site)return false
+    const exit=this.jarExit
+    this.jar=this.preview
+    this.preview=undefined
+    this.hunt=new JarHunt(this.reef,site,this.random)
     this.waveUntil=this.wave=0
-    this.speech.clear()
-    this.go('jar',plan.path)
+    this.quip('Shrimp?',.25)
+    this.go('jar',[])
     this.walk=exit.slice()
     return true
+  }
+
+  private lookForJar(dt:number){
+    const hunt=this.hunt!
+    const route=hunt.update(dt,this.position,this.yaw,!!this.path.length)
+    if(route)this.path=route
+    if(hunt.found){
+      this.jar!.spot()
+      this.hunt=undefined
+      this.quip('Found it!')
+    }else if(hunt.looking && !this.speech.text)this.quip('Hmm...')
   }
 
   private puzzle(dt:number){
@@ -509,7 +544,7 @@ export class Octopus {
   }
 
   update(dt:number,evening:boolean){
-    if(!dt)return
+    if(!dt || this.preview)return
     this.time+=dt
     this.speech.update(dt)
     this.wave=smooth(this.waveUntil-this.time,0,.4)*(1-smooth(this.waveUntil-this.time,1.68,2.1))
@@ -522,6 +557,7 @@ export class Octopus {
     if(this.camo<.08 || this.act!=='explore')this.cover=this.position.y>-.54?'moss':'slate'
     const before=this.previous.copy(this.position)
     if((this.act==='stalk'||this.act==='poke') && !this.touched)this.watch(dt)
+    if(this.hunt && !this.walk.length)this.lookForJar(dt)
     if(this.path.length || this.walk.length)this.move(dt)
     else if(!this.jar)this.idle(dt,evening)
     if(this.jar)this.puzzle(dt)
@@ -533,7 +569,8 @@ export class Octopus {
     const heading=before.copy(focus?this.target:this.velocity)
     if(focus)heading.sub(this.position)
     heading.applyQuaternion(this.inverseTilt)
-    const aim=this.jar && !this.path.length && !this.walk.length?.64+this.jar.lean:this.act==='dig'?0:this.wave || heading.length()<.16 ?
+    const aim=this.jar && !this.path.length && !this.walk.length ? this.hunt?.turn??(.64+this.jar.lean) :
+      this.act==='dig'?0:this.wave || heading.length()<.16 ?
       (this.grip>.4?this.yaw:.19*Math.sin(this.time*.83)):Math.atan2(heading.x,heading.z)
     const delta=aim-this.yaw
     this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*4))

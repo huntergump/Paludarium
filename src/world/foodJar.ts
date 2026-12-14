@@ -1,7 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
 import { bed } from './habitat.ts'
-import type { Reef } from './reef.ts'
-import type { pebbles } from './pebbles.ts'
 
 const smooth=MathUtils.smoothstep
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
@@ -10,32 +8,7 @@ const roll=V(0,0,1)
 const turn=Math.PI/2
 export const jarRadius=.51, rim=1.19, lidRadius=.492
 const startTurn=3.1,stroke=1.19,open=startTurn+4*stroke, eat=open+4.52
-const coves=[[2.6,5.9],[0,4.5],[-.45,3.9],[3.4,5.7],[-1.32,6.6],[-15.8,6.7],[-18.9,6.4],[20.6,6.1]]
-
-// Fit the whole drop column, a clear opening for the lid and an approach
-// just behind the jar. Use the same swim planner as for a mussel hunt.
-export function planJar(reef:Reef,from:Vector3,stones:ReturnType<typeof pebbles>,gus:Vector3){
-  const sites=coves.map(([x,z])=>V(x,bed(x,z),z))
-  sites.sort((a,b)=>a.distanceTo(from)-b.distanceTo(from))
-  for(const base of sites){
-    const {x,z}=base
-    const near=(p:Vector3)=>Math.hypot(p.x-x,p.z-z)
-    if(near(from)<1.08 || near(gus)<1.56 || stones.stones.some(s=>near(s.mesh.position)<s.r+.57))continue
-    let clear=true
-    for(let y=base.y+.5;y<2;y+=.25){
-      if(reef.nav.space.solid(V(x,y,z),.62)){clear=false;break}
-    }
-    if(!clear)continue
-    const visit=base.clone().add(V(-.98,1.66,-.71))
-    const center=base.clone().addScaledVector(up,.85)
-    const path=reef.nav.plan(from,visit,{position:center,radius:.67})
-    if(!path || reef.sight.blocked(visit,center) ||
-      reef.sight.blocked(V(x-.45,-1,23),base.clone().addScaledVector(up,.5)))continue
-    return {base,path}
-  }
-}
-
-export type JarCue='splash'|'land'|'tap'|'turn'|'pop'|'bite'
+export type JarCue='land'|'tap'|'turn'|'pop'|'bite'
 export class FoodJar {
   readonly base:Vector3
   readonly position=new Vector3()
@@ -47,8 +20,7 @@ export class FoodJar {
   private span=new Vector3()
   private angle=0
   private release=0
-  private speed=0
-  private settledAt=Infinity
+  private foundAt=Infinity
   private elapsed=0
   private say:(text:string)=>void
   private splash:(p:Vector3)=>void
@@ -57,21 +29,21 @@ export class FoodJar {
   rotation=0
   lean=0
   lidTilt=0
-  wobble=0
   opacity=1
   foodSize=1
   eaten=false
   done=false
-  get settled(){return this.elapsed>=this.settledAt}
+  get found(){return this.elapsed>=this.foundAt}
+  spot(){this.foundAt=this.elapsed}
   get gulp(){return smooth(this.time,eat-.09,eat+.2)*(1-smooth(this.time,eat+.26,eat+.74))}
   get dust(){
-    const age=this.elapsed-this.settledAt
+    const age=this.elapsed
     return smooth(age,0,.15)*(1-smooth(age,.2,1.25))*.62
   }
   get status(){
     const t=this.time
-    if(!this.settled)return 'Jar dropping'
-    if(!t)return 'Following the jar'
+    if(!this.found)return 'Searching for the jar'
+    if(!t)return 'Found the jar'
     if(t<1.7)return 'Inspecting the lid'
     if(t<startTurn)return 'Testing the grip'
     if(t<open)return 'Twisting the lid'
@@ -84,39 +56,14 @@ export class FoodJar {
     this.base=base
     this.say=say
     this.splash=splash
-    this.position.copy(base).setY(1.4)
-    this.focus.copy(this.position).add(V(-.42,-.72,-.23))
+    this.position.copy(base)
+    this.focus.copy(this.position).add(V(0,.99,0))
     this.lid.copy(this.position).addScaledVector(up,rim)
     this.food.copy(this.position).addScaledVector(up,.44)
   }
 
   private cue(cue:JarCue){this.sound={cue,at:this.elapsed}}
   get cueAge(){return this.sound?this.elapsed-this.sound.at:Infinity}
-
-  private drop(dt:number){
-    const p=this.position
-    if(!this.settled && this.elapsed>.56){
-      const air=p.y>0
-      // Accelerate in air and brake on entry, then approach terminal speed.
-      this.speed+=dt*(air?16:10-3.22*this.speed)
-      p.y-=this.speed*dt
-      if(air && p.y<=0){
-        this.cue('splash')
-        this.splash(p.clone().setY(0))
-        this.splash(p.clone().setY(-.49))
-        this.speed*=.39
-      }
-      if(p.y<=this.base.y){
-        this.settledAt=this.elapsed
-        this.cue('land')
-        p.y=this.base.y
-      }
-    }
-    const age=this.elapsed-this.settledAt
-    this.wobble=this.settled?.067*Math.sin(age*15)*Math.exp(-age*5):
-      .095*Math.sin((this.elapsed-.56)*4.3)*smooth(this.elapsed,.56,1.12)
-    if(this.settled)p.y=this.base.y+.095*Math.abs(Math.sin(age*12))*Math.exp(-age*6)
-  }
 
   // Each stroke turns the cap a quarter revolution. It stays put while
   // the turning arm lets go and returns to the near side of the grip.
@@ -155,9 +102,10 @@ export class FoodJar {
   update(dt:number,arrived:boolean,mouth:Vector3){
     if(!dt || this.done)return
     this.elapsed+=dt
-    this.drop(dt)
+    if(this.elapsed===dt)this.cue('land')
     const before=this.time
-    if(arrived && this.elapsed>this.settledAt+.4)this.time+=dt
+    if(!this.found)return
+    if(arrived && this.elapsed>this.foundAt+1.4)this.time+=dt
     const t=this.time
     const crossed=(at:number)=>before<at && t>=at
     if(crossed(.27))this.say('Hmm...')
@@ -191,16 +139,16 @@ export class FoodJar {
     this.done=this.opacity===0
     this.focus.copy(this.position)
     this.focus.x-=.42
-    this.focus.y+=1.17-1.89*(1-smooth(this.elapsed,.59,1.83))
+    this.focus.y+=1.17
     this.focus.z-=.23
-    // After the splash, widen out to include a late arrival from shore.
-    // Ease back to the jar as Octa moves into reach.
+    // Frame both the discovery and the approach to the lid.
     this.span.subVectors(mouth,this.focus)
-    this.span.multiplyScalar(smooth(this.elapsed-this.settledAt,.16,1.1)*smooth(this.span.length(),1.2,3.8))
+    this.span.multiplyScalar(smooth(this.span.length(),1.2,3.8))
     this.focus.addScaledVector(this.span,.5)
   }
 
   zoom(aspect:number){
+    if(!this.found)return MathUtils.clamp(3.3*aspect,1.6,2.8)
     const width=3.55+Math.abs(this.span.x)
     const height=3.55+Math.abs(this.span.y)
     return MathUtils.lerp(5,MathUtils.clamp(18/Math.max(width/aspect,height),1,5),this.opacity)

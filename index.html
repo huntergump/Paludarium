@@ -140,10 +140,23 @@
         </div>
         <div id="octa-actions" hidden>
           <div><span id="mood"></span><span id="streak"></span></div>
-          <button id="feed"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="4" rx="1"/><path d="M7 6v2l-2 2v9q0 3 3 3h8q3 0 3-3v-9l-2-2V6M8 4h.1M12 4h.1M16 4h.1M8 15q3-5 7 0-4 5-7 0M15 15l2-2v4Z"/></svg><span>Drop food jar</span></button>
+          <button id="feed"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="4" rx="1"/><path d="M7 6v2l-2 2v9q0 3 3 3h8q3 0 3-3v-9l-2-2V6M8 4h.1M12 4h.1M16 4h.1M8 15q3-5 7 0-4 5-7 0M15 15l2-2v4Z"/></svg><span>Hide food jar</span></button>
           <button id="play"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>Play hide &amp; seek</button>
         </div>
       </aside>
+      <section id="jar-setup" aria-label="Hide food jar" hidden>
+        <div id="jar-instructions">
+          <span id="jar-hint" role="status">Tap the sand to move the jar</span>
+          <button id="jar-cancel" aria-label="Cancel hiding the jar" title="Cancel (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </div>
+        <svg id="jar-pointer" viewBox="0 0 36 33" aria-hidden="true"><path d="m2 11 10 3L10 2l16 1-2 11 10-3-17 20Z"/><path d="m15 6 .6 8m4-8-.7 7"/></svg>
+        <div id="jar-picker">
+          <button id="jar-prev" aria-label="Previous hiding spot"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+          <div><small>Hiding spot</small><strong id="jar-place" aria-live="polite"></strong></div>
+          <button id="jar-next" aria-label="Next hiding spot"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+          <button id="jar-hide">Hide here</button>
+        </div>
+      </section>
       <div id="ink-cloud" hidden></div>
       <div id="search" hidden>
         <strong id="round" role="status"></strong><output id="remaining" aria-live="off"></output>

@@ -51,7 +51,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   const label = document.querySelector<HTMLOutputElement>('#level')!
   const angle = document.querySelector<HTMLInputElement>('#angle')!
   const degrees = document.querySelector<HTMLOutputElement>('#degrees')!
-  let zoom=1,target=1,yaw=0,turn=0
+  let zoom=1,target=1,yaw=0,turn=0,jarLift=0
   let drag=false, orbit=false, startX=0,startY=0,pressedAt=0
   let previous:Snapshot['camera']|undefined
   let searchView:Snapshot['camera']|undefined
@@ -63,6 +63,10 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
 
   function pick(x:number,y:number,inspect=false) {
     ray.setFromCamera(new Vector2(x/width*2-1,1-y/pixelsHigh*2),camera)
+    if(ui.placing){
+      if(!inspect && !ui.paused)objects.interact(ray)
+      return
+    }
     if(inspect){
       const who=objects.inspect(ray)
       if(who){
@@ -105,6 +109,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   range.oninput=()=>{manual();adjust(range.valueAsNumber)}
   canvas.addEventListener('wheel',event=>{
     event.preventDefault()
+    if(ui.placing)return
     manual()
     adjust(target*Math.exp(-event.deltaY*(event.deltaMode===1?.035:.001)),event.clientX,event.clientY)
   },{passive:false})
@@ -120,6 +125,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     startY=event.clientY
   }
   canvas.onpointermove=event=>{
+    if(ui.placing)return
     const {clientX:x,clientY:y,pointerId:id}=event
     pointer.set(x/width*2-1,1-y/pixelsHigh*2)
     const last=fingers.get(id)
@@ -158,6 +164,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     canvas.classList.remove('dragging')
   }
   canvas.onkeydown=event=>{
+    if(ui.placing)return
     if(['+','=','-','q','e'].includes(event.key.toLowerCase()) || event.key.startsWith('Arrow'))manual()
     if(event.key==='+' || event.key==='=')adjust(target+.25)
     if(event.key==='-')adjust(target-.25)
@@ -171,7 +178,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     if(event.key==='Enter')pick(width*.5,pixelsHigh*.6)
   }
 
-  function update(dt:number,octaZoom=5) {
+  function update(dt:number,octaZoom=5,openingJar=false) {
     const mode=ui.camera
     const resident=mode==='gus'||mode==='octa'
     const following=mode==='amber'||mode==='coral'||resident
@@ -190,7 +197,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       }
     }
     if(mode==='octa' && target!==octaZoom)adjust(octaZoom)
-    let lift=0
+    let lift=0,extra=0
     if(mode==='ambient'){
       if(!ui.paused)tour+=dt
       const limit=cameraBounds(width/pixelsHigh,1,0)
@@ -203,8 +210,14 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       if(resident)lift=2.94*MathUtils.smoothstep(p.y,-4,-.35)
       // Look over the foreground sand ridge when following Octa home.
       if(mode==='octa')lift+=4.65*(1-MathUtils.smoothstep(p.y,-8.1,-5.1))
-      focus.set(p.x,(p.y-z*(1.06+lift-.55*homeY))/(1-z*.45))
+      // Look over the foreground foliage into the deeper hiding spots.
+      if(mode==='octa' && (openingJar || ui.placing)){
+        extra=4.6*MathUtils.smoothstep(-p.z,-3.5,2.5)
+      }
+      focus.set(p.x,(p.y-z*(1.06+lift+extra-.55*homeY))/(1-z*.45))
     }
+    jarLift=MathUtils.damp(jarLift,extra,8,dt)
+    lift+=jarLift
     const motion=ui.motion && !ui.paused && !following && mode!=='ambient' && !ui.playing
     zoom=MathUtils.damp(zoom,target,13,dt)
     const aspect=width/pixelsHigh
@@ -219,7 +232,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     const maxYaw=MathUtils.degToRad(frame.maxTurn)
     yaw=clamp(yaw,-maxYaw,maxYaw)
     focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,resident?-9:-9+8/target,22-12/target))
-    const pace=drag?32:resident?7:following?4.5:mode==='ambient'?1.6:13
+    const pace=drag?32:ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
     pan.lerp(focus,1-Math.exp(-dt*pace))
     pan.x=clamp(pan.x,frame.left,frame.right)
     if(motion)gaze.lerp(pointer,1-Math.exp(-dt*3.1))
@@ -253,6 +266,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     tour=saved.tour
     focus.set(saved.x,saved.y)
     zoom=target
+    jarLift=0
     yaw=MathUtils.degToRad(turn)
     gaze.set(0,0)
     pointer.set(0,0)

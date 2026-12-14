@@ -19,6 +19,7 @@ export function controls(clock:HabitatClock) {
   const inspection=get('#inspection')
   const play=get<HTMLButtonElement>('#play')
   const feed=get<HTMLButtonElement>('#feed'),feedLabel=get('#feed span')
+  const setup=get('#jar-setup')
   let unavailableUntil=0
   const mood=get('#mood'),record=get('#streak')
   function meter(id:string){
@@ -61,7 +62,9 @@ export function controls(clock:HabitatClock) {
     dismiss:()=>{},
     playing:false,
     cancelGame:()=>{},
-    dropJar:()=>false,
+    get placing(){return !setup.hidden},
+    placeJar:()=>false,
+    cancelJar:()=>{},
     readOcta(action:string,feeling:string,color:number,streak:number,best:number,feeding:boolean,carrying:boolean){
       const summary='Algae octopus · '+action
       if(gusStatus.textContent!==summary)gusStatus.textContent=summary
@@ -75,8 +78,8 @@ export function controls(clock:HabitatClock) {
       inspection.classList.toggle('feeding',feeding)
       if(play.disabled!==busy)play.disabled=busy
       if(feed.disabled!==(busy || carrying))feed.disabled=busy || carrying
-      const label=feeding?'Jar dropped':pause.checked?'Resume to feed':carrying?'Finishing a mussel':
-        performance.now()<unavailableUntil?'No clear spot · Retry':'Drop food jar'
+      const label=feeding?'Jar hidden':pause.checked?'Resume to feed':carrying?'Finishing a mussel':
+        performance.now()<unavailableUntil?'No clear spot · Retry':'Hide food jar'
       if(feedLabel.textContent!==label)feedLabel.textContent=label
       const paused=pause.checked?'Resume to play':'Play hide & seek'
       if(play.lastChild!.textContent!==paused)play.lastChild!.textContent=paused
@@ -93,8 +96,7 @@ export function controls(clock:HabitatClock) {
     seekCover: (_index:number)=>false,
   }
   feed.onclick=()=>{
-    if(!state.dropJar())unavailableUntil=performance.now()+2500
-    else play.disabled=feed.disabled=true
+    if(!state.placeJar())unavailableUntil=performance.now()+2500
     get('main > canvas').focus()
   }
 
@@ -102,6 +104,7 @@ export function controls(clock:HabitatClock) {
     all(attr).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===value)))
   }
   function select(value:CameraMode){
+    if(state.placing)return
     if(state.playing && value!=='habitat' && value!=='aquarium' && value!=='manual')return
     camera=value
     revision++
@@ -207,7 +210,8 @@ export function controls(clock:HabitatClock) {
     if (e.key==='Escape' && !panel.hidden) {
       toggle(false)
       settings.focus()
-    }else if(e.key==='Escape' && state.playing)state.cancelGame()
+    }else if(e.key==='Escape' && state.placing)state.cancelJar()
+    else if(e.key==='Escape' && state.playing)state.cancelGame()
     else if(e.key==='Escape' && (camera==='gus'||camera==='octa'))state.dismiss()
     else if(e.key==='Escape' && (camera==='ambient'||following()))select('habitat')
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
