@@ -8,7 +8,7 @@ export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'
 const bios={
   gus:'A grumpy bullfrog who guards his peace and counts every fly. Just don’t call it a competition.',
   gandalf:'A shy old chameleon trying to out-eat Gus without being spotted. A blush can spoil his best streak.',
-  octa:'A mischievous algae octopus. She sneaks up on friends, solves food jars and hunts shrimp when hungry.',
+  octa:'A mischievous algae octopus. She cracks jars, stalks shrimp and offers them a way out. One prank on Gus buys a lifetime of safety.',
   vlad:'A smug vampire crab. He recruits spies and steals shells for the west bank.',
   carmilla:'A patient vampire crab. She sets ambushes for Vlad and takes his shells east.',
   fly:'A restless shoreline fly. A sunny leaf makes a fine landing pad, unless Gus or Gandalf is watching.',
@@ -70,7 +70,7 @@ export function controls(clock:HabitatClock) {
       bubbles.checked=saved.bubbles
       readClock(true)
     },
-    select,readClock,mix,
+    select,readClock,mix,readTemper:meter('#deal-meter'),
     dismiss:()=>{},
     playing:false,
     cancelGame:()=>{},

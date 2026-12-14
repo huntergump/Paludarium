@@ -17,17 +17,23 @@ const report=z.strictObject({
   recon:z.optional(sighting),defence:z.optional(sighting),
 })
 export type Report=z.infer<typeof report>
+export const habitatDay=12*60
+const deal=z.strictObject({
+  state:z.enum(['active','retreat','immune','failed']),
+  left:range(0,habitatDay),pokes:count,rest:range(0,90),
+}).check(z.refine(d=>d.state==='failed'?d.left===0:d.left>0 && (d.state==='active' || d.pokes>0)))
 const shrimp=z.strictObject({
   seed:count,team:z.union([z.literal(-1),z.literal(0),z.literal(1)]),
   role:z.enum(['wild','recon','defence']),tasks:count,meals:count,
   spot:z.tuple([area,range(-12,0),range(-16,8)]),
   hunger:range(0,100),fear:range(0,100),loyalty:range(0,100),intel:report,
-  returning:z.boolean(),
+  returning:z.boolean(),deal:z.optional(deal),
 })
 const shoal=z.array(shrimp).check(z.maxLength(7),z.refine(group=>{
   const roles=new Set(),names=new Set()
-  let wild=0
+  let wild=0,pending=0
   for(const s of group){
+    if((s.deal?.state==='active' || s.deal?.state==='retreat') && ++pending>1)return false
     if(names.has(s.seed) || (s.role==='wild')!==(s.team===-1))return false
     names.add(s.seed)
     if(s.team===-1){if(++wild>3)return false}

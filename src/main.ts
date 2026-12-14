@@ -122,7 +122,7 @@ async function start() {
   if(session?.state?.crabs)heist.restore(session.state.crabs)
   const lagoon=new Lagoon(space,sight,heist,octa)
   const crabs=crabModels(heist,uniforms),watch=shellView(heist,ui,lagoon)
-  if(session?.state?.shrimp)lagoon.restore(session.state.shrimp)
+  if(session?.state?.shrimp)lagoon.restore(session.state.shrimp,session.state.gus?.site==='mud')
   const shoal=shrimpModels(lagoon,uniforms)
   const little=shrimpView(lagoon,population.flies,ui)
   const comment=sidelines(heist,sight,gus,gandalf)
@@ -251,7 +251,7 @@ async function start() {
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
     heist.update(elapsed)
     lagoon.update(elapsed)
-    const close=little.update()??watch.update(width/height)
+    const close=little.update(width/height)??watch.update(width/height)
     const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),close)
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom

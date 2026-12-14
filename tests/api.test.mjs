@@ -96,8 +96,14 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     const recruit={seed:49,role:'recon',team:0,loyalty:83,fear:4,hunger:62,tasks:3,meals:7,
       spot:[-4,-4.1,6],returning:true,intel:{base:3,defence:[7,-3],route:'tree',trap:{edge:4,t:.8}}}
     const wild={...recruit,team:-1,role:'wild',returning:false,seed:77,intel:{}}
-    const shrimp=[recruit,wild]
+    const contract={state:'active',pokes:3,left:197.5,rest:17}
+    const shrimp=[{...recruit,deal:contract},{...wild,deal:{...contract,state:'immune',rest:0}},
+      {...wild,seed:82,fear:99,deal:{state:'failed',pokes:0,left:0,rest:0}}]
     for(const invalid of [[recruit,{...recruit,seed:17}],[{...wild,team:0}],
+      [shrimp[0],{...wild,deal:contract}],
+      [shrimp[0],{...wild,deal:{...contract,state:'retreat'}}],
+      ...[{left:721},{pokes:-1},{left:0},{state:'failed'},{state:'immune',pokes:0},{state:'retry'}]
+        .map(changes=>[{...wild,deal:{...contract,...changes}}]),
       [{...recruit,loyalty:101}],[{...recruit,intel:{base:5}}],
       [1,2,3,4].map(seed=>({...wild,seed}))]){
       assert.equal((await put(cookie,5,{...state,shrimp:invalid})).status,400)

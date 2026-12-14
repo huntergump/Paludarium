@@ -2,7 +2,7 @@
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him. Two tiny vampire crabs, Vlad and Carmilla, are quietly stealing each other's shells.
 
-[A new recruit](docs/shrimp.jpg) · [Coffee break](docs/coffee-break.jpg) · [Moving HQ](docs/moving-hq.jpg) · [A false lead](docs/scouting.jpg) · [Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
+[Octa’s deal](docs/octas-deal.jpg) · [A new recruit](docs/shrimp.jpg) · [Coffee break](docs/coffee-break.jpg) · [Moving HQ](docs/moving-hq.jpg) · [A false lead](docs/scouting.jpg) · [Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
 
 [On Lily ledge](docs/lily-ledge.jpg) · [Climbing the falls](docs/rock-climb.jpg) · [Across the cove](docs/land.jpg) · [Gandalf](docs/gandalf.jpg) · [Colour slip](docs/ooops.jpg) · [Stuck on amber](docs/famished.jpg) · [Catching a fly](docs/fly-race.jpg) · [Perch challenge](docs/perch-challenge.jpg) · [Lantern top](docs/lantern.jpg) · [Just a leaf](docs/just-a-leaf.jpg) · [Octa gets away with it](docs/low-fork.jpg)
 
@@ -90,10 +90,17 @@ Three wild shrimp forage for floating algae and tuck themselves into pockets bes
 
 - Each crab can hire one scout and one guard by meeting a wild shrimp. Vacancies draw new wild shrimp through the pipe, up to seven shrimp in total.
 - **Recon** observes the enemy HQ, routes, traps and crew. A scout has to find its commander again to deliver the report. A crab high in the canopy may keep a scout waiting below. The report can redirect a raid, help avoid a trap or inform the next defence. Map triangles mark crew members and diamonds mark traps. Outlines show reported enemy positions, which can go stale.
-- **Defence** guards the underwater crossing. A successful tag turns the intruder back and drops a stolen shell. An opposing crab can catch and eat either recruit. Octa hunts any shrimp when hungry. Tail flips, cover and a quick reaction can save a shrimp. Opposing shrimp stop for a friendly office chat when the coast is clear.
+- **Defence** guards the underwater crossing. A successful tag turns the intruder back and drops a stolen shell. An opposing crab can catch and eat either recruit. A hungry Octa also hunts shrimp. Tail flips, cover and a quick reaction can save a shrimp. Opposing shrimp stop for a friendly office chat when the coast is clear.
 - **Loyalty** grows with service and encourages bolder outings. Completed reports or tags earn Private after one, Sergeant after three and Officer after six. Each promotion improves speed, sight and reactions. The habitat saves identities, roles, meals, progress and undelivered reports. On reload shrimp choose fresh paths from their saved positions.
 
-For a future phase, Octa may offer a captured shrimp immunity in exchange for a successful prank on Gus.
+## Octa’s deal
+
+“Gus in the mud. One day.” The first time Octa actually catches a shrimp, she holds it out on an arm, makes her offer and lets it go. A near miss costs nothing. Octa makes one deal at a time. Recruits keep their post, rank and field notes while they’re away.
+
+- Press **6** from another view or choose **Watch** on Octa’s card to follow her accomplice. The shrimp’s card shows the countdown, landed pokes and Gus’s current crankiness.
+- The shrimp gets a full habitat day from capture, or **12 minutes of active play**, in every lighting mode. Pausing or closing the habitat stops the countdown. The save keeps time remaining, progress and the outcome for that individual.
+- The shrimp waits beneath the bank, sneaks up on a floating Gus, pokes him and kicks away. Each hit adds 25 crankiness points. Meals and quiet time help him recover. The shrimp must land the poke that takes him to 100%. If that poke beats the clock, Gus can finish his dive after time runs out. A player sending him to the mud doesn’t count.
+- **Success** earns lifetime immunity from Octa once Gus buries himself. Rival crabs can still catch a recruit. **Failure** sends fear to 100%, with an 85% floor for life. The shrimp can still escape, but Octa eats it on the next successful catch. A newcomer from the pipe gets a fresh chance.
 
 ## Gandalf
 

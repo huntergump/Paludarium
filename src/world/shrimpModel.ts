@@ -41,7 +41,7 @@ export function pipeGeometry(){
   return g.build()
 }
 
-function animal(s:Shrimp,root:Group,material:ShaderMaterial){
+function animal(s:Shrimp,root:Group,material:ShaderMaterial,octa:Vector3){
   const body=new Group(),shell=new MeshData()
   root.add(body)
   const [,paint,shade]=s.paint
@@ -125,25 +125,29 @@ function animal(s:Shrimp,root:Group,material:ShaderMaterial){
   return ()=>{
     const t=s.age,swim=Math.min(1,s.velocity.length()),flip=Math.min(1,s.flip*3)
     const vel=s.velocity
-    if((swim>.16 || s.greeting) && !s.shot){
-      const facing=s.greeting && s.colleague?glance.subVectors(s.colleague.position,s.position):vel
-      const angle=Math.atan2(-facing.z,facing.x)+(s.flip?PI:0)-yaw
+    const backwards=s.flip && !s.jab
+    const listener=s.order==='bargain'?octa:s.greeting?s.colleague?.position:undefined
+    if((swim>.16 || listener) && !s.shot){
+      const facing=listener?glance.subVectors(listener,s.position):vel
+      const angle=Math.atan2(-facing.z,facing.x)+(backwards?PI:0)-yaw
       yaw+=Math.atan2(sin(angle),cos(angle))*(1-Math.exp(-(t-lastAge)*15))
     }
     lastAge=t
     const roll=MathUtils.clamp(Math.atan2(vel.y,Math.hypot(vel.x,vel.z)+.02),-.89,.89)
-    body.rotation.set(.13*sin(t*3),yaw,s.shot?-.7:swim*roll*(s.flip?-1:1)-.19*s.hiding,'YXZ')
+    body.rotation.set(.13*sin(t*3),yaw,s.shot?-.7:swim*roll*(backwards?-1:1)-.19*s.hiding,'YXZ')
     body.position.y=.009*sin(4*t)*(1-swim)-s.hiding*.025
     for(const [i,joint] of tail.entries()){
       joint.rotation.z=(i<2?-.04:.147)+.042*sin(t*6-i)+flip*(.24+.17*sin(t*25-i*.35))+.095*s.hiding
       joint.rotation.y=.071*sin(6*t-i*.63)
       paddles[i].rotation.z=(.33+.58*swim)*sin(t*(17+8*swim)-i*1.43)
     }
+    const tap=MathUtils.smoothstep(s.jab,.49,.7)-MathUtils.smoothstep(s.jab,.74,.98)
     feelers.forEach((f,i)=>{
-      f.rotation.z=.19*sin(t*2.9+i*2)-s.hiding*.36
+      f.rotation.z=.19*sin(t*2.9+i*2)-s.hiding*.36+.33*tap
       f.rotation.y=.16*sin(t*4.3+i*1.65)
     })
-    feet.forEach((leg,i)=>leg.rotation.z=.27*sin(t*13-i*1.7)-.53*swim+(s.nibble?.62*sin(t*28):0))
+    feet.forEach((leg,i)=>leg.rotation.z=.27*sin(t*13-i*1.7)-.53*swim+(s.nibble?.62*sin(t*28):0)
+      +(i%5===0?1.52*tap:0))
   }
 }
 
@@ -175,7 +179,7 @@ export function shrimpModels(lagoon:Lagoon,uniforms:Uniforms){
         root.clear()
         root.name=s.name
         last=s.seed
-        pose=animal(s,root,material)
+        pose=animal(s,root,material,lagoon.octa.position)
       }
       root.position.copy(s.position)
       root.scale.setScalar(s.alive?1:Math.min(1,s.retired*3))

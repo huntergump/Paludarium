@@ -78,6 +78,7 @@ export class Bullfrog {
   strikeTime=Infinity
   get motion():Motion|undefined{return this.legs[0]?.kind}
   get site(){return this.rest.site}
+  get waterEntry(){return this.rest.entry}
   get calling(){return this.callTime<(this.reaction?.56:1.29)}
   get voice(){
     if(!this.reaction)return bellow(this.callTime)
@@ -225,12 +226,14 @@ export class Bullfrog {
     if(this.site==='pool' && !this.motion)this.ripple(this.position,.046)
   }
 
-  disturb(reason:'tap'|'visitor'){
+  disturb(reason:'tap'|'visitor'|'shrimp'){
     if((this.site==='mud' && !this.motion) || this.crankiness>=100)return
-    this.speech.say('Arggh..',{duration:1.38,tone:'startled'})
+    const shrimp=reason==='shrimp'
+    const protest=this.crankiness>=75?'That’s it. Mud.':this.crankiness>30?'You again?!':'Who sent you?'
+    this.speech.say(shrimp?protest:'Arggh..',{duration:1.38,tone:'startled'})
     this.nextMusing=0
     const before=this.crankiness
-    this.crankiness=Math.min(100,this.crankiness+40)
+    this.crankiness=Math.min(100,this.crankiness+(shrimp?25:40))
     this.moodChanged(before)
     this.quiet=20
     this.nextBlink=this.time+.13

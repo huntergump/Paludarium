@@ -2,6 +2,7 @@ import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { Snapshot } from '../save.ts'
 import type { Bullfrog } from './bullfrog.ts'
 import type { Chameleon } from './chameleon.ts'
+import type { Shrimp } from './shrimp.ts'
 import { bed, fall } from './habitat.ts'
 import { Hunger } from './hunger.ts'
 import type { pebbles } from './pebbles.ts'
@@ -49,7 +50,7 @@ export class Octopus {
   readonly speech=new Speech()
   readonly target=new Vector3()
   readonly reef:Reef
-  private gus:Bullfrog
+  readonly gus:Bullfrog
   private stones:Stones
   private random:()=>number
   private ripple:(p:Vector3)=>void
@@ -108,7 +109,8 @@ export class Octopus {
   private hunt?:JarHunt
   private prank?:Chameleon
   private nextShrimp=0
-  private prey?:{position:Vector3,velocity:Vector3,alive:boolean,seed:number}
+  private prey?:Shrimp
+  accomplice?:Shrimp
   private seize?:()=>void
   private preySeed=0
   get teasing(){return !!this.prank}
@@ -122,7 +124,10 @@ export class Octopus {
     this.ripple=ripple
     this.random=random
   }
-  get status(){return this.jar?.status??(this.prank?'Sneaking up on Gandalf':names[this.act])}
+  get status(){
+    if(this.act==='shrimp' && this.accomplice?.order==='bargain')return 'Making a deal'
+    return this.jar?.status??(this.prank?'Sneaking up on Gandalf':names[this.act])
+  }
   get focus(){
     const jar=this.jar
     if(this.preview)return this.preview.focus
@@ -142,7 +147,7 @@ export class Octopus {
     if(this.jar && !this.jar.eaten)return this.jar.time>2.4?'Mischievous':'Curious'
     if(this.time<this.embarrassed)return 'Sheepish'
     if(this.wave || this.time<this.gleeful)return 'Gleeful'
-    if(this.act==='stalk'||this.act==='poke'||this.act==='hide')return 'Mischievous'
+    if(this.act==='stalk'||this.act==='poke'||this.act==='hide'||this.accomplice?.order==='bargain')return 'Mischievous'
     if(this.hunger.value>55)return 'Hungry'
     if(this.fun<26)return 'Bored'
     return 'Curious'
@@ -178,7 +183,7 @@ export class Octopus {
     this.speech.say(line,{tone:'reply',delay,duration:1.7})
   }
   waveBack(){
-    if(this.jar || this.preview || this.act==='hide' || this.waveUntil>this.time)return
+    if(this.jar || this.preview || this.act==='hide' || this.act==='shrimp' || this.waveUntil>this.time)return
     this.waveUntil=this.time+2.1
     this.enjoy(7)
     this.quip(this.random()<.5?'High eight!':'Tag!')
@@ -330,7 +335,7 @@ export class Octopus {
 
   private sneak(){
     const {gus,reef}=this
-    if(gus.motion || gus.hunting || gus.site==='mud' || gus.crankiness>=56 ||
+    if(this.accomplice || gus.motion || gus.hunting || gus.site==='mud' || gus.crankiness>=56 ||
       gus.position.distanceTo(this.position)>36)return false
     for(const offset of [0,.44,-.44,.86,-.86,1.17,-1.17,1.43,-1.43]){
       const angle=gus.yaw+Math.PI+offset
@@ -400,8 +405,14 @@ export class Octopus {
       !this.preview && !this.jar && !this.wave && this.position.y<-.45 &&
       (this.act==='explore' || (this.act==='snack' && !!this.path.length))
   }
-  huntShrimp(prey:NonNullable<Octopus['prey']>,seize:()=>void){
-    if(!this.wantsShrimp || !prey.alive)return false
+  canCatch(prey:Shrimp){
+    // No second contract. While a deal is open, only a previous defaulter
+    // is on the menu. A new shrimp always gets its own first chance.
+    return prey.alive && !prey.shot && !prey.jab && prey.order!=='enter' &&
+      (prey.deal?prey.deal.state==='failed':!this.accomplice)
+  }
+  huntShrimp(prey:Shrimp,seize:()=>void){
+    if(!this.wantsShrimp || !this.canCatch(prey))return false
     const p=prey.position,d=this.position.distanceTo(p)
     if(d>4.3 || this.reef.sight.blocked(this.position,p))return false
     const end=this.position.clone().lerp(p,d>2.25?1-1.68/d:0)
@@ -416,7 +427,7 @@ export class Octopus {
   }
   private snatch(t:number){
     const prey=this.prey!
-    const live=prey.alive && prey.seed===this.preySeed
+    const live=this.canCatch(prey) && prey.seed===this.preySeed
     if(t<.22 && live && this.position.distanceTo(prey.position)<2.36)
       this.target.copy(prey.position).addScaledVector(prey.velocity,.08)
     if(t<.22 && (!live || this.position.distanceTo(prey.position)>2.55 ||
@@ -430,13 +441,32 @@ export class Octopus {
       this.touched=true
       if(live && prey.position.distanceTo(this.target)<.33 && this.position.distanceTo(prey.position)<2.54 &&
           !this.reef.sight.blocked(this.position,prey.position)){
-        this.seize!()
-        this.hunger.feed(27)
-        this.meals++
-        this.quip('Room service!',.34)
+        if(!prey.deal){
+          this.accomplice=prey
+          this.target.copy(prey.position)
+          prey.acceptDeal()
+          this.quip('Gus in the mud. One day.')
+        }else{
+          this.seize!()
+          this.hunger.feed(27)
+          this.meals++
+          this.quip('A deal’s a deal.',.34)
+        }
       }else this.quip('Too quick…')
     }
+    if(this.touched && this.accomplice===prey && prey.seed===this.preySeed){
+      this.reach=1-smooth(t,3.4,3.95)
+      if(t<4)return
+    }
     if(t>=1.02){this.prey=this.seize=undefined;this.leave()}
+  }
+
+  settleDeal(s:Shrimp,won:boolean){
+    if(this.accomplice!==s)return
+    this.accomplice=undefined
+    if(won)this.enjoy(26)
+    if(!this.jar && this.act!=='hide' && this.act!=='sleep')
+      this.quip(won?s.name+' is off the menu!':'Time’s up, '+s.name+'.')
   }
 
   private bowl(){

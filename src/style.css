@@ -405,6 +405,29 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 #spotters button { min-height:36px; font-size:12px }
 #spotters #next-shrimp { background:#fffbed; color:#112a21 }
 #spotters #next-shrimp:hover { background:#ffdfa4 }
+#watch-deal {
+  width:100%; gap:8px; padding:10px 8px; color:#ffcea7; font-size:13px;
+  background:#ffad7617; margin-bottom:8px; font-variant-numeric:tabular-nums;
+}
+#watch-deal:hover { background:#ffad7629 }
+#deal {
+  --ink:#ffba8d; margin:15px -4px 0; padding:10px 12px 12px;
+  border-radius:14px; background:#08191397; border:1px solid #f0edcd24;
+}
+#deal[data-state=immune] { --ink:#8ae7cd }
+#deal[data-state=failed] { --ink:#ff9783 }
+.terms { display:flex; gap:7px; align-items:center; color:var(--ink); font-size:14px }
+.terms svg { width:21px }
+#deal-clock { font-size:12px; font-variant-numeric:tabular-nums; margin-left:auto; color:#fffbed }
+#deal-note { font-size:12px; line-height:1.45; margin-top:6px; color:#e1ece6 }
+#deal-meter { --color:var(--ink); font-size:12px; margin-top:10px }
+#deal:not([hidden]) + #post { padding-top:0; border:none }
+@media(max-width:700px),(max-height:675px){
+  #inspection:has(#shrimp-actions:not([hidden]) #deal:not([hidden])) .vitals {
+    grid-template-columns:1fr 1fr; gap:15px; margin-top:9px;
+  }
+  #deal { margin-top:10px; padding-block:8px }
+}
 @media (max-height:765px) {
   #inspection:has(#crab-actions:not([hidden])) { padding: 13px 16px }
   #raid-map { max-height: 72px }
@@ -412,7 +435,12 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
   #raid-score { border-spacing: 0 4px; margin: 4px 0 }
 }
 @media(max-width:700px) {
-  #inspection:has(#crab-actions:not([hidden])) { left: 50%; transform: translateX(-50%); width: min(342px, 100vw - 2 * var(--x)) }
+  #inspection:has(#crab-actions:not([hidden]), #shrimp-actions:not([hidden]) #deal:not([hidden])) {
+    left: 50%; transform: translateX(-50%); width: min(342px, 100vw - 2 * var(--x))
+  }
+  #inspection:has(#shrimp-actions:not([hidden]) #deal:not([hidden])) { max-height:49dvh; padding-block:10px }
+  #deal:not([hidden]) + #post, #deal:not([hidden]) ~ #promotions { margin-top:8px }
+  #deal:not([hidden]) ~ #assignment { margin:5px 0 8px }
 }
 @media(max-width:700px),(max-height:610px){
   #inspection { max-height: 45dvh; overflow: auto; bottom: var(--y) }

@@ -1,7 +1,8 @@
 import { MathUtils, Vector3 } from 'three'
-import type { Report, Snapshot } from '../save.ts'
+import { habitatDay, type Report, type Snapshot } from '../save.ts'
 import { bed, randomSource, type Limb } from './habitat.ts'
 import { Navigation } from './navigation.ts'
+import { MudPrank } from './mudPrank.ts'
 import type { Octopus } from './octopus.ts'
 import type { Bullfrog } from './bullfrog.ts'
 import type { Chameleon } from './chameleon.ts'
@@ -19,6 +20,8 @@ const orders={
   flee:'Tail-flipping away',watch:'Watching the crossing',charge:'Going for the tag',
   scout:'Scouting enemy waters',deliver:'Returning with intel',meet:'Approaching a crab',
   tail:'Shadowing the rival',
+  bargain:'Making a deal with Octa',stakeout:'Waiting by the bank',
+  stalk:'Sneaking up on Gus',poke:'Tickling Gus',
 }
 type Order=keyof typeof orders
 const names=['Miso','Pip','Mabel','Finch','Bean','Pesto','Otis','Basil','Nori','Dot','Cleo','Kit',
@@ -97,6 +100,8 @@ export class Shrimp {
   food=-1
   shot=0
   retired=0
+  deal:Save['deal']=undefined
+  jab=0
   target=new Vector3()
   origin=new Vector3()
   constructor(index:number){this.index=index}
@@ -108,15 +113,31 @@ export class Shrimp {
   get rank(){return this.role==='wild'?'Independent':ranks[this.level]}
   get vision(){return 4.3+.66*this.level}
   get speed(){return (this.team<0?1.22:2.08)+.21*this.level}
-  get status(){return this.greeting?'Coffee break':orders[this.order]}
+  get status(){
+    if(this.deal?.state==='retreat')return 'Watching Gus dive'
+    if(this.order==='rest' && this.onMission)return 'Lying low'
+    return this.greeting?'Coffee break':orders[this.order]
+  }
+  get onMission(){return this.deal?.state==='active' || this.deal?.state==='retreat'}
+  get safeFromOcta(){return this.onMission || this.deal?.state==='immune'}
+  acceptDeal(){
+    this.deal={state:'active',left:habitatDay,pokes:0,rest:0}
+    this.order='bargain'
+    this.path=[]
+    this.velocity.setScalar(0)
+    this.wait=3.1
+    this.alert=this.flip=this.nibble=this.greeting=this.hiding=0
+    this.say('Off the menu?',1.12)
+  }
   get hidden(){return this.hiding>.68}
-  get risk(){return this.team<0?1-this.fear/100:.36+.005*this.loyalty+.045*this.level}
+  get risk(){return this.team<0 || this.deal?.state==='failed'?1-this.fear/100:.36+.005*this.loyalty+.045*this.level}
   get carrying(){return Object.keys(this.intel).length>0}
   say(line:string,delay=0){this.speech.say(line,{delay,tone:'reply',duration:1.85})}
   snapshot():Save{
     const {seed,role,team,fear,hunger,loyalty,meals,tasks,returning}=this
-    const p=this.shot?this.origin:this.order==='enter'?exit:this.position
-    return {seed,spot:[p.x,p.y,p.z],team,role,fear,hunger,loyalty,meals,tasks,returning,intel:{...this.intel}}
+    const p=this.shot || this.jab?this.origin:this.order==='enter'?exit:this.position
+    return {seed,spot:[p.x,p.y,p.z],team,role,fear,hunger,loyalty,meals,tasks,returning,intel:{...this.intel},
+      deal:this.deal && {...this.deal}}
   }
 }
 
@@ -128,6 +149,7 @@ export class Lagoon {
   readonly octa:Octopus
   private sight:Sight
   private nav:Navigation
+  private prank:MudPrank
   private random:()=>number
   private shelters:Vector3[]=[]
   private arrival=0
@@ -140,6 +162,7 @@ export class Lagoon {
     this.game=game
     this.sight=sight
     this.octa=octa
+    this.prank=new MudPrank(octa,this.nav,sight,random)
     this.random=random
     // Survey the edges of real rock and root volumes. Prefer pockets that
     // break sightlines, keeping a full body length clear of the substrate.
@@ -165,12 +188,17 @@ export class Lagoon {
   crew(team:number,role:Role){return this.shrimp.find(s=>s.alive && s.team===team && s.role===role)}
   get wild(){return this.shrimp.filter(s=>s.alive && s.team===-1).length}
   snapshot(){return this.shrimp.filter(s=>s.alive).map(s=>s.snapshot())}
-  restore(rows:Save[]){
+  restore(rows:Save[],savedInMud=false){
+    this.octa.accomplice=undefined
     for(const s of this.shrimp)s.alive=false
     for(const [i,row] of rows.entries()){
-      const s=this.shrimp[i],{spot,intel,...state}=row
-      Object.assign(s,state)
+      const s=this.shrimp[i],{spot,intel,deal,...state}=row
+      Object.assign(s,new Shrimp(i),state,{speech:s.speech})
       s.intel={...intel}
+      s.deal=deal && {...deal}
+      // A saved frog in flight is stored at the destination. He may
+      // already have woken up by the time the habitat is reopened.
+      if(s.onMission)this.octa.accomplice=s
       s.position.set(...spot)
       if(this.nav.space.obstacle(s.position,.11))s.position.copy(exit)
       s.alive=true
@@ -179,6 +207,7 @@ export class Lagoon {
       s.wait=s.shot=s.retired=0
       s.think=i*.05
       s.speech.clear()
+      if(s.deal?.state==='retreat' && savedInMud)this.prank.settle(s,true)
     }
     this.arrival=5
   }
@@ -270,6 +299,7 @@ export class Lagoon {
   }
   private eaten(s:Shrimp,enemy?:Sergeant){
     if(!s.alive)return
+    if(this.octa.accomplice===s)this.octa.accomplice=undefined
     s.alive=false
     s.greeting=0
     s.retired=enemy?0:.5
@@ -418,8 +448,9 @@ export class Lagoon {
   }
   private decide(s:Shrimp){
     const p=s.position,{octa:o,game}=this
-    if(s.alert<=0 && o.act!=='hide' && o.act!=='sleep' && o.act!=='dig' &&
-        this.visible(p,o.position,s.vision*(1-o.camo*.62))) {
+    const nervous=s.deal?.state==='failed'
+    if(!s.safeFromOcta && s.alert<=0 && o.act!=='hide' && o.act!=='sleep' && o.act!=='dig' &&
+        this.visible(p,o.position,s.vision*(nervous?1.24:1)*(1-o.camo*.62))) {
       if(!s.hidden && s.nibble<.8 && this.random()<.83+.035*s.level-.24*o.camo){
         this.flee(s,o.position);return
       }
@@ -439,12 +470,12 @@ export class Lagoon {
           this.flee(s,foe.position)
           return
         }
-        if(this.shadow(s,foe))return
-        if(s.alert<=0 && (s.role==='recon' || s.cool || !foe.away || this.random()>.78+.21*s.risk)){
+        if(!s.onMission && this.shadow(s,foe))return
+        if(s.alert<=0 && (s.onMission || s.role==='recon' || s.cool || !foe.away || this.random()>.78+.21*s.risk)){
           this.flee(s,foe.position)
           return
         }
-        if(s.role==='defence' && foe.away && !s.alert){
+        if(!s.onMission && s.role==='defence' && foe.away && !s.alert){
           s.greeting=0
           this.defence(s,game.pair[s.team],foe)
           return
@@ -465,6 +496,15 @@ export class Lagoon {
       }
       if(!a.regrow && s.path.length)return
       s.order='roam'
+    }
+    if(s.onMission){
+      if(s.hunger>=76 && this.graze(s))return
+      if(s.deal!.rest>0){
+        if(!s.path.length && s.order!=='rest')this.pocket(s)
+        return
+      }
+      this.prank.approach(s)
+      return
     }
     if(s.team===-1){
       for(const team of [0,1] as const){
@@ -496,8 +536,9 @@ export class Lagoon {
     s.speech.update(dt)
     s.age+=dt
     s.hunger=Math.min(100,s.hunger+dt*.68)
-    if(s.team<0)s.fear=Math.max(0,s.fear-dt*(s.hidden?1.7:.23))
-    else{
+    if(s.deal?.state==='failed')s.fear=Math.max(85,s.fear-dt*.12)
+    else if(s.team<0)s.fear=Math.max(0,s.fear-dt*(s.hidden?1.7:.23))
+    if(s.team>=0){
       s.loyalty=Math.min(100,s.loyalty+dt*.125)
       s.patrol+=dt
     }
@@ -507,6 +548,7 @@ export class Lagoon {
     s.cool=Math.max(0,s.cool-dt)
     s.alert=Math.max(0,s.alert-dt)
     s.flip=Math.max(0,s.flip-dt)
+    if((s.onMission || s.jab) && this.prank.update(s,dt))return
     if(s.order==='enter'){
       s.position.lerpVectors(mouth,exit,Math.min(1,s.age/1.45))
       if(s.age>=1.45)s.order='roam'
@@ -514,7 +556,8 @@ export class Lagoon {
     }
     if(s.shot){this.tagRun(s,this.game.pair[1-s.team],dt);return}
     if(!s.path.length)s.wait=Math.max(0,s.wait-dt)
-    const cover=!s.path.length && s.wait>0 && (s.order==='rest' || s.order==='watch' || s.order==='flee')
+    const resting=s.wait>0 || (s.onMission && s.deal!.rest>0)
+    const cover=!s.path.length && resting && (s.order==='rest' || s.order==='watch' || s.order==='flee')
     s.hiding=damp(s.hiding,cover?1:0,6+s.level*2,dt)
     s.think-=dt
     if(s.think<=0){
@@ -533,15 +576,15 @@ export class Lagoon {
   private encounters(){
     const o=this.octa
     if(o.wantsShrimp){
-      const prey=this.shrimp.filter(s=>s.alive && !s.shot && s.order!=='enter' &&
+      const prey=this.shrimp.filter(s=>o.canCatch(s) &&
         (!s.hidden || s.position.distanceTo(o.position)<1.24-.18*s.level))
         .sort((a,b)=>a.position.distanceToSquared(o.position)-b.position.distanceToSquared(o.position))
       for(const s of prey)if(o.huntShrimp(s,()=>this.eaten(s)))break
     }
     if(this.chat>0)return
     for(const a of this.shrimp){
-      if(!a.alive || a.team!==0 || a.speech.text || a.alert || a.shot)continue
-      const b=this.shrimp.find(b=>b.alive && b.team===1 && !b.speech.text && !b.alert && !b.shot &&
+      if(!a.alive || a.team!==0 || a.speech.text || a.alert || a.shot || a.onMission)continue
+      const b=this.shrimp.find(b=>b.alive && b.team===1 && !b.speech.text && !b.alert && !b.shot && !b.onMission &&
         this.visible(a.position,b.position,2.65))
       if(!b)continue
       const line=[

@@ -1,5 +1,5 @@
 import { MathUtils, Vector3, Vector4 } from 'three'
-import type { Snapshot } from '../save.ts'
+import { habitatDay, type Snapshot } from '../save.ts'
 
 export const phases=['dawn','day','dusk','night'] as const
 export type Light=typeof phases[number]
@@ -77,7 +77,7 @@ export class HabitatClock {
     // Advance calendar time directly. Leaves, spray and shader time start
     // fresh, even if months have passed since the last visit.
     if(this.mode==='cycle' && !paused){
-      const hour=this.hour+elapsed/30
+      const hour=this.hour+elapsed*24/habitatDay
       this.day+=Math.floor(hour/24)
       this.hour=hour%24
     }
@@ -96,7 +96,7 @@ export class HabitatClock {
       this.localDay=today
       this.hour=date.getHours()+date.getMinutes()/60+date.getSeconds()/3600
     }else if(this.mode==='cycle'){
-      const next=this.hour+dt/30 // twelve real minutes per habitat day
+      const next=this.hour+dt*24/habitatDay
       this.day+=Math.floor(next/24)
       this.hour=next%24
     }

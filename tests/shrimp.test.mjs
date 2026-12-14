@@ -6,6 +6,7 @@ import { ShellGame } from '../src/world/shellGame.ts'
 import { Lagoon, pipe, sidelines } from '../src/world/shrimp.ts'
 import { shrimpModels, smallHit } from '../src/world/shrimpModel.ts'
 import { makeUniforms } from '../src/world/space.ts'
+import { habitatDay } from '../src/save.ts'
 import { crabPaths as paths, make, sight, water } from './residents.mjs'
 
 const open={blocked:()=>false}
@@ -198,9 +199,11 @@ test('fear, algae, earned promotions, office compliments and a real escape',()=>
   ;[s.vision,s.speed,s.loyalty,s.risk].forEach((value,i)=>assert.ok(value>start[i]))
 })
 
-test('Octa only reaches when hungry, and a tail flip can beat her committed arm',()=>{
+test('a failed shrimp is food on the next actual catch, but can still dodge the arm',()=>{
   for(const dodge of [false,true]){
     const {l,s,o}=setup(23)
+    s.deal={state:'failed',pokes:2,left:0,rest:0}
+    s.fear=100
     o.hunger.value=25
     s.position.copy(o.position).add(new Vector3(.65,0,0))
     assert.equal(o.huntShrimp(s,()=>l.eaten(s)),false)
@@ -213,7 +216,146 @@ test('Octa only reaches when hungry, and a tail flip can beat her committed arm'
     assert.equal(o.meals,dodge?0:1)
     assert.equal(s.alive,dodge)
     assert.equal(o.hunger.value<50,!dodge)
+    if(!dodge){
+      const old=s.seed
+      for(let i=0;i<320;i++)l.update(.05)
+      assert.ok(s.alive && s.seed!==old)
+      assert.equal(s.deal,undefined)
+      assert.ok(o.canCatch(s))
+    }
   }
+})
+
+function catchFirst({s,o,l}){
+  o.hunger.value=61
+  s.position.copy(o.position)
+  s.position.x+=1.08
+  s.think=.92
+  s.wait=4
+  assert.ok(o.huntShrimp(s,()=>l.eaten(s)))
+}
+
+test('a missed grab spends no chance',()=>{
+  const world=setup(23),{s,o,l}=world
+  catchFirst(world)
+  for(let i=0;i<6;i++)o.update(.05,false)
+  s.position.x+=1
+  for(let i=0;i<18;i++)o.update(.05,false)
+  assert.equal(s.deal,undefined)
+  assert.equal(o.accomplice,undefined)
+  assert.ok(o.canCatch(s))
+})
+
+test('a real first catch spares a scout and pauses its duties',()=>{
+  const world=setup(23),{s,o,l}=world
+  Object.assign(s,{team:0,role:'recon',tasks:6,loyalty:82,intel:{route:'tree'},returning:true})
+  catchFirst(world)
+  for(let i=0;i<8;i++){l.update(.05);o.update(.05,false)}
+  assert.equal(s.order,'bargain')
+  assert.ok(s.alive && o.accomplice===s && o.reach>.9)
+  assert.ok(o.hunger.value>=61)
+  assert.equal(o.meals,0)
+  assert.ok(s.deal.left>habitatDay-.2 && s.deal.left<=habitatDay)
+  assert.equal(o.canCatch(l.shrimp[1]),false)
+  assert.equal(o.canCatch(s),false)
+  const failed=l.shrimp[1]
+  failed.deal={state:'failed',pokes:1,left:0,rest:0}
+  assert.ok(o.canCatch(failed))
+  for(let i=0;i<94;i++){l.update(.05);o.update(.05,false)}
+  assert.ok(s.order!=='bargain' && o.act!=='shrimp')
+  const saved=l.snapshot(),other=setup(14)
+  other.l.restore(saved)
+  assert.equal(other.o.accomplice,other.s)
+  assert.equal(other.s.rank,'Officer')
+  assert.deepEqual(other.s.intel,{route:'tree'})
+  assert.ok(other.s.loyalty>=82 && other.s.returning)
+  other.l.update(0)
+  assert.deepEqual(other.s.deal,saved[0].deal)
+  other.l.update(.05)
+  assert.equal(other.s.deal.left,saved[0].deal.left-.05)
+})
+
+test('a shrimp stalks a moving Gus, lands its own deciding poke, and waits for the burial',()=>{
+  const world=setup(3233),{s,o,l,g,gus}=world
+  gus.restore({...gus.snapshot(),site:'pool',spot:[-1,5,.3],crankiness:68,quiet:20},0)
+  gus.nextMeal=Infinity
+  catchFirst(world)
+  let previous=0,burial
+  for(let i=0;i<20*(habitatDay+15);i++){
+    const crankiness=gus.crankiness
+    g.update(.05)
+    l.update(.05)
+    if(s.deal && s.deal.pokes!==previous){
+      assert.equal(gus.crankiness,Math.min(crankiness+25,100))
+      assert.ok(s.jab && s.position.distanceTo(gus.position)<.65)
+      assert.equal(s.deal.pokes,++previous)
+    }
+    if(s.deal?.state==='retreat' && !burial){
+      assert.ok(gus.motion && s.onMission && !o.canCatch(s))
+      burial={frog:gus.snapshot(),school:l.snapshot()}
+      // The last poke counts even if Gus needs longer to swim to the mud.
+      s.deal.left=.01
+    }
+    if(s.deal?.state==='immune')break
+    gus.flies.update(.05,0,false)
+    gus.update(.05,1,false)
+    o.update(.05,false)
+  }
+  assert.ok(previous>=2 && burial)
+  assert.equal(gus.site,'mud')
+  assert.equal(gus.motion,undefined)
+  assert.equal(s.deal.state,'immune')
+  assert.equal(o.accomplice,undefined)
+  assert.equal(o.canCatch(s),false)
+  assert.ok(o.canCatch(l.shrimp.find(a=>a.alive && a!==s && !a.deal)))
+  for(const rows of [burial.school,l.snapshot()]){
+    const other=setup()
+    other.gus.restore(burial.frog,70)
+    other.l.restore(rows,burial.frog.site==='mud')
+    assert.equal(other.s.deal.state,'immune')
+    assert.equal(other.o.canCatch(other.s),false)
+    assert.equal(other.o.accomplice,undefined)
+  }
+})
+
+test('a player causing the burial cannot win the deal, and a timeout leaves lasting fear',()=>{
+  const {s,o,l,gus}=setup(23)
+  s.acceptDeal()
+  o.accomplice=s
+  s.deal.left=22
+  s.deal.pokes=3
+  gus.crankiness=80
+  gus.disturb('tap')
+  for(let i=0;i<420;i++){l.update(.05);gus.update(.05,1,false)}
+  assert.equal(gus.site,'mud')
+  assert.equal(s.deal.state,'active')
+  for(let i=0;i<22 && s.onMission;i++)l.update(.05)
+  assert.equal(s.deal.state,'failed')
+  assert.equal(s.fear,100)
+  assert.ok(s.alive && o.canCatch(s) && !o.accomplice)
+  const reload=setup()
+  reload.l.restore(l.snapshot(),true)
+  reload.o.act='sleep'
+  for(let i=0;i<3000;i++)reload.l.update(.05)
+  assert.equal(reload.s.deal.state,'failed')
+  assert.ok(reload.s.fear>=85 && reload.o.canCatch(reload.s))
+})
+
+test('a deadline during the wind-up cancels the poke and releases Octa for the next deal',()=>{
+  const {s,o,l,gus}=setup(23)
+  gus.restore({...gus.snapshot(),site:'pool',spot:[-1,5,0],crankiness:80,quiet:20},0)
+  s.position.copy(gus.position).add(new Vector3(.79,-.84,-.47))
+  s.deal={state:'active',pokes:2,left:.55,rest:0}
+  s.order='stalk'
+  s.think=s.wait=0
+  o.accomplice=s
+  l.update(.05)
+  assert.ok(s.jab)
+  for(let i=0;i<27;i++)l.update(.05)
+  assert.equal(s.jab,0)
+  assert.equal(gus.crankiness,80)
+  assert.deepEqual(s.deal,{state:'failed',pokes:2,left:0,rest:0})
+  assert.ok(o.canCatch(l.shrimp[1]) && !o.accomplice)
 })
 
 test('a shrimp stays in the mapped water, keeps its identity across a save, and has a pickable 3D rig',()=>{
