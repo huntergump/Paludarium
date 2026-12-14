@@ -281,7 +281,10 @@ test('Gus rests at varied shores and open water coordinates and can still hunt l
   }
   assert.ok(banks.size>=2 && pools.size>=2)
   assert.ok(frog.meals>=1)
-  assert.equal(pop.flies.length,14)
+  assert.equal(pop.flies.length,17)
+  for(const x of [-34,0,34]){
+    assert.ok(pop.flies.filter(f=>Math.abs(f.home-x)<=1).length>=2)
+  }
 })
 
 test('meters and safe positions persist, quiet helps, hunger irritates and old saves load',()=>{

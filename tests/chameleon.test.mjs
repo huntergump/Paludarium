@@ -324,3 +324,109 @@ for(const detect of [false,true]){
     assert.equal(gus.crankiness,0)
   })
 }
+
+test('each diagonal opens together as Gandalf rocks over the planted pair',()=>{
+  const {c,o,gus}=family()
+  gus.position.y=-3
+  o.act='sleep'
+  assert.ok(c.start(0))
+  const rig=chameleonModel(c,makeUniforms(new Texture(),new Texture()))
+  const steps=new Set()
+  let min=1,max=-1
+  for(let i=0;i<240;i++){
+    const before=c.feet.map(f=>f.point.clone())
+    c.update(1/60,1)
+    rig.update()
+    const [a,b,d,e]=c.feet
+    assert.equal(a.open,e.open)
+    assert.equal(b.open,d.open)
+    assert.ok(!a.open || !b.open)
+    if(a.open>.9 || b.open>.9){
+      steps.add(a.open>.9?0:1)
+      for(const [j,f] of c.feet.entries()){
+        if(!f.open)assert.ok(before[j].distanceTo(f.point)<.00001)
+        const part=rig.group.getObjectByName((f.side>0?'right ':'left ')+(f.front>0?'forefoot':'hind foot'))
+        assert.equal(part.morphTargetInfluences[3],f.open)
+      }
+    }
+    const support=new Vector3(),pose=c.rotation.clone()
+    c.branch.frame(c.distance,support,pose)
+    const side=c.position.clone().sub(support).applyQuaternion(pose.invert()).z
+    max=Math.max(max,side)
+    min=Math.min(min,side)
+  }
+  assert.ok(max>.035 && min<-.035)
+  assert.equal(steps.size,2)
+})
+
+test('a glimpse from either eye stops an outing until the coast clears or hunger intervenes',()=>{
+  for(const [i,who] of ['frog','octopus'].entries()){
+    const {c,gus,o,flies}=family()
+    flies.flies.forEach(f=>f.absent=400)
+    gus.position.y=-3
+    o.act='sleep'
+    const other=who==='frog'?gus:o
+    if(other===o)o.act='explore'
+    other.position.copy(c.head).add(new Vector3(0,-.4,2))
+    const aim=other.position.clone().sub(c.head).normalize()
+    c.eyes[i].copy(aim)
+    c.eyes[1-i].copy(aim).negate()
+    assert.ok(c.branch.go(perches[0]))
+    const start=c.distance
+    for(let j=0;j<24;j++)c.update(.05,1)
+    assert.ok(c.wary)
+    assert.equal(c.distance,start)
+    if(i===0)other.position.y=-30
+    else c.hunger.value=60
+    for(let j=0;j<60;j++)c.update(.05,1)
+    assert.ok(!c.wary && c.distance<start)
+  }
+})
+
+test('slips get a bubble and a full hunger meter locks the skin through taps and saves until a catch',()=>{
+  const {c,flies,gus,o}=family()
+  o.act='sleep'
+  gus.position.y=-3
+  c.nextSlip=0
+  c.update(.05,1)
+  assert.equal(c.speech.text,'Ooops...')
+  assert.ok(c.blush>0)
+  const rig=chameleonModel(c,makeUniforms(new Texture(),new Texture()))
+  const skin=rig.group.getObjectByName('left forefoot').material
+  c.restore({...c.snapshot(),hunger:100},0)
+  assert.equal(c.camo,0)
+  c.nextSlip=0
+  c.tap()
+  for(let i=0;i<20;i++)c.update(.05,1)
+  rig.update()
+  assert.ok(c.famished && skin.uniforms.famished.value)
+  assert.equal(c.camo+c.blush,0)
+  assert.notEqual(c.speech.text,'Ooops...')
+  for(const f of flies.flies)f.absent=200
+  const f=flies.flies[0]
+  f.absent=0
+  f.elapsed=f.duration
+  f.position.copy(c.head).add(new Vector3(-1.65,.52,.47))
+  c.nextMeal=0
+  for(let i=0;i<24;i++)c.update(.05,1)
+  rig.update()
+  assert.ok(!f.alive && c.meals===1 && c.hunger.value<69)
+  assert.ok(!c.famished && !skin.uniforms.famished.value)
+})
+
+test('full hunger interrupts canopy travel and Gandalf feeds on the live shoreline population',()=>{
+  const {c,flies,gus,o}=family(42)
+  c.restore({...c.snapshot(),hunger:100,trail:'lantern',perch:19.1},0)
+  assert.ok(c.branch.go(perches[6]))
+  let nearWater=false
+  for(let i=0;i<4800 && !c.meals;i++){
+    flies.update(.05,0,false)
+    gus.update(.05,1,false)
+    o.update(.05,false)
+    c.update(.05,1)
+    if(c.position.y<2.5)nearWater=true
+  }
+  assert.ok(nearWater && c.meals===1)
+  assert.equal(c.today,1)
+  assert.ok(c.hunger.value<69)
+})

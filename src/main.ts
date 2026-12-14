@@ -243,7 +243,7 @@ async function start() {
       ui.readGus(gus.status,gus.today)
       ui.readMeters(gus.hunger.value,'Crankiness',gus.crankiness)
     }else if(ui.camera==='octa'){
-      ui.readOcta(octa.status,octa.mood,colors[octa.mood],octa.streak,octa.best,!!octa.jar,octa.carrying)
+      ui.readOcta(octa.status,octa.mood,colors[octa.mood],octa.streak,octa.best,!!octa.jar,octa.carrying,octa.secret)
       ui.readMeters(octa.hunger.value,'Fun',octa.fun)
     }
     insects.update(clock.seconds)

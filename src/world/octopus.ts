@@ -9,7 +9,7 @@ import { den, doorstep, facing, nursery, type Mussels, type Reef, type Step, typ
 import { Speech } from './speech.ts'
 import { frogScale } from './shore.ts'
 import { FoodJar } from './foodJar.ts'
-import { JarHunt, planJar } from './jarHunt.ts'
+import { JarHunt, planJar, type JarSite } from './jarHunt.ts'
 
 type Save=NonNullable<Snapshot['octa']>
 type Stones=ReturnType<typeof pebbles>
@@ -66,6 +66,8 @@ export class Octopus {
   private nextPrank=15
   private nextShore=60
   private nextLookout=8
+  private nextPatrol=38
+  private westward=true
   private nextBat=34
   private gleeful=0
   private getaway=0
@@ -99,6 +101,9 @@ export class Octopus {
   readonly discarded:Vector3[]=[]
   preview?:FoodJar
   jar?:FoodJar
+  private hidden?:{jar:FoodJar,site:JarSite,age:number}
+  get secret(){return !!this.hidden}
+  get vessel(){return this.hidden?.jar??this.jar}
   private hunt?:JarHunt
   private prank?:Chameleon
   get teasing(){return !!this.prank}
@@ -175,7 +180,7 @@ export class Octopus {
   }
 
   hideAt(p:Vector3,cover:Octopus['cover']){
-    if(this.jar || this.preview)return
+    if(this.vessel || this.preview)return
     this.prank=undefined
     this.returnNode.copy(this.back.at(-1)?.point??this.position)
     this.position.copy(p)
@@ -202,7 +207,7 @@ export class Octopus {
   }
 
   private jarSite(x:number,z:number){
-    if(this.jar || this.act==='hide' || this.carrying)return
+    if(this.vessel || this.act==='hide' || this.carrying)return
     const from=this.jarExit.at(-1)?.point??this.position
     return planJar(this.reef,from,this.stones,this.gus.position,x,z)
   }
@@ -214,21 +219,48 @@ export class Octopus {
     return true
   }
 
-  hideJar(){
+  hideJar(tell=true){
     if(!this.preview)return false
     const {x,z}=this.preview.base
     // Recheck moving residents and loose stones at confirmation.
     const site=this.jarSite(x,z)
     if(!site)return false
-    const exit=this.jarExit
-    this.jar=this.preview
+    this.hidden={jar:this.preview,site,age:0}
+    this.reef.nav.obstacle=site.avoid
     this.preview=undefined
+    if(tell)this.tellOcta()
+    return true
+  }
+
+  tellOcta(){
+    if(!this.hidden || this.carrying)return false
+    const {jar,site}=this.hidden
+    const exit=this.jarExit
+    this.jar=jar
+    this.hidden=undefined
+    this.reef.nav.obstacle=undefined
     this.hunt=new JarHunt(this.reef,site,this.random)
     this.waveUntil=this.wave=0
     this.quip('Shrimp?',.25)
     this.go('jar',[])
     this.walk=exit.slice()
     return true
+  }
+
+  // A silent placement leaves her activity, destination and eyes alone.
+  // Only nearby shrimp scent in open water attracts her attention. She
+  // must still turn and actually see the lid before she can open it.
+  private passJar(dt:number){
+    const hidden=this.hidden!
+    const {jar,site}=hidden
+    hidden.age+=dt
+    const range=Math.min(5.6,hidden.age*1.2)
+    if(this.carrying || this.act==='sleep' || this.act==='dig' || this.walk.length ||
+        this.position.distanceTo(site.lid)>range || this.reef.sight.blocked(this.position,site.lid)){
+      jar.update(dt,false,this.position)
+      return
+    }
+    this.tellOcta()
   }
 
   private lookForJar(dt:number){
@@ -391,6 +423,14 @@ export class Octopus {
       return
     }
     if(this.hunger.value>43 && this.forage())return
+    // Both banks are part of ordinary daytime exploration even when
+    // there's no jar. The patrol doesn't use the hidden coordinates.
+    if(this.time>=this.nextPatrol){
+      this.nextPatrol=this.time+86+this.random()*26
+      const goal=new Vector3(this.westward?-47:51,-5.44,6)
+      this.westward=!this.westward
+      if(this.travel('explore',goal))return
+    }
     if(this.time>=this.nextPrank && this.fun<87){
       if(this.sneak())return
       this.nextPrank=this.time+15
@@ -616,6 +656,7 @@ export class Octopus {
     if(this.act==='hide')return
     if(this.camo<.08 || this.act!=='explore')this.cover=this.position.y>-.54?'moss':'slate'
     const before=this.previous.copy(this.position)
+    if(this.hidden)this.passJar(dt)
     if((this.act==='stalk'||this.act==='poke') && !this.touched)this.watch(dt)
     if(this.hunt && !this.walk.length)this.lookForJar(dt)
     if(this.path.length || this.walk.length)this.move(dt)

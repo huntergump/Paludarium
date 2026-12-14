@@ -285,6 +285,12 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 #jar-picker { bottom: var(--y); padding: 8px }
 #jar-picker > div { text-align: center; min-width: 132px }
 #jar-picker small { color: #bae0d5; font-size: 11px; display: block }
+#jar-picker label {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 0 7px 0 17px; border-left: var(--fine-line); margin-left: 4px;
+  font-size: 14px; font-weight: 750;
+}
+#jar-note { min-width: 122px; font-weight: 500 }
 #jar-place { font-family: Fraunces, Georgia, serif; font-size: 17px; font-weight: 530 }
 #jar-prev, #jar-next { width: 42px; height: 42px; border: var(--fine-line) }
 #jar-hide { height: 44px; padding: 0 22px; background: #fffbea; color: #102920; font-weight: 800 }
@@ -293,8 +299,15 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 @media(max-width: 930px) {
   #jar-instructions { top: calc(var(--y) + 54px) }
 }
+@media(max-width: 670px) {
+  #jar-picker { display: grid; grid-template-columns: auto 1fr auto; border-radius: 24px }
+  #jar-prev { justify-self: start }
+  #jar-next { justify-self: end }
+  #jar-picker label { grid-column: span 2; border: none; padding: 0 6px; margin: 0; gap: 6px }
+  #jar-hide { padding: 0 15px }
+}
 @media(max-width: 440px) {
-  #jar-picker { gap: 5px; padding: 6px }
+  #jar-picker { gap: 10px; padding: 8px }
   #jar-picker > div { min-width: 114px }
   #jar-instructions { font-size: 12px }
   #jar-place { font-size: 15px }

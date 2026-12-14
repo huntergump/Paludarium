@@ -139,7 +139,7 @@ function coil(){
 
 function paint(uniforms:Uniforms){
   return new ShaderMaterial({
-    side:DoubleSide,uniforms:{...uniforms,mood:{value:new Vector3()},cover:{value:0},stoneBlend:{value:0}},
+    side:DoubleSide,uniforms:{...uniforms,mood:{value:new Vector3()},cover:{value:0},stoneBlend:{value:0},famished:{value:false}},
     vertexShader:`
       attribute vec3 tint;
       attribute vec4 detail;
@@ -160,6 +160,7 @@ function paint(uniforms:Uniforms){
       }`,
     fragmentShader:atmosphere+`
       uniform vec3 sun,mood;
+      uniform bool famished;
       uniform float mirrorSide,cover,stoneBlend;
       varying vec3 base,p,n,local;
       varying float kind;
@@ -190,6 +191,13 @@ function paint(uniforms:Uniforms){
           c=mix(c,coverColor*(.44+.6*grain+.59*c.g)+.08*pale,mood.x*.94);
           c=mix(c,vec3(.97,.17,.34)*(.64+.58*c.g)+.16*pale,mood.y*.81);
           c=mix(c,vec3(.77,.31,.09)*(.43+.79*c.g)+.18*pale,mood.z*.73);
+          // Ochre bars and a saffron crest stay visible through every
+          // mood and on every surface until a real meal breaks the lock.
+          if(famished){
+            float bar=smoothstep(.18,.44,sin(q.x*34.+2.*sin(q.y*10.)+grain*1.37));
+            c=mix(vec3(1.,.56,.065),vec3(.60,.145,.055),kind>7.5?bar:.36);
+            c=c*(.73+.4*grain)+vec3(.17,.26,.21)*pale;
+          }
           // Staggered pebble scales and a stippled highlight along the sunward edge.
           vec2 cell=q*43.;
           cell.x+=.5*mod(floor(cell.y),2.);
@@ -205,22 +213,48 @@ function paint(uniforms:Uniforms){
   })
 }
 
-function mitten(front:number,side:number,flat=false){
-  const g=new MeshData()
-  oval(g,V(0,.01,0),V(.094,.046,.07),green)
+// The two pads oppose one another across the limb. Three digits share
+// the inside pad of a forefoot and the outside pad of a hindfoot. Only
+// the last knuckles and the tiny hooks separate at the tip.
+function mitten(front:number,side:number,radius:number,raised=false){
+  const g=new MeshData(),flat=!radius && !raised
+  oval(g,V(0,.027,0),V(.088,.059,.077),green)
   for(const bank of [-1,1]){
     const count=bank*front*side>0?2:3
+    const arc=radius+.029
+    const bend=flat?0:raised?.58:Math.min(2.23,.36/arc)
+    const length=flat?.194:raised?.245:arc*bend
+    const width=count===3?.085:.066
+    const path=(u:number,offset=0,thickness=0)=>{
+      const a=bend*u
+      const h=bend?length*(cos(a)-1)/bend:0
+      const across=bend?length*sin(a)/bend:length*u
+      return V(offset+front*(flat?.107:.026)*u*u,
+        h+thickness*cos(a)+.008+.012*(1-u),
+        bank*(across+thickness*sin(a)))
+    }
+    // Oval sections keep each pad fleshy at the palm and narrower
+    // under the branch. Vary the bend without scaling up the wrist.
+    for(let i=0;i<=10;i++){
+      const u=i*.086
+      for(let k=0;k<=12;k++){
+        const a=k*tau/12
+        const id=g.point(path(u,width*cos(a)*(.86+.18*sin(u*4)),(.044-.018*u)*sin(a)),
+          sin(a)<-.28?teal:i>5?lime:green,skin)
+        if(i && k)g.quad(id-14,id-13,id,id-1)
+      }
+    }
     for(let i=0;i<count;i++){
       const s=i-(count-1)*.5
-      const p=Array.from({length:11},(_,j)=>{
-        if(flat)return V(s*(.033+j*.004)+front*j*.009,.009*sin(j*.34)-.009,bank*j*.018)
-        const angle=j*.197
-        return V(s*(.033+j*.003),.191*(cos(angle)-1),bank*.191*sin(angle))
+      const tip=1-.065*Math.abs(s)
+      const pad=Array.from({length:8},(_,j)=>{
+        const u=.55+(tip-.55)*j/7
+        return path(u,s*(.044+u*(flat?.04:.012)),.006)
       })
-      sweep(g,p,p.map((_,j)=>.024-j*.00078),8,i===1?green:lime,skin,0)
-      const nail=p[10]
-      sweep(g,[nail,nail.clone().add(flat?V(front*.012,0,bank*.024):V(0,-.035,-bank*.025)),
-        nail.clone().add(flat?V(front*.022,-.015,bank*.051):V(0,-.041,-bank*.061))],[.017,.012,.001],7,ivory,detail,0)
+      sweep(g,pad,[.031,.033,.033,.032,.031,.029,.026,.019],9,i===1?green:lime,skin,0)
+      const edge=s*(flat?.084:.056)
+      sweep(g,[pad[7],path(tip+.065,edge,0),path(tip+.12,edge,-.023),
+        path(tip+.132,edge,-.046)],[.02,.016,.009,.001],7,ivory,detail,0)
     }
   }
   return g
@@ -263,10 +297,12 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
   const tip=part(pad)
   const legs=c.feet.map(foot=>{
     const {side,front}=foot
-    const fingers=part(mitten(front,side))
-    const open=mitten(front,side,true).build()
-    fingers.geometry.morphAttributes.position=[open.attributes.position]
-    fingers.geometry.morphAttributes.normal=[open.attributes.normal]
+    const fingers=part(mitten(front,side,.17))
+    fingers.name=(side>0?'right ':'left ')+(front>0?'forefoot':'hind foot')
+    const shapes=[mitten(front,side,.08),mitten(front,side,.32),
+      mitten(front,side,0),mitten(front,side,0,true),mitten(front,side,.46)].map(data=>data.build())
+    fingers.geometry.morphAttributes.position=shapes.map(g=>g.attributes.position)
+    fingers.geometry.morphAttributes.normal=shapes.map(g=>g.attributes.normal)
     fingers.updateMorphTargets()
     const upper=link(.087,green),lower=link(.065,lime)
     const start=new Vector3(),elbow=new Vector3(),wrist=new Vector3(),end=new Vector3()
@@ -285,13 +321,22 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
       upper(start,elbow)
       lower(elbow,end)
       fingers.position.copy(end)
-      fingers.quaternion.copy(foot.rotation).slerp(q.copy(c.gaze).multiply(qTurn),fold)
-      const flat=1-Math.min(1,foot.radius/.155)
-      fingers.morphTargetInfluences![0]=flat*(1-fold)
-      const spread=(foot.radius*1.045+.025)/.191+.87*flat
-      fingers.scale.set(1,spread,spread).lerp(wrist.setScalar(.78),fold)
+      fingers.quaternion.copy(foot.rotation)
+      if(foot.reversed)fingers.quaternion.multiply(reverse)
+      fingers.quaternion.slerp(q.copy(c.gaze).multiply(qTurn),fold)
+      const weights=fingers.morphTargetInfluences!,r=foot.radius
+      const release=foot.open*(1-fold)
+      const flat=c.branch.onTraverse?1-Math.min(1,r/.08):0
+      const grip=(1-release)*(1-flat)*(1-fold)
+      weights[0]=grip*Math.min(1,Math.max(0,(.17-r)/.09))
+      weights[4]=grip*Math.min(1,Math.max(0,(r-.32)/.14))
+      weights[1]=grip*Math.min(1,Math.max(0,(r-.17)/.15))-weights[4]
+      weights[2]=(1-release)*flat*(1-fold)
+      weights[3]=release
+      fingers.scale.setScalar(1-.22*fold)
     }
   })
+  const reverse=new Quaternion().setFromAxisAngle(y,Math.PI)
   const qTurn=new Quaternion().setFromAxisAngle(x,Math.PI/2)
   const local=new Vector3(),inverse=new Quaternion()
   function update(){
@@ -310,6 +355,7 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
     tail.position.set(.46,0,0).applyQuaternion(tail.quaternion)
     tail.position.x-=.46
     material.uniforms.mood.value.set(c.camo,c.blush,c.embarrassment/155)
+    material.uniforms.famished.value=c.famished
     material.uniforms.cover.value=c.cover
     material.uniforms.stoneBlend.value=c.stoneBlend
     inverse.copy(c.gaze).invert()

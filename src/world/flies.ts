@@ -69,7 +69,10 @@ export class FlyPopulation {
       ...layout.limbs.flatMap(l=>l.points.filter((_,i)=>i%6===0)),
       ...layout.plants.filter(p=>p.kind!=='grass').map(p=>p.p),
     ].filter(p=>p.y>.23 && p.y<14 && p.z> -5.8 && p.z<5.5)
-    for(const x of [-48,-34,-22,-14,-9,-5,-1,3,7,11,18,29,38,51]){
+    // A second fly visits each low crossing. The three damp patches
+    // stay productive even while a previous catch is replenishing.
+    const crossings=[-33,1,34]
+    for(const x of [-48,-34,-22,-14,-9,-5,-1,3,7,11,18,29,35,51,...crossings]){
       const fly=new Fly(++this.serial,x,random)
       this.spawn(fly)
       this.flies.push(fly)
@@ -137,16 +140,16 @@ export class FlyPopulation {
       else goal.set(f.home,1,-4)
       goal.y-=.33
       goal.z-=.45
-    }else if(r()<(this.night?.32:.115)){
+    }else if(r()<(this.night?.34:.18)){
       // Visit damp banks and open water independently of any predators.
       const near=this.banks.filter(b=>Math.abs(b.point.x-f.home)<7)
       const bank=near[Math.floor(r()*near.length)]
-      if(bank && r()<.72){
+      if(bank && r()<.5){
         goal.lerpVectors(bank.point,bank.entry,.25+r()*.28)
         goal.y=bank.point.y+.15+r()*.6
         goal.x+=r()*1.6-.8
-      }else goal.set(f.home+(r()-.5)*6,.17+r()*.54,1+r()*6)
-      f.hover=.43+r()*.91
+      }else goal.set(f.home+(r()-.5)*6,.17+r()*1.19,2+r()*4)
+      f.hover=.68+r()*1.03
     }else{
       const hop=.33+2.67*r()**1.5
       goal.set(p.x+(r()-.5)*hop*2+(f.home-p.x)*.095,

@@ -153,7 +153,7 @@ export function jarModel(parent:Group,o:Octopus,uniforms:Uniforms){
   group.add(body,wall,lid,meal)
   parent.add(group)
   return ()=>{
-    const jar=o.preview??o.jar
+    const jar=o.preview??o.vessel
     group.visible=!!jar
     const shadow=uniforms.jar.value
     if(!jar){shadow.w=0;return}

@@ -7,6 +7,7 @@ import type { Place } from './places.ts'
 export class Navigation {
   readonly space:SwimSpace
   readonly radius:number
+  obstacle?:{position:Vector3,radius:number}
   private nodes:Vector3[]=[]
   private adjacency=new Map<number,number[]>()
   private edges=new Map<number,boolean>()
@@ -38,13 +39,14 @@ export class Navigation {
     const {space,radius,nodes}=this
     if(space.obstacle(start,radius) || space.obstacle(goal,radius))return null
     const delta=new Vector3(),foot=new Vector3()
-    const occupied=(a:Vector3,b:Vector3)=>{
-      if(!avoid)return false
+    const overlaps=(a:Vector3,b:Vector3,object:typeof avoid)=>{
+      if(!object)return false
       delta.subVectors(b,a)
-      const t=foot.subVectors(avoid.position,a).dot(delta)/Math.max(.00001,delta.lengthSq())
+      const t=foot.subVectors(object.position,a).dot(delta)/Math.max(.00001,delta.lengthSq())
       foot.copy(a).addScaledVector(delta,Math.max(0,Math.min(1,t)))
-      return foot.distanceTo(avoid.position)<radius+avoid.radius+.02
+      return foot.distanceTo(object.position)<radius+object.radius+.02
     }
+    const occupied=(a:Vector3,b:Vector3)=>overlaps(a,b,avoid) || overlaps(a,b,this.obstacle)
     if(occupied(goal,goal))return null
     const ok=(a:Vector3,b:Vector3)=>!occupied(a,b) && space.clear(a,b,radius)
     if(ok(start,goal))return [start.clone(),goal.clone()]

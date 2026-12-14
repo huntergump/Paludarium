@@ -6,14 +6,22 @@ import type { pebbles } from './pebbles.ts'
 
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 export const coves=[
+  {name:'West shallows',x:-46.5,z:6.89},
+  {name:'Sunken grove',x:-42.2,z:1.51},
   {name:'Slate canyon',x:-26.3,z:5},
+  {name:'Banyan roots',x:-21.3,z:6.5},
   {name:'Reed garden',x:-16.7,z:6.6},
   {name:'Pebble hollow',x:-1,z:-2.5},
   {name:'Driftwood bend',x:-.45,z:3.9},
   {name:'Mussel bank',x:3.4,z:5.7},
   {name:'Root tunnel',x:5.5,z:-2.5},
+  {name:'Sunlit sand',x:16,z:7.22},
   {name:'Amber grove',x:20,z:6.8},
+  {name:'Ribbon grass',x:24.6,z:7.16},
   {name:'East arch',x:27.8,z:6.6},
+  {name:'Moss landing',x:36.8,z:6.55},
+  {name:'Lantern bend',x:46.1,z:6.62},
+  {name:'East shallows',x:50,z:6.84},
 ]
 
 // Walk the pick ray to its first sand intersection. A rock or a root
@@ -56,13 +64,13 @@ export function planJar(reef:Reef,from:Vector3,stones:ReturnType<typeof pebbles>
   return {base,visit,avoid,lid}
 }
 
-type Site=NonNullable<ReturnType<typeof planJar>>
+export type JarSite=NonNullable<ReturnType<typeof planJar>>
 
 // Follow the scent to nearby patches, stopping to scan at each one.
 // A clear, close sightline to the lid is what ends the hunt.
 export class JarHunt {
   private reef:Reef
-  private site:Site
+  private site:JarSite
   private random:()=>number
   private age=0
   private scans=0
@@ -72,7 +80,7 @@ export class JarHunt {
   found=false
   get looking(){return this.scan>0}
   get turn(){return 2.45*Math.sin(this.scan*4.65)}
-  constructor(reef:Reef,site:Site,random:()=>number){
+  constructor(reef:Reef,site:JarSite,random:()=>number){
     this.reef=reef
     this.site=site
     this.random=random

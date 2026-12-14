@@ -25,7 +25,7 @@ export function controls(clock:HabitatClock) {
   function meter(id:string){
     const output=get(id+' output'),bar=get(id+' [role=meter]')
     return (level:number)=>{
-      const value=String(Math.round(level))
+      const value=String(level<100?Math.min(99,Math.round(level)):100)
       if(bar.getAttribute('aria-valuenow')===value)return
       bar.setAttribute('aria-valuenow',value)
       bar.style.setProperty('--value',value+'%')
@@ -65,7 +65,7 @@ export function controls(clock:HabitatClock) {
     get placing(){return !setup.hidden},
     placeJar:()=>false,
     cancelJar:()=>{},
-    readOcta(action:string,feeling:string,color:number,streak:number,best:number,feeding:boolean,carrying:boolean){
+    readOcta(action:string,feeling:string,color:number,streak:number,best:number,feeding:boolean,carrying:boolean,secret:boolean){
       const summary='Algae octopus · '+action
       if(gusStatus.textContent!==summary)gusStatus.textContent=summary
       if(mood.textContent!==feeling){
@@ -76,10 +76,10 @@ export function controls(clock:HabitatClock) {
       if(record.textContent!==text)record.textContent=text
       const busy=pause.checked || feeding
       inspection.classList.toggle('feeding',feeding)
-      if(play.disabled!==busy)play.disabled=busy
+      if(play.disabled!==(busy || secret))play.disabled=busy || secret
       if(feed.disabled!==(busy || carrying))feed.disabled=busy || carrying
       const label=feeding?'Jar hidden':pause.checked?'Resume to feed':carrying?'Finishing a mussel':
-        performance.now()<unavailableUntil?'No clear spot · Retry':'Hide food jar'
+        secret?'Tell Octa now':performance.now()<unavailableUntil?'No clear spot · Retry':'Hide food jar'
       if(feedLabel.textContent!==label)feedLabel.textContent=label
       const paused=pause.checked?'Resume to play':'Play hide & seek'
       if(play.lastChild!.textContent!==paused)play.lastChild!.textContent=paused

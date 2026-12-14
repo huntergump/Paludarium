@@ -354,3 +354,59 @@ test('a jar waits for Octa to descend the waterfall or leave her den',()=>{
     assert.equal(o.meals,1)
   }
 })
+
+test('a silent jar leaves Octa on her usual patrol until it is close enough to investigate',()=>{
+  const {o,reef}=make(12),control=make(12).o
+  const west=coves[0],east=coves.at(-1)
+  assert.ok(west.x< -45 && east.x>45 && coves.length>=16)
+  assert.ok(coves.every((c,i)=>!i || c.x>coves[i-1].x))
+  assert.ok(o.previewJar(west.x,west.z) && o.hideJar(false))
+  const jar=o.vessel
+  assert.equal(o.previewJar(east.x,east.z),false)
+  assert.equal(o.jar,undefined)
+  assert.equal(o.secret,true)
+  for(let i=0;i<400;i++){
+    o.update(.05,false)
+    control.update(.05,false)
+    assert.equal(o.act,control.act)
+    assert.equal(o.speech.text,control.speech.text)
+    assert.ok(o.position.equals(control.position))
+    assert.equal(jar.found,false)
+  }
+  let smelled=false,seen=false
+  for(let i=0;i<5000 && o.vessel;i++){
+    const before=o.position.clone()
+    o.update(.05,false)
+    if(!smelled && !o.secret){
+      assert.ok(before.distanceTo(jar.lid)<=5.6)
+      assert.ok(!reef.sight.blocked(before,jar.lid))
+      smelled=true
+    }
+    if(!seen && jar.found){
+      assert.ok(smelled && before.distanceTo(jar.lid)<=4.5)
+      seen=true
+    }
+    if(!seen)assert.equal(jar.time,0)
+  }
+  assert.ok(seen && jar.eaten && !o.vessel)
+  assert.equal(reef.nav.obstacle,undefined)
+})
+
+test('a secret jar can wait through the night and a later hint starts a search without revealing the lid',()=>{
+  const {o}=make()
+  for(let i=0;i<800 && o.act!=='sleep';i++)o.update(.05,true)
+  const {x,z}=coves.at(-1)
+  assert.ok(o.previewJar(x,z) && o.hideJar(false))
+  const jar=o.vessel
+  for(let i=0;i<200;i++)o.update(.05,true)
+  assert.ok(o.secret && !jar.found && o.act==='sleep')
+  assert.ok(o.tellOcta())
+  assert.equal(o.tellOcta(),false)
+  assert.equal(o.jar,jar)
+  assert.equal(o.status,'Searching for the jar')
+  assert.ok(!jar.found && !o.secret)
+  const meals=o.meals
+  for(let i=0;i<1200 && o.jar;i++)o.update(.05,true)
+  assert.equal(o.meals,meals+1)
+  assert.ok(jar.done && !o.vessel)
+})

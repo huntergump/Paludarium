@@ -10,15 +10,16 @@ import type { Octopus } from './octopus.ts'
 import { Speech } from './speech.ts'
 
 const {clamp,smoothstep:smooth,damp,lerp}=MathUtils
-const up=V(0,1,0),back=V(0,0,1)
+const up=V(0,1,0),back=V(0,0,1),forward=V(1,0,0)
 const grip={minRadius:.01,maxSlope:Math.PI/2}
 const pulse=(t:number,a:number,b:number,c:number,d:number)=>smooth(t,a,b)*(1-smooth(t,c,d))
 const reach=2.92
+const hungry=55
 type Save=NonNullable<Snapshot['gandalf']>
 
 export class Chameleon {
   readonly branch:Climber
-  readonly hunger=new Hunger(455,33)
+  readonly hunger=new Hunger(720,33)
   readonly speech=new Speech()
   readonly position=new Vector3()
   readonly rotation=new Quaternion()
@@ -38,11 +39,14 @@ export class Chameleon {
   private offset=new Vector3()
   private sign=-1
   private turn=Math.PI
-  private stride=0
+  private stride=.499
+  private lead=0
+  private sway=0
   private nextExcursion=43
   private excursion=0
   private nextWalk=9
   private nextMeal=3
+  private nextTurn=0
   private nextSlip=38
   private nextBlink=3.5
   private nextLook=[0,0]
@@ -58,12 +62,14 @@ export class Chameleon {
   private lookAt=0
   private grace=0
   private risk=false
+  private stillUntil=0
+  private feeding=false
+  private switchBank=0
   private blushUntil=0
   private acclimating=true
   private lastGus=0
   private milestone=30
   private lastGloat=-60
-  private drift=0
   private outcomeUntil=0
   get distance(){return this.branch.at}
   stoneBlend=0
@@ -106,12 +112,17 @@ export class Chameleon {
   }
 
   get hunting(){return this.strike<1.35}
+  get famished(){return this.hunger.value>=100}
+  get wary(){return this.challenge<0 && this.hunger.value<hungry && this.time<this.stillUntil}
   get status(){
     if(this.leaf)return 'Pretending to be a leaf'
     if(this.beingTeased)return 'Listening for Octa'
     if(this.extension>.12)return 'Striking at a fly'
     if(this.hunting)return this.hit?this.caught?'Swallowing':'Missed a fly':'Lining up a fly'
     if(this.challenge>=0)return this.frozen?'Holding still':this.risk?'Being watched':'Sneaking along'
+    if(this.famished)return 'Stuck on amber'
+    if(this.wary)return 'Holding still'
+    if(this.feeding)return this.branch.moving?'Heading to the water':'Watching for flies'
     if(this.outcome)return this.outcome
     if(this.blush>.38)return 'Blushing'
     if(this.speed>.04)return this.stoneBlend>.5?'Climbing slate':'Swaying along'
@@ -137,13 +148,14 @@ export class Chameleon {
     this.sign=left?-1:1
     this.turn=left?Math.PI:0
     this.hunger.value=hunger
-    this.hunger.advance(Math.min(180,elapsed))
+    this.hunger.advance(Math.min(60,elapsed))
     this.lastGus=this.gus.today
     this.milestone=Math.floor(this.unseen/30)*30+30
     this.tuck=this.leaf?1:0
-    // Reopening a save shouldn't reveal him and cost him a long streak.
     this.acclimating=false
-    this.camo=.96-.19*this.embarrassment/100
+    this.blush=0
+    this.feeding=false
+    this.camo=this.famished?0:.96-.19*this.embarrassment/100
     this.pose(0)
   }
 
@@ -193,6 +205,7 @@ export class Chameleon {
     const p=this.branch.map.perches[index]
     if(!p || this.leaf || this.hunting || this.beingTeased || this.challenge>=0 || this.nearby(p))return false
     if(!this.branch.go(p))return false
+    this.feeding=false
     this.challenge=index
     this.frozen=false
     this.outcome=''
@@ -225,11 +238,25 @@ export class Chameleon {
   // both turrets face forward, leaving a brief opening behind him.
   seesOcta(){
     if(this.leaf || this.blink>.52)return false
-    const p=this.octa.position
+    return this.inView(this.octa.position,3.8,.43+this.octa.camo*.34)
+  }
+  private inView(p:Vector3,range:number,cone:number){
     const v=this.delta.subVectors(p,this.head)
-    if(v.length()>3.8 || this.octa.reef.sight.blocked(this.head,p))return false
+    if(v.length()>range)return false
     v.normalize()
-    return this.eyes.some(eye=>eye.dot(v)>.43+this.octa.camo*.34)
+    return this.eyes.some(eye=>eye.dot(v)>cone) && !this.octa.reef.sight.blocked(this.head,p)
+  }
+  // What Gandalf sees is independent of who is looking back. Give him
+  // time to check again after a blink or a sweep of either eye.
+  private watch(){
+    if(this.blink>.52 || this.leaf || this.hunting)return
+    const {gus,octa}=this
+    const frog=this.offset.copy(gus.position)
+    frog.y+=.25
+    if((gus.site!=='mud' && gus.position.y>-.45 && this.inView(frog,10,.34)) ||
+       (octa.act!=='sleep' && octa.act!=='hide' && this.inView(octa.position,8,.38+.34*octa.camo))){
+      this.stillUntil=this.time+1.85
+    }
   }
   poked(){
     this.blushFor(24,'Eep!')
@@ -272,8 +299,10 @@ export class Chameleon {
       this.grace=this.time+16
       if(this.challenge>=0)this.finish(false)
       this.blushFor(16,'You saw me?')
-      this.branch.stop()
-      this.nextWalk=this.time+6
+      if(!this.feeding){
+        this.branch.stop()
+        this.nextWalk=this.time+6
+      }
       if(i){
         this.octa.speech.say(this.octa.spotted%2?'Nice disguise!':'Hi, leaf!',{tone:'reply'})
         this.octa.tryTease(this)
@@ -282,8 +311,49 @@ export class Chameleon {
     }
   }
 
+  // A hungry climber returns to a low branch. Patrol its two ends for
+  // passing insects, then try another bank if this one has gone quiet.
+  private forage(){
+    const map=this.branch.map
+    if(!this.feeding){
+      this.feeding=true
+      this.branch.stop()
+      this.switchBank=this.time+45
+      this.nextWalk=this.time
+    }
+    if(this.branch.moving || this.time<this.nextWalk)return
+    const current=this.branch.trail
+    const nearbyFlies=this.flies.flies.some(f=>f.alive && Math.abs(f.position.x-this.position.x)<7)
+    const moveOn=this.time>=this.switchBank && !nearbyFlies
+    let best=Infinity,goal:Foothold|undefined
+    for(const p of map.perches){
+      if(p.trail!=='cove' && p.trail!=='eastRoot' && p.trail!=='westRoot')continue
+      if(moveOn && p.trail===current)continue
+      const point=map.point(p,this.offset)
+      if(point.y>2.2 || this.nearby(p))continue
+      const path=map.plan(this.branch,p,grip)
+      if(!path)continue
+      let cost=path.length+point.y*2
+      for(const fly of this.flies.flies){
+        if(fly.alive)cost-=Math.max(0,5-point.distanceTo(fly.position))
+      }
+      if(cost<best){best=cost;goal=p}
+    }
+    if(goal && this.branch.go(goal)){
+      if(goal.trail!==current)this.switchBank=this.time+this.branch.remaining+36
+      this.nextWalk=this.time+this.branch.remaining+5+this.random()*5
+    }
+  }
+
   private plan(){
-    if(this.branch.moving || this.hunting || this.leaf || this.octa.teasing || this.time<this.nextWalk)return
+    if(this.challenge>=0 || this.hunting || this.leaf || this.octa.teasing)return
+    if(this.hunger.value>=hungry){this.forage();return}
+    if(this.feeding){
+      this.feeding=false
+      this.branch.stop()
+      this.nextWalk=this.time+6
+    }
+    if(this.wary || this.branch.moving || this.time<this.nextWalk)return
     const map=this.branch.map,perches=map.perches
     const pick=<T>(items:T[])=>items[Math.floor(this.random()*items.length)]
     if(this.time>=this.nextExcursion){
@@ -330,44 +400,64 @@ export class Chameleon {
 
   private move(dt:number){
     const gap=this.branch.gap
-    const hold=this.frozen || this.hunting || this.leaf || this.octa.teasing
+    const hold=this.wary || this.frozen || this.hunting || this.leaf || this.octa.teasing
     if(!hold && Math.abs(gap)>.01)this.sign=Math.sign(gap)
     const desired=this.sign<0?Math.PI:0
     const pivot=hold?0:clamp(desired-this.turn,-3*dt,3*dt)
     this.turn+=pivot
-    const pace=.78+.39*smooth(this.branch.remaining,7,24)
-    const effort=(pace+.29*Math.sin(this.time*6.3))*(this.challenge>=0?.83:1)
-    const walking=!hold && Math.abs(desired-this.turn)<=.05
-    const step=walking?Math.min(Math.abs(gap),dt*effort):0
-    if(walking && this.branch.moving){
+    const walking=!hold && this.branch.moving && Math.abs(desired-this.turn)<=.05
+    const pace=(.75+.38*smooth(this.branch.remaining,7,24))*(this.challenge>=0?.86:1)
+    // Two weight transfers per stride. Ease into a brief check over the
+    // planted diagonal, then reach forward as the opposite pair swings.
+    const cycle=Math.PI*4
+    const next=this.stride+(walking?dt*pace/.64:0)
+    const travel=.64*(next-this.stride+.15*(Math.sin(this.stride*cycle)-Math.sin(next*cycle))/cycle)
+    this.stride=next+Math.abs(pivot)*.75
+    this.lead=walking?clamp(gap,-.294,.294):0
+    if(walking){
       const trail=this.branch.trail
-      const shift=this.branch.advance(dt*effort)
+      const shift=this.branch.advance(travel)
       if(this.branch.trail!==trail){
         const changing=trail.startsWith('slate-') || this.branch.trail.startsWith('slate-')
         for(const foot of this.feet)foot.rebase(shift,changing || Math.sign(this.branch.gap)!==this.sign)
       }
     }
-    this.stride+=Math.abs(step)*2.48+Math.abs(pivot)*1.34
-    this.speed=damp(this.speed,(Math.abs(step)+Math.abs(pivot)*.21)/dt,12,dt)
+    this.speed=damp(this.speed,walking?pace:Math.abs(pivot)*.21/dt,12,dt)
+    this.sway=damp(this.sway,walking?1:0,9,dt)
     if(this.challenge>=0 && !this.branch.moving)this.finish(true)
   }
 
   private preyInSight(){
-    if(this.time<this.nextMeal || this.challenge>=0 || this.leaf || this.octa.teasing ||
+    if(this.wary || this.time<this.nextMeal || this.challenge>=0 || this.leaf || this.octa.teasing ||
       this.hunger.value<7 || Math.abs(Math.sin(this.turn))>.2)return
     let best=reach+.16
+    let behind=false
     for(const f of this.flies.flies){
-      if(!f.alive || f.carried)continue
+      if(!f.alive || f.carried || (f.flying && f.elapsed>0 && f.elapsed<f.duration*.8))continue
       const v=this.delta.subVectors(f.position,this.head)
       const distance=v.length()
       if(distance<.34 || distance>best)continue
       v.applyQuaternion(this.aim.copy(this.rotation).invert())
-      if(v.x<.15*distance || Math.abs(v.y)>.82*distance)continue
+      if(Math.abs(v.y)>.82*distance)continue
+      if(v.x<.15*distance){
+        // A settled insect behind him is worth a slow turn. Don't chase
+        // a darting fly or interrupt a climb to face the wrong way.
+        if(this.feeding && !this.branch.moving && f.perch && v.x<-.65 &&
+           this.time>=this.nextTurn && this.inView(f.position,reach,.32))behind=true
+        continue
+      }
       if(this.octa.reef.shore.surfaces.cast(this.head,f.position,this.time))continue
       best=distance
       this.prey=f
     }
-    if(!this.prey)return
+    if(!this.prey){
+      if(behind){
+        this.sign*=-1
+        this.nextTurn=this.time+4
+        this.nextWalk=Math.max(this.nextWalk,this.time+2)
+      }
+      return
+    }
     this.preyId=this.prey.id
     this.target.copy(this.prey.position)
     this.strike=0
@@ -396,17 +486,21 @@ export class Chameleon {
     const stone=this.branch.onTraverse?1-smooth(r,0,.155):0
     this.stoneBlend=dt?damp(this.stoneBlend,stone,3.5,dt):stone
     this.rotation.multiply(this.aim.setFromAxisAngle(up,this.turn))
-    this.drift=.042*Math.sin(this.time*6.3)*this.speed
-    this.offset.set(this.drift,r+.44+.012*Math.sin(this.time*2.7)-this.tuck*.14,.016*Math.sin(this.time*1.3))
+    const beat=this.stride*2*Math.PI
+    const roll=this.sway*Math.sin(beat)
+    this.offset.set(-.036*this.sway*Math.sin(2*beat),r+.44+.012*Math.sin(this.time*2.7)
+      -.018*this.sway*Math.cos(2*beat)-this.tuck*.14,.043*roll)
     this.position.add(this.offset.applyQuaternion(this.rotation))
-    for(const foot of this.feet)foot.update(this.branch,this.distance,this.turn,this.stride,dt)
+    this.rotation.multiply(this.aim.setFromAxisAngle(up,.092*roll))
+    this.rotation.multiply(this.aim.setFromAxisAngle(forward,.105*roll))
+    for(const foot of this.feet)foot.update(this.branch,this.distance,this.turn,this.stride,dt,this.lead)
     const s=this.strike
     const lunge=pulse(s,.25,.48,.59,.93)
     this.head.set(.47+.124*lunge,-.025-.03*this.tuck,0).applyQuaternion(this.rotation).add(this.position)
-    let yaw=-Math.cos(this.turn)*(.27+.12*Math.sin(this.time*.78))
+    let yaw=-Math.cos(this.turn)*(.27+.12*Math.sin(this.time*.78))-.09*roll
     let pitch=.035*Math.sin(this.time*2.1)-.27*this.tuck
     if(this.hunting && s<.9){
-      if(s<.36 && this.prey?.alive && this.prey.id===this.preyId)this.target.copy(this.prey.position)
+      if(s<.43 && this.prey?.alive && this.prey.id===this.preyId)this.target.copy(this.prey.position)
       const d=this.delta.subVectors(this.target,this.head).applyQuaternion(this.aim.copy(this.rotation).invert())
       yaw=clamp(Math.atan2(-d.z,d.x),-1.24,1.24)
       pitch=clamp(Math.atan2(d.y,Math.hypot(d.x,d.z)),-.89,.89)
@@ -434,7 +528,7 @@ export class Chameleon {
         this.meals++
         this.today++
         this.record=Math.max(this.record,this.today)
-        this.hunger.feed(24)
+        this.hunger.feed(32)
         this.relief(this.today<=this.gus.today+1?16:9)
         this.say(this.today===this.gus.today?'Even!':'Ahem.',.54)
         this.blushUntil=this.time+1.27
@@ -454,7 +548,7 @@ export class Chameleon {
     }
     if(!this.hunting){
       this.prey=undefined
-      this.nextMeal=this.time+(this.caught?19+this.random()*16:8.5)
+      this.nextMeal=this.time+(this.caught?14+this.random()*14:this.hunger.value>=hungry?2.6:6)
       this.strike=Infinity
     }
   }
@@ -484,19 +578,20 @@ export class Chameleon {
       }
       if(this.time>=this.nextSlip && !this.hunting){
         this.nextSlip=this.time+47+this.random()*53
-        this.blushFor(7,'Wrong colour.')
+        if(!this.famished && this.time>=this.blushUntil)this.blushFor(7,'Ooops...')
       }
+      this.watch()
       this.plan()
       // Let hunt release the last fly and set the cooldown before retargeting.
-      if(!this.prey && (!night || this.hunger.value>55))this.preyInSight()
+      if(!this.prey && (!night || this.hunger.value>=hungry))this.preyInSight()
     }
     this.move(dt)
     this.tuck=damp(this.tuck,this.leaf?1:0,4,dt)
-    this.blush=damp(this.blush,this.time<this.blushUntil?1:0,5,dt)
+    this.blush=this.famished?0:damp(this.blush,this.time<this.blushUntil?1:0,5,dt)
     if(this.time>6 || this.challenge>=0)this.acclimating=false
     const hiding=this.frozen || this.leaf || (!this.acclimating && !this.hunting)
     const mask=hiding?(.96-.55*this.speed-.19*this.embarrassment/100)*(1-this.blush):0
-    this.camo=damp(this.camo,clamp(mask,0,1),mask>this.camo?4.2:9,dt)
+    this.camo=this.famished?0:damp(this.camo,clamp(mask,0,1),mask>this.camo?4.2:9,dt)
     this.pose(dt)
     this.hunt()
     this.notice(dt)

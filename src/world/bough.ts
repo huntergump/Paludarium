@@ -1,5 +1,6 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import type { Limb } from './habitat.ts'
+const axis=new Vector3(1,0,0)
 
 export interface BranchFrame {
   frame(distance:number,center:Vector3,rotation?:Quaternion):number
@@ -77,6 +78,7 @@ export class Grip {
   private wrist=new Quaternion()
   private takeoff=new Vector3()
   private hinge=new Quaternion()
+  private roll=new Quaternion()
   private lastPoint=new Vector3()
   private lastRotation=new Quaternion()
   private lateral=0
@@ -84,6 +86,8 @@ export class Grip {
   distance=0
   radius=0
   lift=0
+  get open(){return MathUtils.smoothstep(this.lift,.005,.106)}
+  get reversed(){return this.side*this.lateral<0}
   front:number
   side:number
 
@@ -103,34 +107,39 @@ export class Grip {
       this.transfer=this.side===this.front?0:-.42
     }
   }
-  update(wood:BranchFrame,at:number,turn:number,stride:number,dt:number){
+  update(wood:BranchFrame,at:number,turn:number,stride:number,dt:number,lead=0){
     this.lastPoint.copy(this.point)
     this.lastRotation.copy(this.rotation)
     const phase=Math.floor(stride+(this.side===this.front?0:.5))
-    const goal=at+(this.front*.51+this.side*.091)*Math.cos(turn)+this.side*.12*Math.sin(turn)
+    const goal=at+(this.front*.51+this.side*.105)*Math.cos(turn)+this.side*.12*Math.sin(turn)
     if(this.last<0 || !dt){
       this.distance=this.from=this.to=goal
       this.last=phase
       this.phase=this.transfer=1
       this.lateral=this.side*Math.cos(turn)
     }
-    if(this.phase===1 && (phase!==this.last || Math.abs(goal-this.to)>.36)){
+    if(this.phase===1 && phase!==this.last){
       this.last=phase
       this.from=this.distance
-      this.to=goal
+      this.to=goal+lead
       this.phase=0
       this.lateral=this.side*Math.cos(turn)
       this.takeoff.copy(this.point)
       this.hinge.copy(this.rotation)
       this.lastRadius=this.radius
     }
-    this.phase=Math.min(1,this.phase+dt*4.7)
+    this.phase=Math.min(1,this.phase+dt*4.85)
     this.distance=MathUtils.lerp(this.from,this.to,MathUtils.smoothstep(this.phase,0,1))
     this.lift=.133*Math.sin(Math.PI*this.phase)
     // On irregular stone interpolate between planted world positions.
     // Sampling the nearest triangle mid-step can snap a wrist over a lip.
     const walking=wood.onTraverse
     this.radius=wood.frame(walking?this.to:this.distance,this.point,this.rotation)
+    // Each wrist straddles its own side of the bough. Change sides
+    // while airborne when turning, with the opposite grip left in place.
+    if(!walking){
+      this.rotation.multiply(this.roll.setFromAxisAngle(axis,this.lateral*.46))
+    }
     this.normal.set(0,this.radius+.022+(walking?0:this.lift),0).applyQuaternion(this.rotation)
     this.point.add(this.normal)
     if(walking){
