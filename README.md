@@ -2,7 +2,7 @@
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look along the banks or just above the water for Grandpa Gus, a grumpy male bullfrog.
 
-[Grandpa Gus](docs/gus.jpg) · [Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
+[Grandpa Gus](docs/gus.jpg) · [Gus afloat](docs/gus-floating.jpg) · [Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
 
 ## Run
 
@@ -34,6 +34,7 @@ Consider letting several people care for the same habitat from separate accounts
 
 - Once you spot Gus, **right-click** him or touch and hold for half a second to inspect him at 5×. His activity, daily catch count, hunger and crankiness appear only during inspection. **Esc**, the close button or a right-click elsewhere returns to the previous view. Inspection ends when you pan, orbit or change zoom.
 - **Left-click** or tap Gus to poke him. He dives and gains 40 points of crankiness. At 100% he buries himself in a reachable mud hole for about 40 seconds. Turn on sound with **M** and choose **Dusk** or **Night** for his three-part call. Watch his eyes when he swallows.
+- Listen for a short complaint as crankiness rises through a multiple of 10% and a softer grumble as it falls. Each poke or meal gets one response even if it crosses several thresholds. Gus finishes swallowing before he grumbles.
 - Drag horizontally to travel along the glass. Drag vertically to look up into the canopy or down toward the sand.
 - Scroll or pinch to zoom from 1× to 5×. Shift-drag or right-drag to turn the view. The settings panel also has angle and zoom sliders.
 - Press **1** for Habitat, **2** for Aquarium or **3** for Ambient. The tour hides the controls after a few seconds. Move the pointer to reveal them, drag to take control or press **Esc** to return home.
@@ -66,6 +67,7 @@ The canvas fills the browser viewport. The camera and pointer controls use the s
 - `flies.ts` maintains 14 flies across the 12 m bank. They dart above the water and land on leaves, wood and rocks, resting longer during rain and at night. `perches.ts` indexes the habitat triangles and follows swaying leaves. `flyModel.ts` draws the bodies, wings and contact shadows in three instanced batches.
 - `bullfrog.ts` handles basking, floating, diving, calling and ambush timing. `frogModel.ts` articulates the jaw, tongue, eyes, throat, bent legs and webbed feet. A tongue strike checks a 3D line of sight and calls `FlyPopulation.consume` at contact. The captured fly rides the tongue back into the mouth. A miss skips the swallow. The fly slot replenishes after 60–180 seconds with a fresh ID.
 - `shore.ts` checks the actual triangles of low rocks and fallen wood for a broad, stable footprint, headroom, a clear jump and a navigable dive. Gus glides between safe columns using the swim planner and can surface at continuously sampled positions. Five shared mud patches in `habitat.ts` supply both the substrate shader and the retreat planner.
+- At the surface Gus treads gently, limiting each hind leg's reach near rock and wood. On land the rig samples the solid surface under each pad and toe, rotates or tucks the foot near edges and keeps the contact points fixed through a lunge.
 - `hunger.ts` gives each resident its own time to reach 100% hunger. Gus takes eight active minutes from full to empty. A catch reduces hunger by 32 points and crankiness by 24. After 20 quiet seconds crankiness subsides, although hunger over 55% raises his baseline. Call `gus.disturb('visitor')` for an intrusive encounter with a future creature.
 - Saves remember his resting location, heading, meters, quiet period and catches. On reload Gus settles at a validated resting spot. Hunger and mood advance while away unless paused. Older saves map his original temper to crankiness, and inspection never resumes automatically.
 - `src/sound.ts` synthesizes the waterfall, wind, rainfall, distant whistles, night chirps and wing tone locally. `acoustics.ts` pans and attenuates the four waterfall ledges and the louder pool splash independently as the camera moves. It also tracks the strongest audible flyer. Perched flies are silent.

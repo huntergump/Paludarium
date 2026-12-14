@@ -12,6 +12,7 @@ const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 type Motion='jump'|'return'|'dive'|'rise'|'glide'|'bury'|'emerge'
 type Leg={kind:Motion,from:Vector3,to:Vector3,duration:number}
 type Save=NonNullable<Snapshot['gus']>
+type Reaction=-1|0|1
 
 // The sound and inflatable throat use the same three syllables.
 export function bellow(t:number){
@@ -46,6 +47,7 @@ export class Bullfrog {
   private rest:Rest
   private destination:Rest
   private restingYaw:number
+  private pendingCroak:Reaction=0
   private legs:Leg[]=[]
   private startled=false
   crankiness=0
@@ -56,6 +58,9 @@ export class Bullfrog {
   pitch=0
   turn=0
   kick=0
+  sprawl=0
+  planted=0
+  tread=0
   blink=0
   squat=0
   throat=0
@@ -65,17 +70,45 @@ export class Bullfrog {
   breath=0
   dust=0
   callTime=Infinity
+  reaction:Reaction=0
   strikeTime=Infinity
   get motion():Motion|undefined{return this.legs[0]?.kind}
   get site(){return this.rest.site}
-  get calling(){return this.callTime<1.29}
+  get calling(){return this.callTime<(this.reaction?.56:1.29)}
+  get voice(){
+    if(!this.reaction)return bellow(this.callTime)
+    // A short, emphatic complaint or a quieter, trailing grumble.
+    return this.reaction>0?.86*pulse(this.callTime,0,.07,.24,.48):.57*pulse(this.callTime,0,.13,.19,.55)
+  }
+  get bank(){return this.motion==='return'?this.destination.point:this.rest.point}
+  get bankYaw(){return this.restingYaw}
+  // A swimmer can fit in a cove too narrow for both feet to fan out.
+  // Check the sweep from a folded foot to the spread web on each side.
+  hindSpread(side:number){
+    if(!this.sprawl)return 0
+    const center=this.motion==='rise'?this.destination.point:this.rest.point
+    for(let i=1;i<=5;i++){
+      const u=i/5
+      const p=this.direction.set(side*(.72+.75*u),-.47-.36*u,-.65-.59*u)
+        .applyAxisAngle(up,this.restingYaw).add(center)
+      if(this.shore.space.solid(p,.32))return this.sprawl*(i-1)/5
+    }
+    return this.sprawl
+  }
+  // Local height under a foot, relative to the torso at rest on this bank.
+  supportAt(x:number,z:number){
+    const origin=new Vector3(x,.16,z).applyAxisAngle(up,this.bankYaw).add(this.bank)
+    const below=origin.clone().addScaledVector(up,-.97)
+    const hit=this.shore.surfaces.cast(origin,below,0,true)
+    if(hit && hit.normal.y>.38)return hit.point.y-this.bank.y
+  }
   get hunting(){return this.strikeTime<1.65}
   get status(){
     if(this.motion)return {jump:'Taking the plunge',return:'Climbing ashore',dive:'Diving',
       glide:'Gliding',rise:'Coming up for air',bury:'Had enough',emerge:'Waking up'}[this.motion]
     if(this.site==='mud')return 'Sulking in the mud'
     if(this.hunting)return this.caught?'Swallowing':this.hitTested?'Missed it':'Eyeing a fly'
-    if(this.calling)return this.crankiness>20?'Grumbling':'Calling'
+    if(this.calling)return this.reaction?'Grumbling':'Calling'
     if(this.crankiness>=70)return 'Losing patience'
     if(this.crankiness>=30)return 'Giving you the side-eye'
     return this.site==='shelf'?'Basking':'Lying in wait'
@@ -150,6 +183,9 @@ export class Bullfrog {
       this.destination=this.rest=shore.water(this.rest.point.x,this.rest.point.z)!
     }
     this.metabolism(elapsed)
+    // A return visit picks up today's mood without replaying missed calls.
+    this.reaction=this.pendingCroak=0
+    this.callTime=Infinity
     this.nextMove=28+this.random()*43
     this.pose(0)
   }
@@ -168,9 +204,26 @@ export class Bullfrog {
     }
   }
 
+  private moodChanged(before:number){
+    // Count arrival at a boundary once, even when we leave it in reverse.
+    // A poke or meal can cross several bands in one change.
+    if(Math.floor(this.crankiness/10)>Math.floor(before/10))this.pendingCroak=1
+    else if(Math.ceil(this.crankiness/10)<Math.ceil(before/10))this.pendingCroak=-1
+  }
+
+  private croak(reaction:Reaction){
+    this.reaction=reaction
+    this.callTime=0
+    this.pendingCroak=0
+    if(reaction)this.nextCall=Math.max(this.nextCall,this.time+3)
+    if(this.site==='pool' && !this.motion)this.ripple(this.position,.046)
+  }
+
   disturb(reason:'tap'|'visitor'){
     if((this.site==='mud' && !this.motion) || this.crankiness>=100)return
+    const before=this.crankiness
     this.crankiness=Math.min(100,this.crankiness+40)
+    this.moodChanged(before)
     this.quiet=20
     this.nextBlink=this.time+.13
     this.glance=reason==='tap'?.42:-.34
@@ -179,7 +232,7 @@ export class Bullfrog {
     this.caught=undefined
     this.strikeTime=Infinity
     this.jaw=this.eyes=this.extension=0
-    if(this.position.y>-.6)this.callTime=0
+    if(!this.calling)this.croak(this.pendingCroak)
     this.startled=true
     if(!this.motion)this.depart()
     else if(this.motion==='glide')this.swimFrom(this.position.clone())
@@ -259,7 +312,10 @@ export class Bullfrog {
     this.yaw+=angle(facing-this.yaw)*(1-Math.exp(-dt*15))
     this.turn*=Math.exp(-dt*9)
     this.blink=pulse(this.time-this.nextBlink,0,.08,.13,.32)
-    this.throat=bellow(this.callTime)
+    this.throat=this.voice
+    this.sprawl=kind==='dive' && this.site==='pool'?1-smooth(t,0,.48):
+      kind==='rise' && this.destination.site==='pool'?smooth(t,.56,1):0
+    this.planted=kind==='jump'?1-smooth(t,0,.16):kind==='return'?smooth(t,.87,1):0
     this.squat=0
     this.pitch=0
     if(jump){
@@ -318,18 +374,19 @@ export class Bullfrog {
   private pose(dt:number){
     const t=this.time, s=this.strikeTime
     const float=this.site==='pool'
+    this.sprawl=float?1:0
+    this.planted=this.site==='shelf'?1:0
     this.position.copy(this.rest.point)
     this.yaw=this.restingYaw
     this.pitch=float?-.112+.016*Math.sin(t*2):0
     this.kick=this.squat=this.jaw=this.eyes=this.extension=0
     this.breath=Math.sin(t*3.2)*.5+.5
-    this.throat=bellow(this.callTime)
+    this.throat=this.voice
     this.dust=this.site==='mud'?Math.max(0,this.dust-dt*.62):0
     if(this.site==='mud'){this.blink=Math.max(.12,this.blink);return}
     if(float){
       this.position.y+=.016*Math.sin(t*2.1)+.014*Math.sin(t*3.6)+.26*this.throat
       this.position.x+=.053*Math.sin(t*.8)
-      this.kick=.13+.08*Math.sin(t*2.1)
     }
     let gaze=this.glance
     if(this.hunting){
@@ -364,7 +421,9 @@ export class Bullfrog {
         this.meals++
         this.today++
         this.hunger.feed(32)
+        const before=this.crankiness
         this.crankiness=Math.max(0,this.crankiness-24)
+        this.moodChanged(before)
       }
       if(float)this.ripple(this.position,.063)
     }
@@ -379,9 +438,14 @@ export class Bullfrog {
     if(day!==this.day){this.today=0;this.day=day}
     if(!dt)return
     this.time+=dt
+    this.tread=Math.sin(this.time*1.63)
     this.strikeTime+=dt
     this.callTime+=dt
+    const before=this.crankiness
     this.metabolism(dt)
+    this.moodChanged(before)
+    // Let an active call or swallow finish before responding.
+    if(this.pendingCroak && !this.hunting && !this.calling)this.croak(this.pendingCroak)
     const t=this.time
     if(evening!==this.wasEvening){
       this.wasEvening=evening
@@ -406,9 +470,8 @@ export class Bullfrog {
     }else if(this.crankiness>=100 || t>=this.nextMove){
       this.depart()
     }else if(t>=this.nextCall){
-      this.callTime=0
+      this.croak(0)
       this.nextCall=t+18+this.random()*32
-      if(this.site==='pool')this.ripple(this.position,.046)
     }else if(this.hunger.value>6 && (t>=this.nextMeal || this.hunger.value>70))this.hunt()
   }
 }

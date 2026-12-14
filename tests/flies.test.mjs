@@ -301,3 +301,104 @@ test('meters and safe positions persist, quiet helps, hunger irritates and old s
   invalid.restore({...saved,spot:[-9,1,0]},0)
   assert.equal(invalid.site,'shelf')
 })
+
+test('Gus spreads both hind feet in open water, treads gently and folds them into the dive',()=>{
+  const frog=new Bullfrog(population(),shore,()=>{},randomSource(42))
+  frog.restore({...frog.snapshot(),site:'pool',spot:[-5,3.4,0]},0)
+  assert.ok(frog.hindSpread(-1)<frog.hindSpread(1),'tuck the side nearest a solid')
+  frog.restore({...frog.snapshot(),site:'pool',spot:[.88,4.95,0]},0)
+  const rig=frogModel(frog,makeUniforms(new Texture(),new Texture()))
+  const left=rig.group.getObjectByName('left hind foot')
+  const right=rig.group.getObjectByName('right hind foot')
+  assert.ok(right.position.x-left.position.x>2.3)
+  assert.ok(left.position.z<-.9 && left.position.y<-.5)
+  const before=left.position.clone()
+  frog.update(.6,1,false)
+  rig.update()
+  assert.ok(left.position.distanceTo(before)>.025)
+  assert.ok(left.position.y<right.position.y)
+  assert.ok(rig.group.getObjectByName('right forefoot').position.x>.7)
+  frog.disturb('tap')
+  for(let i=0;i<36;i++)frog.update(1/60,1,false)
+  rig.update()
+  assert.equal(frog.motion,'dive')
+  assert.equal(frog.sprawl,0)
+  assert.ok(right.position.x-left.position.x<1.35)
+})
+
+test('all four pads find the real surface at different headings and stay put during a strike',()=>{
+  const {frog}=ambush()
+  const rig=frogModel(frog,makeUniforms(new Texture(),new Texture()))
+  const feet=[]
+  rig.group.traverse(m=>{if(m.name.endsWith('foot'))feet.push(m)})
+  assert.equal(feet.length,4)
+  const points=()=>feet.map(m=>m.getWorldPosition(new Vector3()))
+  const rest=points()
+  let lunged=false
+  for(let i=0;i<85;i++){
+    frog.update(.05,1,false)
+    rig.update()
+    if(!frog.extension)continue
+    lunged=true
+    points().forEach((p,i)=>assert.ok(p.distanceTo(rest[i])<.001))
+  }
+  assert.ok(lunged)
+  for(const bank of shore.banks)for(const yaw of [-1,0,1]){
+    const {x,z}=bank.point
+    frog.restore({...frog.snapshot(),site:'shelf',spot:[x,z,yaw]},0)
+    rig.update()
+    for(const p of points()){
+      const ground=surfaces.cast(p.clone().setY(bank.point.y+.16),p.clone().setY(0),0,true)
+      assert.ok(ground && Math.abs(p.y-ground.point.y-.04)<.001)
+    }
+  }
+})
+
+test('one croak per crankiness change, in both directions, without replaying offline changes',()=>{
+  const pop=population()
+  for(const fly of pop.flies)fly.absent=500
+  const frog=new Bullfrog(pop,shore,()=>{},randomSource(17))
+  frog.disturb('tap')
+  assert.equal(frog.reaction,1)
+  assert.equal(frog.crankiness,40)
+  let starts=0
+  for(let i=0;i<50;i++){
+    frog.update(.05,1,false)
+    if(frog.callTime<=.05)starts++
+    assert.equal(frog.voice,frog.throat)
+  }
+  assert.equal(starts,1)
+  const fresh=()=>new Bullfrog(pop,shore,()=>{},randomSource(12))
+  const hungry=fresh()
+  hungry.restore({...hungry.snapshot(),crankiness:9.98,hunger:80},0)
+  hungry.update(.1,1,false)
+  assert.ok(hungry.crankiness>10 && hungry.calling && hungry.reaction===1)
+  const mud=fresh()
+  mud.restore({...mud.snapshot(),site:'mud',spot:[.88,4.95,0],crankiness:100},0)
+  const calls=[]
+  for(let i=0;i<805;i++){
+    mud.update(.05,1,false)
+    if(mud.callTime===0)calls.push([mud.crankiness,mud.reaction])
+  }
+  assert.deepEqual(calls,[90,80,70,60,50,40,30,20,10,0].map(n=>[n,-1]))
+  const away=fresh()
+  away.restore({...away.snapshot(),crankiness:80},120)
+  away.update(.05,1,false)
+  assert.ok(!away.calling && away.voice===0)
+})
+
+test('the softer meal grumble waits for the swallow to finish',()=>{
+  const {frog}=ambush()
+  frog.crankiness=35
+  let calls=0
+  for(let i=0;i<135;i++){
+    frog.update(.05,1,false)
+    if(frog.hunting)assert.equal(frog.calling,false)
+    if(frog.callTime===0){
+      assert.equal(frog.meals,1)
+      assert.equal(frog.reaction,-1)
+      calls++
+    }
+  }
+  assert.equal(calls,1)
+})

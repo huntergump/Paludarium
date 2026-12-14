@@ -1,6 +1,6 @@
 import type { PerspectiveCamera, Vector4 } from 'three'
 import { ListenerView, type FlyingSource } from './world/acoustics.ts'
-import { bellow, type Bullfrog } from './world/bullfrog.ts'
+import type { Bullfrog } from './world/bullfrog.ts'
 
 // Local stereo water ambience. A broad, soft wash sits behind the more
 // directional splash of drops hitting the pool at the left bank.
@@ -161,8 +161,8 @@ export function soundscape(ctx:BaseAudioContext){
       const pan=Math.max(-.94,Math.min(.94,p.x))
       const level=(.64+.072*camera.zoom)*(1-.55*depth)/(1+.38*(p.x**2*camera.aspect**2+p.y**2))
       const a=frog.callTime,s=frog.strikeTime
-      const voice=bellow(a)
-      const note=a<.32?94:a<.55?81:72
+      const voice=frog.voice
+      const note=frog.reaction?83+frog.reaction*9-21*Math.min(a,.56):a<.32?94:a<.55?81:72
       set(croak.pan,pan)
       set(croak.volume.gain,level*voice*(.245+.027*Math.sin(t*78)),.024)
       set(reed.frequency,note+voice*14-.09*frog.crankiness+1.3*Math.sin(t*41),.027)

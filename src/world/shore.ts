@@ -29,6 +29,8 @@ export class Shore {
   readonly holes:Rest[]=[]
   readonly surfaces:FlightSurfaces
   private nav:Navigation
+  get space(){return this.nav.space}
+
   constructor(layout:Habitat,space:SwimSpace,surfaces:FlightSurfaces){
     this.surfaces=surfaces
     this.nav=new Navigation(space,radius,[])

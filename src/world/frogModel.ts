@@ -196,15 +196,21 @@ function lid(){
   return g
 }
 
-function foot(hind:boolean,s:number){
+function toeTip(hind:boolean,s:number,a:number){
+  return V(a*(hind?.43:.343)*s,-.021,(hind?.406:.245)*(1-a*a*1.42))
+}
+
+function foot(hind:boolean,s:number,floor?:(p:Vector3)=>number){
   const g=new MeshData()
   const toes=hind?5:4
   const roots=[],tips=[]
   for(let i=0;i<toes;i++){
     const a=i/(toes-1)-.5
     const root=V(a*.132*s,.002,0)
-    const toe=V(a*(hind?.43:.343)*s,-.021,(hind?.406:.245)*(1-a*a*1.42))
+    const toe=toeTip(hind,s,a)
+    if(floor)toe.y=floor(toe)+.009
     const bend=toe.clone().lerp(root,.46).add(V(.018*s,.012,0))
+    if(floor)bend.y=Math.max(bend.y,floor(bend)+.017)
     roots.push(root)
     tips.push(toe)
     cord(g,[root,bend,toe],[.027,.017,.008],0xa1a856,skin,7)
@@ -221,6 +227,49 @@ function foot(hind:boolean,s:number){
   }
   oval(g,V(0,0,0),V(.103,.049,.096),olive)
   return g
+}
+
+// Fit the pad and the tips to the real stone. At a drop-off try a shorter
+// stance before allowing any toes to overhang. The webbing shares the tips.
+function footing(frog:Bullfrog,hind:boolean,s:number,heading:number){
+  const pad=new Vector3(),offset=new Vector3()
+  let angle=heading
+  const surface=(p:Vector3)=>{
+    offset.copy(p).applyAxisAngle(up,angle).add(pad)
+    return frog.supportAt(offset.x,offset.z)
+  }
+  const count=hind?5:4
+  let best=Infinity,orientation=heading
+  const anchor=new Vector3()
+  for(const tuck of [0,.2,.4,.6,.8,1]){
+    pad.set(s*(hind?.52-.095*tuck:.472-.12*tuck),0,hind?-.73+.36*tuck:.538-.28*tuck)
+    const base=frog.supportAt(pad.x,pad.z)
+    if(base===undefined || Math.abs(base+.374)>.32)continue
+    for(const swivel of [0,-.39,.39,-.76,.76]){
+      angle=heading+s*swivel
+      let score=tuck+.57*Math.abs(swivel)
+      if(score>=best)continue
+      for(let i=0;i<count;i++){
+        const y=surface(toeTip(hind,s,i/(count-1)-.5))
+        if(y===undefined || Math.abs(y-base)>.21)score+=2
+      }
+      if(score<best){
+        best=score
+        orientation=angle
+        anchor.copy(pad)
+        anchor.y=base+.04
+      }
+    }
+    if(best<=tuck+.2)break
+  }
+  if(!Number.isFinite(best))anchor.set(s*.45,-.334,hind?-.39:.29)
+  pad.copy(anchor)
+  angle=orientation
+  const shape=foot(hind,s,p=>{
+    const y=surface(p)
+    return y===undefined?-.08:Math.max(-.27,Math.min(.19,y-anchor.y))
+  })
+  return {anchor,shape,orientation}
 }
 
 function ellipsoid(color:number,kind=skin){
@@ -241,26 +290,68 @@ function leg(parent:Group,material:ShaderMaterial,s:number,hind:boolean){
   }
   const axis=new Vector3(),start=new Vector3(),bend=new Vector3(),end=new Vector3()
   const upper=limb(hind?olive:0x8a9f47),lower=limb(hind?0x667b39:moss)
-  const hand=new Mesh(foot(hind,s).build(),material)
+  const relaxed=foot(hind,s)
+  const hand=new Mesh(relaxed.build(),material)
+  hand.name=(s<0?'left':'right')+(hind?' hind foot':' forefoot')
+  hand.rotation.order='YXZ'
   parent.add(hand)
-  return (k:number,crouch:number,swimming:boolean)=>{
+  const heading=s*(hind?1.02:.127)
+  const target=new Vector3()
+  let bank:Vector3|undefined,bankYaw=0,weight=0
+  let contact:ReturnType<typeof footing>|undefined
+  return (frog:Bullfrog)=>{
+    const {kick:k,squat:crouch,planted}=frog
+    const sprawl=hind?frog.hindSpread(s):frog.sprawl
+    const stroke=s*frog.tread
+    let yaw=heading,pitch=.068+k*.42
     if(hind){
       start.set(s*.31,-.049,-.48)
       bend.set(s*(.592+.158*k),-.185-.027*k+crouch*.06,.026-1.02*k)
       end.set(s*(.52+.075*k),-.344-.028*k+.072*crouch,-.73-.855*k)
-      upper(start,bend,.247-.074*k)
-      lower(bend,end,.131-.04*k)
-      hand.rotation.y=s*(1.02+1.94*k)
+      yaw+=s*1.94*k
+      // At the surface the knees open out and the webbed feet trail aft.
+      bend.lerp(target.set(s*(.958+.024*stroke),-.177,-.345+.047*stroke),sprawl)
+      end.lerp(target.set(s*(1.215+.059*stroke),-.592+.061*stroke,-.985+.05*stroke),sprawl)
+      yaw+=(s*(2.31+.13*stroke)-yaw)*sprawl
+      pitch+=(.36-.13*stroke-pitch)*sprawl
     }else{
-      const reach=swimming?.76:0
+      const reach=(frog.site==='pool'||frog.motion)?.76*(1-planted):0
       start.set(s*.364,.009,.226)
       bend.set(s*.605,-.228+crouch*.068,.141-reach*.39)
       end.set(s*.472,-.384+crouch*.075-k*.092,.538-reach*.71)
-      upper(start,bend,.133)
-      lower(bend,end,.107)
-      hand.rotation.y=s*(.127+reach*1.45)
+      yaw+=s*reach*1.45
+      bend.lerp(target.set(s*.697,-.18,.178),sprawl)
+      end.lerp(target.set(s*(.755-.022*stroke),-.374-.037*stroke,.496+.035*stroke),sprawl)
+      yaw+=(s*(.93-.09*stroke)-yaw)*sprawl
+      pitch+=(.31+.09*stroke-pitch)*sprawl
     }
-    hand.rotation.x=.068+k*.42
+    if(planted && (bank!==frog.bank || bankYaw!==frog.bankYaw)){
+      bank=frog.bank
+      bankYaw=frog.bankYaw
+      contact=footing(frog,hind,s,heading)
+      weight=-1
+    }
+    if(contact && planted){
+      // Keep planted feet still in world space during a lunge or crouch.
+      target.copy(contact.anchor).applyAxisAngle(up,bankYaw).add(frog.bank)
+        .sub(frog.position).applyAxisAngle(up,-frog.yaw).applyAxisAngle(across,-frog.pitch)
+      bend.y+=(target.y-end.y)*planted*.54
+      end.lerp(target,planted)
+      const delta=contact.orientation+bankYaw-frog.yaw-yaw
+      yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*planted
+      pitch*=1-planted
+    }
+    if(contact && weight!==planted){
+      const pos=hand.geometry.attributes.position,shape=contact.shape.xyz
+      for(let i=0;i<shape.length;i++)pos.array[i]=relaxed.xyz[i]*(1-planted)+shape[i]*planted
+      pos.needsUpdate=true
+      hand.geometry.computeVertexNormals()
+      hand.geometry.computeBoundingSphere()
+      weight=planted
+    }
+    upper(start,bend,hind?.247-.074*k:.133)
+    lower(bend,end,hind?.131-.04*k:.107)
+    hand.rotation.set(pitch,yaw,hind?-s*.26*sprawl:0)
     hand.position.copy(end)
   }
 }
@@ -405,7 +496,7 @@ export function frogModel(frog:Bullfrog,uniforms:Uniforms){
       pupil.visible=closed<.95
       hood.rotation.x=-.258+.00123*frog.crankiness+1.02*closed
     }
-    for(const leg of legs)leg(frog.kick,frog.squat,frog.site==='pool'||!!frog.motion)
+    for(const leg of legs)leg(frog)
     stretch(frog)
     cloud(frog.dust,frog.position)
     uniforms.frog.value.set(frog.position.x,frog.position.y,frog.position.z,frog.yaw)
