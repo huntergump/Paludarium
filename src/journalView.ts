@@ -3,6 +3,7 @@ import type { Chameleon } from './world/chameleon'
 import type { Fashion } from './world/fashion'
 import { designers } from './world/fashionData'
 import { shrimpName } from './world/shrimp'
+import { cricketName } from './world/patches'
 
 function duration(seconds:number){
   const n=Math.floor(seconds)
@@ -56,6 +57,8 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
     label(get('unseen-result'),(past?'':duration(gandalf.unseen)+' · ')+'Best '+duration(data.unseen))
     label(get('poke-result'),(past?'':octa.streak+' · ')+'Best '+data.streak)
     label(get('stash-result'),String(data.buried))
+    label(get('alibi-result'),data.alibi?'Seen by '+data.alibi:past?'Unconfirmed':'Awaiting witness')
+    label(get('mystery-result'),data.missing?cricketName(data.missing)+' missing':'No new cases')
     const contract=data.contract,d=contract?.deal
     label(get('contract-name'),contract?shrimpName(contract.seed)+' · Octa’s deal':'Octa’s deal')
     const progress=!d?(past?'No deal':'No active deal'):d.state==='immune'?'Immunity earned':

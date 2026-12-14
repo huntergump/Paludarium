@@ -40,7 +40,7 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
 
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
     follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
-      inspect:(ray:Raycaster)=>boolean|'octa'|'gandalf'|'vlad'|'carmilla'|{kind:'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}},
+      inspect:(ray:Raycaster)=>boolean|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|{kind:'cricket'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}},
     splash: (p: Vector3) => void) {
   const camera = new PerspectiveCamera(fov,1,.35,115)
   const pointer = new Vector2(), gaze = new Vector2()
@@ -181,7 +181,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     if(event.key==='Enter')pick(width*.5,pixelsHigh*.6)
   }
 
-  function closeUp(){return ui.crab>=0 || ui.camera==='shrimp' || ui.camera==='dragonfly' || ui.camera==='fly' || ui.onFoot}
+  function closeUp(){return ui.crab>=0 || ui.camera==='shrimp' || ui.camera==='dragonfly' || ui.camera==='fly' || ui.onFoot || ui.onWatch}
   function update(dt:number,octaZoom=5,openingJar=false,climberZoom=5,crabZoom=5) {
     const mode=ui.camera
     const crab=closeUp()
@@ -218,7 +218,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       rotate(6*Math.sin(tour*.049))
     }else if(following){
       // Compensate for the target's depth in the shifted perspective lens.
-      const p=follow(ui.onFoot?8:mode==='shrimp'||mode==='dragonfly'||mode==='fly'?7:crab?5+ui.crab:mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
+      const p=follow(ui.onWatch?9:ui.onFoot?8:mode==='shrimp'||mode==='dragonfly'||mode==='fly'?7:crab?5+ui.crab:mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
       if(resident && mode!=='gandalf')lift=2.94*MathUtils.smoothstep(p.y,-4,-.35)
       // Look over the foreground sand ridge when following Octa home.
       if(mode==='octa')lift+=4.65*(1-MathUtils.smoothstep(p.y,-8.1,-5.1))
@@ -260,7 +260,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     return camera.projectionMatrix.elements[5]*.5
   }
   function snapshot():Snapshot['camera']{
-    if(ui.camera==='octa'||ui.camera==='gus'||ui.camera==='gandalf'||ui.camera==='vlad'||ui.camera==='carmilla'||ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'||ui.camera==='hermit'||ui.camera==='snail')return previous??{mode:'habitat',x:0,y:homeY,turn:0,zoom:1,tour:0}
+    if(ui.camera==='pumpkin'||ui.camera==='cricket'||ui.camera==='octa'||ui.camera==='gus'||ui.camera==='gandalf'||ui.camera==='vlad'||ui.camera==='carmilla'||ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'||ui.camera==='hermit'||ui.camera==='snail')return previous??{mode:'habitat',x:0,y:homeY,turn:0,zoom:1,tour:0}
     const mode=ui.camera==='amber'||ui.camera==='coral'?'manual':ui.camera
     return {mode,x:focus.x,y:focus.y,zoom:target,turn,tour}
   }

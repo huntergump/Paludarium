@@ -1,5 +1,6 @@
 import * as z from 'zod/mini'
 import { trailIds } from './world/trails.ts'
+import { landEdges, cricketCount, cricketName, patches } from './world/patches.ts'
 import { edgeCount, sites } from './world/crabSites.ts'
 import { algaeCount, beaches, designers, floor, ground, looseLimit, sand, snailLimit } from './world/fashionData.ts'
 
@@ -71,10 +72,26 @@ const wing=z.array(dragonfly).check(z.maxLength(7),z.refine(rows=>{
   }
   return true
 }))
+const landSite=footing(landEdges)
+const plot=z.int().check(z.gte(0),z.lt(patches.length))
+const meters={hunger:range(0,100),meals:count}
+const garden=z.strictObject({
+  tour:count,alibi:count,night:z.int().check(z.gte(-1),z.lte(1e9)),hunts:count,
+  mode:z.enum(['home','cross','dine','chew','return','prowl','stalk','pounce','retreat']),
+  site:landSite,goal:landSite,choice:plot,...meters,
+  time:range(0,1e8),budget:range(0,240),tries:count,serial:positive,
+  witness:z.string().check(z.maxLength(36)),target:z.int().check(z.gte(-1),z.lt(cricketCount)),
+  missing:z.optional(z.strictObject({id:positive,day:positive,plant:plot})),
+  crickets:z.array(z.strictObject({
+    id:positive,site:landSite,plant:plot,alertness:range(0,100),returnDay:count,...meters,
+  })).check(z.length(cricketCount)),
+}).check(z.refine(g=>g.crickets.every(c=>c.id<=g.serial) &&
+  new Set(g.crickets.map(c=>cricketName(c.id))).size===cricketCount))
 const captures=z.tuple([count,count])
 const quests={
   unseen:range(0,1e9),streak:count,buried:count,
   contract:z.optional(z.strictObject({seed:count,deal})),
+  alibi:z.optional(z.string().check(z.maxLength(36))),missing:z.optional(positive),
 }
 const journal=z.strictObject({
   day:positive,start:captures,...quests,
@@ -139,6 +156,7 @@ export const snapshot=z.strictObject({
   crabs:z.optional(z.tuple([sergeant,sergeant])),
   shrimp:z.optional(shoal),
   dragonflies:z.optional(wing),
+  garden:z.optional(garden),
   fashion:z.optional(fashion),
   journal:z.optional(journal),
   gandalf:z.optional(z.strictObject({

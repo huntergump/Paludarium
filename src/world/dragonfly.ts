@@ -79,6 +79,13 @@ export class AirCrew {
     for(let i=0;i<3;i++)this.spawn(this.members[i],i<2?V(i?14:-14,2.8,5.85):V(28,3,7))
   }
   crew(team:number,role:Row['role']){return this.members.find(s=>s.alive && s.team===team && s.role===role)}
+  private guest?:Dragonfly
+  invite(plant:Vector3){
+    if(this.guest?.alive && this.guest.team<0 && this.guest.path.length)return
+    const visitors=this.members.filter(d=>d.alive && d.team<0 && d.order==='patrol')
+      .sort((a,b)=>a.position.distanceToSquared(plant)-b.position.distanceToSquared(plant))
+    this.guest=visitors.find(d=>this.go(d,'patrol',above(plant,1.3)))
+  }
   snapshot(){return this.members.filter(s=>s.alive).map(s=>s.snapshot())}
   restore(rows:Row[]){
     for(const [index,d] of this.members.entries()){

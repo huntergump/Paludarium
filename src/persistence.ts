@@ -57,11 +57,13 @@ function signature(state:Snapshot){
     s.deal && Math.ceil(s.deal.left/10)])
   const f=state.fashion
   const j=state.journal
+  const g=state.garden
+  const garden=g && [g.serial,g.tour,g.alibi,g.night,g.mode,g.hunts,g.crickets.map(c=>[c.meals,Math.floor(c.alertness/10)])]
   const journal=j && [j.day,j.last?.day,j.buried,j.streak,Math.floor(j.unseen/30),j.contract?.deal.state]
   const fashion=f && [f.day,f.serial,f.hermits.map(h=>[h.shell,h.heard.length,h.meals,h.wants,h.wins,
     Math.floor(h.confidence/10),Math.floor(h.hunger/10)]),f.snails.map(s=>[s.shell,s.meals]),
     f.loose.filter(s=>s.buried).map(s=>s.shell)]
-  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,air,fashion,journal,clock.mode,clock.weather,
+  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,air,fashion,garden,journal,clock.mode,clock.weather,
     clock.day,clock.fixedHour,camera.mode==='manual'?camera:camera.mode])
 }
 

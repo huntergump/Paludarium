@@ -8,7 +8,7 @@ const boasts=['Mine’s a one-off.','Tailored, naturally.','Try to keep up.','Vi
 const digs=['Still wearing that?','Last tide’s cut.','How very… yesterday.','They’re bringing that back?','I saw three just like it.']
 const replies=['I wore it first.','I set the trend.','You wish.','It’s iconic.','A future classic.']
 const intros=['Notice the detail?','How’s the fit?','Be honest.','Catch the light?','A little dramatic?']
-export type Opinion={id:number,name:string,kind:'gus'|'octa'|'gandalf'|'agent'|'shrimp'|'fly',speech?:Speech}
+export type Opinion={id:number,name:string,kind:'gus'|'octa'|'gandalf'|'agent'|'shrimp'|'fly'|'pumpkin'|'cricket',speech?:Speech}
 export type Job='parade'|'search'|'rival'|'dine'|'change'|'show'
 export const fitTime=2.8
 
@@ -82,6 +82,8 @@ export class Hermit extends Walker {
       agent:yes?c+' approved.':'Regulation '+c.toLowerCase()+' only.',
       shrimp:yes?'Love that '+c.toLowerCase()+'!':'Reef HQ likes '+c.toLowerCase()+'.',
       fly:yes?'Bzz… '+c.toLowerCase()+'!':'',
+      pumpkin:yes?'Fresh '+c.toLowerCase()+'. Delightful.':'',
+      cricket:yes?'Love the '+c.toLowerCase()+'. Any leads?':'',
     }[who.kind]
     if(!line)return false
     this.heard.push(who.id)

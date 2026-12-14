@@ -4,6 +4,7 @@ import type { CrabPaths, Station } from './crabPaths.ts'
 import type { Sight } from './sight.ts'
 import type { Lagoon } from './shrimp.ts'
 import type { AirCrew } from './dragonfly.ts'
+import type { NightGarden } from './nightGarden.ts'
 import type { Chameleon } from './chameleon.ts'
 import { Hermit, fitTime, type Job, type Opinion } from './hermit.ts'
 import { algaeCount, beaches, design, designers, favourite, floor, looseLimit, looseReserve, margins, matches, snailLimit } from './fashionData.ts'
@@ -29,6 +30,7 @@ export class Fashion {
   readonly paths:CrabPaths
   readonly lagoon:Lagoon
   air?:AirCrew
+  garden?:NightGarden
   readonly hermits:Hermit[]
   readonly snails:Snail[]
   readonly loose:Loose[]=[]
@@ -231,6 +233,13 @@ export class Fashion {
     for(const s of shrimp){
       if(s.alive && !s.hidden && !s.onMission && !s.shot && !s.alert &&
         ask(s.position,{id:1000+s.seed,name:s.name,kind:'shrimp',speech:s.speech}))return
+    }
+    if(this.garden){
+      const p=this.garden.pumpkin
+      if(!p.inside && !p.sneaking && ask(p.position,{id:11,name:'Pumpkin',kind:'pumpkin',speech:p.speech}))return
+      for(const c of this.garden.crickets){
+        if(c.alive && !c.hidden && !c.chatter && ask(c.position,{id:c.key,name:c.name,kind:'cricket',speech:c.speech}))return
+      }
     }
     for(const d of this.air?.members??[]){
       if(d.alive && d.perch && ask(d.position,{id:d.key,name:d.name,kind:'agent',speech:d.speech}))return

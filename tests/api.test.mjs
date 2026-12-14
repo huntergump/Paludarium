@@ -139,7 +139,19 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     fashion.hermits[1].site.edge=32
     const journal={day:3,start:[4,5],unseen:76.1,streak:3,buried:1,contract:{seed:49,deal:contract},
       last:{day:2,gus:2,gandalf:4,captures:[0,1],confidence:[91,73,91,66,72],unseen:29,streak:1,buried:2}}
-    const full={...restored,fashion,journal}
+    journal.last.alibi='Gus'
+    journal.last.missing=4
+    const garden={serial:6,mode:'retreat',site:{edge:29,t:.42},goal:{edge:22,t:.704},
+      tour:3,alibi:3,night:3,hunts:1,hunger:12,meals:3,time:5,budget:60,tries:1,
+      choice:2,witness:'Vlad',target:-1,missing:{day:3,id:4,plant:10},
+      crickets:Array.from({length:6},(_,i)=>({id:i+1,site:{edge:1,t:.5},plant:3,
+        alertness:94,returnDay:i===3?5:0,hunger:24,meals:2}))}
+    const full={...restored,fashion,journal,garden}
+    for(const invalid of [{site:{edge:7,t:.45}},{mode:'swimming'},{target:6},
+      {crickets:garden.crickets.slice(1)},{crickets:garden.crickets.map(c=>({...c,id:1}))},
+      {crickets:garden.crickets.map(c=>({...c,alertness:101}))}]){
+      assert.equal((await put(cookie,6,{...full,garden:{...garden,...invalid}})).status,400)
+    }
     for(const invalid of [{start:[-1,5]},{last:{...journal.last,day:3}},
       {last:{...journal.last,confidence:[102,80,66,77,68]}},{buried:-3}]){
       assert.equal((await put(cookie,6,{...full,journal:{...journal,...invalid}})).status,400)
@@ -153,6 +165,7 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     assert.ok(JSON.stringify(full).length>8192)
     assert.deepEqual(await (await put(cookie,6,full)).json(),{revision:7})
     assert.deepEqual((await (await get(cookie)).json()).state.fashion,fashion)
+    assert.deepEqual((await (await get(cookie)).json()).state.garden,garden)
     assert.deepEqual((await (await get(cookie)).json()).state.journal,journal)
   assert.deepEqual((await (await get(cookie)).json()).state.gandalf,stone)
   assert.equal((await (await get('')).json()).state,null)

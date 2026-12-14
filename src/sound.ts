@@ -1,5 +1,6 @@
 import type { PerspectiveCamera, Vector3, Vector4 } from 'three'
 import { ListenerView, type FlyingSource } from './world/acoustics.ts'
+import type { Cricket } from './world/nightGarden'
 import type { Bullfrog } from './world/bullfrog.ts'
 import type { FoodJar, JarCue } from './world/foodJar.ts'
 
@@ -161,13 +162,13 @@ export function soundscape(ctx:BaseAudioContext){
 
   // A short phrase at a random bearing, followed by a stretch of quiet.
   // Whistles and night chirps give way to small rising pops underwater.
-  function call(kind:keyof typeof phrases,level:number){
+  function call(kind:keyof typeof phrases,level:number,singer?:Cricket,balance=0){
     const phrase=phrases[kind],bubbles=kind==='bubbles'
     const voice=ctx.createOscillator(),env=ctx.createGain(),pan=ctx.createStereoPanner()
-    pan.pan.value=Math.random()*1.68-.84
+    pan.pan.value=singer?balance:Math.random()*1.68-.84
     voice.connect(env).connect(pan).connect(bubbles?filter:wildlife)
-    const pitch=phrase.base+Math.random()*phrase.range
-    const notes=kind==='cricket'?5+Math.floor(Math.random()*7):2+Math.floor(Math.random()*3)
+    const pitch=phrase.base+phrase.range*(singer?(singer.id*37%97)/97:Math.random())
+    const notes=singer?5+singer.id%3:2+Math.floor(Math.random()*3)
     const peak=level*phrase.peak
     let at=ctx.currentTime+.03
     env.gain.value=0
@@ -235,8 +236,9 @@ export function soundscape(ctx:BaseAudioContext){
     source.onended=()=>{source.disconnect();gain.disconnect();pan.disconnect()}
     source.start()
   }
+  const songs=new WeakMap<Cricket,number>()
   let nextCall=ctx.currentTime+2+Math.random()*4, nextMix=-1,nextGust=ctx.currentTime+1
-  function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog?:Bullfrog,jar?:FoodJar){
+  function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog?:Bullfrog,jar?:FoodJar,crickets:readonly Cricket[]=[]){
     listener=camera
     const t=ctx.currentTime
     if(t<nextMix)return
@@ -284,10 +286,17 @@ export function soundscape(ctx:BaseAudioContext){
       set(snap.volume.gain,smack*.041*level,.011)
       set(click.frequency,s<.53?410:172,.012)
     }
+    for(const c of crickets){
+      if(!c.alive || c.hidden || !c.chirp || c.chirp<.3 || t<(songs.get(c)??0))continue
+      songs.set(c,t+1)
+      const p=bearing.copy(c.position).project(camera)
+      const gain=(1-depth*.94)*(1-.74*rain)*(.14+(1+.13*camera.zoom)/(1+.54*(p.x**2*camera.aspect**2+p.y**2)))
+      call('cricket',gain,c,Math.max(-.94,Math.min(.94,p.x)))
+    }
     if(t>=nextCall){
       const night=sky.w>.45
       if(depth>.55)call('bubbles',depth)
-      else if(air>.12)call(night?'cricket':'bird',air)
+      else if(air>.12 && !night)call('bird',air)
       nextCall=t+(depth>.55?4+Math.random()*7:night?1.4+Math.random()**2*8:4+Math.random()**2*14)
     }
   }
@@ -347,11 +356,11 @@ export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
   })
   document.addEventListener('visibilitychange',sync)
   pause.addEventListener('change',sync)
-  function mix(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog:Bullfrog,jar?:FoodJar){
+  function mix(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog:Bullfrog,jar?:FoodJar,crickets:readonly Cricket[]=[]){
     if(!shouldPlay())return
     // Wait for the first scene frame so restored pause and camera settings apply.
     if(!audio)sync()
-    if(audio?.state==='running')mixer?.update(camera,sky,rain,flies,frog,jar)
+    if(audio?.state==='running')mixer?.update(camera,sky,rain,flies,frog,jar,crickets)
   }
   mix.splash=(position:Vector3,small:boolean)=>{
     if(shouldPlay() && audio?.state==='running')mixer?.splash(position,small)

@@ -64,6 +64,8 @@
                 <dt>Octa · Poke streak</dt><dd id="poke-result"></dd>
                 <dt>Octa · Shells hidden</dt><dd id="stash-result"></dd>
                 <dt id="contract-name">Octa’s deal</dt><dd id="contract-result"></dd>
+                <dt id="alibi-label">Pumpkin · Lunch</dt><dd id="alibi-result"></dd>
+                <dt id="mystery-label">Cricket roll call</dt><dd id="mystery-result"></dd>
               </dl>
               <p id="contract-note" hidden></p>
             </section>
@@ -123,6 +125,8 @@
               <button data-view="dragonfly" title="Follow dragonflies (9)">Dragonflies <kbd>9</kbd></button>
               <button data-view="hermit" title="Follow hermit crabs (7)">Hermits <kbd>7</kbd></button>
               <button data-view="snail" title="Follow snails (8)">Snails <kbd>8</kbd></button>
+              <button data-view="pumpkin" title="Follow Pumpkin (0)">Pumpkin <kbd>0</kbd></button>
+              <button data-view="cricket" title="Follow crickets (C)">Crickets <kbd>C</kbd></button>
             </div>
             <label class="row" for="zoom">Zoom <output for="zoom" id="level">1.0×</output></label>
             <input type="range" id="zoom" min="1" max="5" step=".01" value="1" />
@@ -200,6 +204,14 @@
             <path d="M10 17Q17 5 23 10L21 4Q31 5 35 16Q32 19 25 18L21 21H12a6 6 0 1 1 0-6 4 4 0 1 1-5 0M17 15l-3 5 3 4m9-7-4 4 3 3M12 25h19"/>
             <circle cx="28" cy="12" r="3"/><path d="M28 12h.1"/>
           </svg>
+          <svg id="pumpkin-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+            <path d="M16 6q-12-4-14 10t15 11q16 3 17-11T19 6M18 5q-2-3 3-4M15 6C7 8 6 25 16 27M21 6c8 3 10 18-1 21"/>
+            <circle cx="15" cy="17" r="1.5"/><circle cx="21" cy="17" r="1.5"/>
+          </svg>
+          <svg id="cricket-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+            <path d="M3 21l20-9c8-3 11 7 4 8L3 21Zm20-8Q25 3 34 5m-9 7Q32 6 35 10M18 18 12 8 5 26h6m7-9-3 10h4m5-7 3 6h4"/>
+            <circle cx="26" cy="15" r="1"/>
+          </svg>
           <svg id="dragonfly-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
             <g fill="currentColor" stroke="currentColor" stroke-linejoin="round">
               <path fill-opacity=".28" d="M17 9C-5-6-3 10 17 10C-4 12 0 24 17 12M19 9C41-6 39 10 19 10C40 12 36 24 19 12"/>
@@ -233,6 +245,11 @@
             <span id="trait"></span><output></output>
             <div role="meter" aria-labelledby="trait" aria-valuemin="0" aria-valuemax="100"></div>
           </div>
+        </div>
+        <div id="night-watch" hidden>
+          <div id="alibi"></div>
+          <div id="case-note"></div>
+          <div id="night-nav"><button id="watch-pumpkin">Pumpkin</button><button id="next-cricket">Next cricket</button></div>
         </div>
         <div id="fashion" hidden>
           <div id="outfit"><i></i><strong></strong><span></span></div>

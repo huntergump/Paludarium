@@ -38,6 +38,7 @@ Consider letting several people care for the same habitat from separate accounts
 
 ## Explore
 
+- Press **0** to follow Pumpkin. **View home** on her card shows the hollow gourd on the west bluff. Press **C** to follow a cricket and repeat to cycle through the colony. Both views also appear under **Settings → Camera**.
 - Press **9** to follow a dragonfly. Press it again to switch. The **Air recon** and **Air guard** buttons on each crab’s card jump straight to their recruits.
 - In **Settings → World**, switch on **Quieter speech bubbles** to keep reactions, promotions and milestones visible while browsing. Zoom to 3× for the usual chatter.
 - In **Settings → Sound**, adjust **Waterfall** and **Wildlife** separately. The waterfall slider also changes the muffled underwater sound. **Restore sound levels** returns both to 100%.
@@ -106,6 +107,16 @@ Bijou, Dapper, Moxie, Velvet and Basilio walk the sand, climb the exit roots and
 - Shell identities, positions, daily preferences, heard opinions, confidence, wins, grazers and algae recovery persist. A reload during a fitting keeps the previous owner until a new fitting completes.
 
 Two flowering banks and two submerged gardens near the ends of the habitat offer places to rest, forage for algae and compare shells.
+
+## Pumpkin and the crickets
+
+[The pumpkin door](docs/pumpkin-home.jpg) · [Lunch in public](docs/lunch.jpg) · [Comparing notes](docs/rumours.jpg)
+
+- Pumpkin takes one daylight walk from the west bluff to the far eastern bough. She weighs the quality of the greens, recent grazing and the likelihood of an audience before picking lunch. She waits until a neighbour has a clear view to take a bite. If she has to wait, the rustle can draw a wild dragonfly. Check **Daily standings** for her witness.
+- Pip, Clover, Morse, Dot, Fennel and Trill hide among the leaves by day. At night they forage on ledges and branches. Listen for the different pitches as their wings move. The Wildlife slider controls their calls.
+- The night outing runs on habitat time, starting at 19:30 and ending by dawn. Midnight leaves the same outing in progress. Pumpkin needs an isolated cricket and a clear approach. A witness with a view of either animal can foil the attempt right up to the last moment. If she succeeds, she slips home immediately.
+- Each disappearance raises the survivors’ **Murder mystery alertness**. They seek company, compare theories and ask passing residents for tips. The alarm fades over time. A lost cricket leaves a vacancy for the whole next day. For example, after a loss on Day 4, a new name enters the colony on Day 6.
+- The clock records new cases for each day. The cricket card remembers the latest missing name even after a newcomer arrives. Closing the habitat advances calendar time according to the clock settings. It never invents a catch or an eyewitness while the simulation is closed.
 
 ## Dragonfly crews
 

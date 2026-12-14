@@ -49,7 +49,10 @@ export class Journal {
     }
   }
   private quests(){
+    const garden=this.fashion.garden,p=garden?.pumpkin,m=garden?.missing
     return {unseen:this.unseen,streak:this.streak,buried:this.fashion.lagoon.octa.buriedToday,
+      ...(p?.alibi===this.day && {alibi:p.witness}),
+      ...(m?.day===this.day && {missing:m.id}),
       contract:this.contract && {seed:this.contract.seed,deal:{...this.contract.deal}}}
   }
   today():Results{

@@ -45,6 +45,7 @@ export function fashionView(f:Fashion,ui:ReturnType<typeof controls>){
       if(!ui.onFoot)return
     }
     const id=kind==='hermit'?f.hermits[ui.hermit].key:
+      kind==='pumpkin'?11:kind==='cricket'?f.garden!.crickets[ui.cricket].key:
       kind==='dragonfly'?f.air!.members[ui.dragonfly].key:
       kind==='shrimp'?1000+f.lagoon.shrimp[ui.shrimp].seed:kind==='fly'?2e9+f.lagoon.octa.gus.flies.flies[ui.fly].id:
       kind==='gus'?1:kind==='octa'?2:kind==='gandalf'?3:ui.crab>=0?4+ui.crab:0

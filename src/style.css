@@ -487,6 +487,15 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 .crab-views button { padding-inline: 8px }
 [data-view=shrimp] { color: #9cecdd }
 [data-view=dragonfly] { color: #a5dbff }
+[data-view=pumpkin], #pumpkin-icon { color: #ffb269 }
+[data-view=cricket], #cricket-icon { color: #d2ef91 }
+#night-watch { border-top: var(--fine-line); margin-top: 14px; padding-top:12px }
+#alibi { font-size:13px; font-weight:750; color:#ffd687 }
+#case-note { font-size:12px; line-height:1.5; margin:7px 0 13px; color:#d1dfd5 }
+#night-nav { display:flex; gap:7px }
+#night-nav button { flex:1; padding:9px 6px; font-size:12px; font-weight:750; border:var(--fine-line); background:#ffffff0d }
+#night-nav button:last-child { background:#fffbed; color:#112a21 }
+#night-nav button:hover { color:#112a21; background:#ffdc9a }
 #shrimp-icon, #dragonfly-icon { color:var(--paint); filter: brightness(1.3) }
 #inspection:has(#shrimp-actions:not([hidden])) #personality { --color:#8ae7cd }
 #crew, #spotters, #post, #promotions { display:flex; align-items:center; gap:7px }
