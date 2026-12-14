@@ -168,7 +168,8 @@ main input[type=checkbox]::after {
 main input:checked { background: #b7e2bb }
 main input:checked::after { transform: translateX(15px); background: #12332d }
 main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; margin: 12px 0 16px }
-#reset { border: var(--fine-line); width: 100%; height: 38px }
+#reset, #reset-audio { border: var(--fine-line); width: 100%; height: 38px }
+#audio output { font-variant-numeric: tabular-nums; color: #bdeac4 }
 #inspection {
   max-height: calc(100dvh - 96px - var(--y)); overflow: auto; scrollbar-width: thin;
   position: fixed; bottom: var(--y); left: var(--x); width: min(302px, 100vw - 2 * var(--x));
@@ -266,6 +267,7 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
 .segments { background: #03141070; padding: 4px; border-radius: 32px; margin: 4px 0 14px }
 .segments button, .views button, .probe button { font-size: 13px; height: 34px; flex: 1; font-weight: 650 }
 .sections { margin: 15px 0 }
+.sections button { padding-inline: 2px; font-size: 12px; white-space: nowrap }
 .views { gap: 8px; margin-bottom: 11px }
 .views button { border: var(--fine-line); height: 69px; gap: 6px; border-radius: 15px; flex-direction: column }
 #panel [aria-pressed=true], #journal [aria-pressed=true] { color: #16362a; background-color: #fffdf2 }
@@ -484,9 +486,11 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 }
 .crab-views button { padding-inline: 8px }
 [data-view=shrimp] { color: #9cecdd }
-#shrimp-icon { color:var(--paint); filter: brightness(1.3) }
+[data-view=dragonfly] { color: #a5dbff }
+#shrimp-icon, #dragonfly-icon { color:var(--paint); filter: brightness(1.3) }
 #inspection:has(#shrimp-actions:not([hidden])) #personality { --color:#8ae7cd }
 #crew, #spotters, #post, #promotions { display:flex; align-items:center; gap:7px }
+#crew { display:grid; grid-template-columns:1fr 1fr }
 #crew button, #spotters button {
   font-size: 11px; font-weight: 700; min-height: 32px; flex: 1;
   border: var(--fine-line); background: #ffffff0c; padding-inline: 4px

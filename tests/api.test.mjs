@@ -88,10 +88,10 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     const scout={site:{edge:21,t:.32},goal:{edge:21,t:1},lane:'tree',job:'move',loot:'none',
       base:1,moves:4,known:-1,checked:10,
       shells:4,captures:5,tags:3,sprung:1,plan:0,lastTrap:7,balance:-2.4,wait:0,pause:0,dive:0}
-    const crabs=[scout,{...scout,site:{edge:2,t:.55},goal:{edge:4,t:.82},job:'intercept',
+    const crabs=[{...scout,trapKind:'spark',shock:.55,job:'retreat'},{...scout,site:{edge:2,t:.55},goal:{edge:4,t:.82},job:'retreat',caged:4,trapKind:'cage',
       loot:'none',trap:{edge:1,t:.73},shells:0}]
     for(const invalid of [{site:{edge:31,t:0}},{shells:-1},{loot:'gold'},{trap:{edge:1,t:2}},
-      {known:-2},{base:5},{checked:32},{moves:-1}]){
+      {known:-2},{base:5},{checked:32},{moves:-1},{caged:-1},{shock:2},{trapKind:'unknown'}]){
       assert.equal((await put(cookie,4,{...state,crabs:[{...scout,...invalid},crabs[1]]})).status,400)
     }
     assert.deepEqual(await (await put(cookie,4,{...state,gus,octa,gandalf:stone,crabs})).json(),{revision:5})
@@ -112,9 +112,19 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
       assert.equal((await put(cookie,5,{...state,shrimp:invalid})).status,400)
     }
     const crew=crabs.map(c=>({...c,intel:recruit.intel,meals:1,reports:7}))
-    assert.deepEqual(await (await put(cookie,5,{...state,gus,octa,gandalf:stone,crabs:crew,shrimp})).json(),{revision:6})
+    const aviator={seed:55,team:0,role:'recon',loyalty:37,fear:2,hunger:31,tasks:3,rescues:1,meals:2,
+      spot:[-13,6,5],intel:{airDefence:[11,5],base:1},cool:3}
+    for(const invalid of [[aviator,{...aviator,seed:2}],[{...aviator,rescues:4}],[{...aviator,spot:[1,-2,1]}],
+      [{...aviator,team:-1}],Array.from({length:4},(_,seed)=>({...aviator,team:-1,role:'wild',seed}))]){
+      assert.equal((await put(cookie,5,{...state,dragonflies:invalid})).status,400)
+    }
+    const settings={...state.settings,waterfall:65,wildlife:115,quietTalk:true}
+    assert.equal((await put(cookie,5,{...state,settings:{...settings,waterfall:200}})).status,400)
+    assert.deepEqual(await (await put(cookie,5,{...state,settings,gus,octa,gandalf:stone,crabs:crew,shrimp,dragonflies:[aviator]})).json(),{revision:6})
     const restored=(await (await get(cookie)).json()).state
     assert.deepEqual(restored.shrimp,shrimp)
+    assert.deepEqual(restored.dragonflies,[aviator])
+    assert.deepEqual(restored.settings,settings)
     assert.deepEqual(restored.crabs,crew)
     const at=(shell,edge=7)=>({site:{edge,t:.53789123456},shell})
     const fashion={

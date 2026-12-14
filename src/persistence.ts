@@ -49,8 +49,9 @@ function signature(state:Snapshot){
   const climber=gandalf && {...gandalf,perch:undefined,left:undefined,leaf:!!gandalf.leaf,
     best:Math.floor(gandalf.best/30),unseen:Math.floor(gandalf.unseen/30),
     hunger:Math.floor(gandalf.hunger/10),embarrassment:Math.floor(gandalf.embarrassment/10)}
-  const crabs=state.crabs?.map(({shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job,reports,meals})=>
-    [shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job==='move',reports,meals])
+  const crabs=state.crabs?.map(({shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job,reports,meals,trapKind,caged,shock})=>
+    [shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job==='move',reports,meals,trapKind,!!caged,!!shock])
+  const air=state.dragonflies?.map(d=>[d.seed,d.team,d.tasks,d.meals,Math.floor(d.hunger/10),d.intel])
   const shrimp=state.shrimp?.map(s=>[s.seed,s.team,s.role,s.tasks,s.meals,s.returning,
     Math.floor(s.loyalty/10),Math.floor(s.hunger/10),s.intel,s.deal?.state,s.deal?.pokes,
     s.deal && Math.ceil(s.deal.left/10)])
@@ -60,7 +61,7 @@ function signature(state:Snapshot){
   const fashion=f && [f.day,f.serial,f.hermits.map(h=>[h.shell,h.heard.length,h.meals,h.wants,h.wins,
     Math.floor(h.confidence/10),Math.floor(h.hunger/10)]),f.snails.map(s=>[s.shell,s.meals]),
     f.loose.filter(s=>s.buried).map(s=>s.shell)]
-  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,fashion,journal,clock.mode,clock.weather,
+  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,air,fashion,journal,clock.mode,clock.weather,
     clock.day,clock.fixedHour,camera.mode==='manual'?camera:camera.mode])
 }
 

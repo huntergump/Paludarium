@@ -3,11 +3,13 @@ import type { Snapshot } from '../save.ts'
 import type { CrabPaths, Station } from './crabPaths.ts'
 import type { Sight } from './sight.ts'
 import type { Lagoon } from './shrimp.ts'
+import type { AirCrew } from './dragonfly.ts'
 import type { Chameleon } from './chameleon.ts'
 import { Hermit, fitTime, type Job, type Opinion } from './hermit.ts'
 import { algaeCount, beaches, design, designers, favourite, floor, looseLimit, looseReserve, margins, matches, snailLimit } from './fashionData.ts'
 import { footing, outlet, Snail } from './tideline.ts'
 import { planStash } from './shellStash.ts'
+import { banks, gardens } from './gatherings.ts'
 
 type Save=NonNullable<Snapshot['fashion']>
 type Spot={site:Station,position:Vector3,facing:Quaternion}
@@ -26,6 +28,7 @@ const copy=({edge,t}:Station)=>({edge,t})
 export class Fashion {
   readonly paths:CrabPaths
   readonly lagoon:Lagoon
+  air?:AirCrew
   readonly hermits:Hermit[]
   readonly snails:Snail[]
   readonly loose:Loose[]=[]
@@ -200,11 +203,15 @@ export class Fashion {
     if(h.social || h.speech.text || h.fitting || h.eating || h.target)return
     const {octa:o,game,shrimp}=this.lagoon,gus=o.gus,g=this.gandalf
     const shell=this.shell(h.shell)
-    if(!h.taunt)for(const other of this.hermits){
-      if(other===h || other.taunt || other.social || other.speech.text || other.fitting || other.eating ||
-        !this.sees(h,other.position,1.8,.26))continue
+    for(const other of this.hermits){
+      if(other===h || other.fitting || !this.sees(h,other.position,2.9,.26))continue
       const theirs=this.shell(other.shell)
-      if(h.value(theirs)>h.value(shell))h.strut(other,true)
+      const coveted=h.value(theirs)>h.value(shell)
+      // A fleeting glimpse across a gathering spot can start a rivalry,
+      // even if the wearer is already in a conversation.
+      if(coveted)h.wants=other.shell
+      if(h.taunt || other.taunt || other.social || other.speech.text || other.eating)continue
+      if(coveted)h.strut(other,true)
       else if(other.value(shell)>other.value(theirs))other.strut(h,true)
       else h.strut(other,false)
       return
@@ -224,6 +231,9 @@ export class Fashion {
     for(const s of shrimp){
       if(s.alive && !s.hidden && !s.onMission && !s.shot && !s.alert &&
         ask(s.position,{id:1000+s.seed,name:s.name,kind:'shrimp',speech:s.speech}))return
+    }
+    for(const d of this.air?.members??[]){
+      if(d.alive && d.perch && ask(d.position,{id:d.key,name:d.name,kind:'agent',speech:d.speech}))return
     }
     if(h.position.y>-.4)for(const f of gus.flies.flies){
       if(f.alive && !f.carried && ask(f.position,{id:2e9+f.id,name:'Fly',kind:'fly',speech:f.speech}))return
@@ -289,14 +299,20 @@ export class Fashion {
         Math.abs(this.paths.point(at(b,.5)).x-h.position.x))
       // When nobody has offered a tip, show off on a bank at the
       // base of the climbing routes, where more neighbours pass by.
+      const side=h.position.x<0?0:1
+      const meeting=banks[side]
       const bank=h.heard.length?near[0]:near.find(i=>i<=2)!
-      this.send(h,'parade',at(bank,.14+.72*this.rng()))
+      const t=this.rng()
+      this.send(h,'parade',near[0]===meeting.edge && (h.heard.length || t<.54)?
+        at(meeting.edge,meeting.t+.096*(t-.5)):at(bank,.14+.72*t))
       h.shore=75
     }else{
       // Check different stretches of sand, never the hidden inventory.
       const side=h.position.x<0?0:1
       const edge=this.rng()<.36?margins[side]:choose(floor,this.rng)
-      this.send(h,urgency>.42?'search':'parade',at(edge,.08+this.rng()*.84))
+      const t=this.rng()
+      const garden=gardens.find(s=>s.edge===edge)
+      this.send(h,urgency>.42?'search':'parade',at(edge,garden && t<.42?garden.t+.22*(t-.21):.08+t*.84))
     }
   }
 
@@ -311,7 +327,7 @@ export class Fashion {
     h.changes++
     if(h.wants && h.value(this.shell(h.wants))<=h.value(this.shell(h.shell)))h.wants=undefined
     h.adjust(12+Math.max(0,h.value(this.shell(h.shell))-h.value(this.shell(old)))*8)
-    h.speech.say(['Made for me.','Impeccable cut.','Oh, I win.','A classic.','Simply divine.'][h.index])
+    h.speech.say(['Made for me.','Impeccable cut.','Oh, I win.','A classic.','Simply divine.'][h.index],{important:true})
     h.flourish=h.wait=2.6
     h.job='show'
     h.target=undefined

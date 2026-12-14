@@ -24,7 +24,21 @@ Values are approximate median triangles submitted per frame, across all passes. 
 
 Smaller groups of scenery let the renderer skip more hidden triangles. The trade-off was about 600 draw calls per frame in Habitat, up from about 525. The median frame interval was 16.7 ms before and after. Two Aquarium samples had long frames, with 95th percentiles of 33 and 67 ms. Three repeats measured 16.8 ms. The earlier build also showed intermittent stalls. A settled pause produced zero draw calls.
 
-## Recommended next steps
+## Follow-up with the dragonfly crews
+
+The new settings separate wildlife and waterfall levels and offer quieter speech bubbles. Two outer-bank flower patches and two submerged gardens give residents more places to meet.
+
+I tested a 31-second mist, rain and clearing sequence in Chromium at each viewport size. The test fixed the lighting to Day, scheduled one short weather front and switched cameras every 5.15 seconds through Habitat, Ambient, Dragonfly, Aquarium, Vlad and Snail. The canvas filled both viewports throughout the sequence. The drawing buffers measured 1944 × 1215 and 3304 × 1210 respectively.
+
+| Viewport | Median frame interval in all six views | Range of 95th percentiles by view |
+| --- | ---: | ---: |
+| 1440 × 900, first run | 16.7 ms | 16.8–83.4 ms |
+| 1440 × 900, repeat | 16.7 ms | 16.8–16.9 ms |
+| 3440 × 1260 | 16.7 ms | 16.8 ms |
+
+The first run had slow frames during Ambient and Dragonfly views. They did not recur in either later run. This check used browser viewport sizes on one machine. A session on a physical 13-inch Mac would still be useful before changing graphics defaults.
+
+## Original recommendations
 
 1. Record a longer session on a 13-inch Mac and an ultrawide display. Include an entire weather cycle, visiting the outer banks and switching cameras. Check whether slow frames coincide with shadow updates, simulation work or GPU load before changing defaults. A lower reflection resolution is worth testing on slower GPUs.
 2. Offer a **Quieter bubbles** option. Keep player responses, deals and competition milestones visible, with fewer incidental conversations in the wide view. Let close-ups keep the banter.

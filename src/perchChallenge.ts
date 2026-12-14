@@ -112,6 +112,7 @@ export function perchChallenge(c:Chameleon,ui:ReturnType<typeof controls>){
     focus.copy(c.position)
     const narrow=w<680
     let zoom=narrow?3.35:5
+    if(c.sheltered)zoom=narrow?2.85:4.05
     if(c.visitor){
       focus.copy(c.visitor.focus)
       zoom=c.visitor.inspectionZoom(w/h)

@@ -2,12 +2,13 @@ import {
   DoubleSide, Group, InstancedMesh, MathUtils, Mesh, Object3D, Quaternion, ShaderMaterial, SphereGeometry,
   Vector3, type Raycaster,
 } from 'three'
-import { bed, randomSource } from './habitat.ts'
+import { randomSource } from './habitat.ts'
 import { MeshData, sweep, V } from './mesh.ts'
 import { atmosphere, type Uniforms } from './space.ts'
 import { armsModel } from './octopusArms.ts'
 import { colors, type Octopus } from './octopus.ts'
-import { den, rimStone } from './reef.ts'
+import { rimStone } from './reef.ts'
+import { beetle } from './beetle.ts'
 import { silt } from './silt.ts'
 import { jarModel } from './jarModel.ts'
 
@@ -187,6 +188,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
   const jar=jarModel(group,o,uniforms)
   const dust=silt(group,uniforms)
   const food=reefModel(group,material,o)
+  group.add(beetle(uniforms))
   let last=o.time
   const hit=(ray:Raycaster)=>ray.intersectObject(root,true)[0]
   const speechAnchor=(p:Vector3)=>head.localToWorld(p.set(0,.91,-.13))
@@ -234,7 +236,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
 }
 
 function reefModel(group:Group,material:ShaderMaterial,o:Octopus){
-  const shells=new MeshData(),rubble=new MeshData(),random=randomSource(774)
+  const shells=new MeshData(),random=randomSource(774)
   // A cluster of ridged, blue-black mussels with a pale growing edge.
   for(let i=0;i<3;i++){
     const p=V((i-1)*.131,.012,Math.sin(i*2.4)*.105)
@@ -260,17 +262,6 @@ function reefModel(group:Group,material:ShaderMaterial,o:Octopus){
     mesh.updateMatrix()
     return {matrix:mesh.matrix,visible:false}
   })
-  oval(rubble,V(0,-.245,0),V(.87,.134,.62),0x211d26,4,undefined,true)
-  for(let i=0;i<27;i++){
-    const a=(i/27-.5)*tau*.82+Math.PI
-    const p=V(.84*Math.sin(a),-.18+random()*.16,.7*Math.cos(a))
-    p.y+=bed(p.x+den.x,p.z+den.z)-bed(den.x,den.z)
-    const r=.14+.16*random()
-    oval(rubble,p,V(r,r*(1-.43*Math.cos(a)),.85*r),[0x6c6664,0xac866a,0x3e4858,0x746456][i%4],4,undefined,true)
-  }
-  const home=new Mesh(rubble.build(),material)
-  home.position.copy(den)
-  group.add(home)
   const gate=[-1,1].map(side=>{
     const g=new MeshData()
     oval(g,V(0,0,0),V(.136,.117,.162),side>0?0xac9266:0x7a7773,4,undefined,true)

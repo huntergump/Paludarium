@@ -103,7 +103,7 @@ export function habitat() {
   wood([8.96,1.51,-1.2,.9],[7.06,.77,-.95,.61],[5.41,.48,-.14,.36],[3.1,-.21,.4,.18],[2.38,-.85,.73,.12],[1.68,-.94,.8,.017])
   wood([8.7,.47,-1.09,1.13],[7.26,-1.41,.02,1.03],[6,-2.18,1.08,.82],
        [3.86,-2.56,1.55,.58],[2.61,-4.21,1.57,.46],[2.18,-5.37,2.22,.29],
-       [.23,-6.24,2.48,.16],[-.2,-8.42,2.54,.055])
+       [.95,-6.24,2.48,.16],[.64,-8.42,2.54,.055])
   wood([6.5,-1.98,.55,.75],[7.54,-2.82,1.49,.76],[8.33,-4.25,2.05,.69],
        [8.26,-5.35,2.65,.49],[7.24,-6.54,3.88,.31],[7.71,-8.4,4.85,.04])
   wood([7.41,-1.37,.13,.75],[9.32,-2.26,1.63,.53],[10.43,-3.7,2.04,.46],[11.85,-4.1,2.3,.21],[12,-6.9,2.92,.07])
@@ -275,7 +275,7 @@ export function habitat() {
     plant('vine',x,x<33?-2.5:-1.79,4.14,1.37+rng())
     plant('lotus',x,x<33?-2.38:-1.76,3.52,1.09)
   }
-  canopy({wood,rock,plant,rng},islets,crowns)
+  const loft=canopy({wood,rock,plant,rng},islets,crowns)
   // Tie the small shoreline overhangs back into the bank. Leave the
   // undersides open at the two passages and clear of the front swim lane.
   for(const [x,,z] of islets){
@@ -290,7 +290,7 @@ export function habitat() {
   rock(-9.68,-6.73,.34,1.54,2.83,2.16,.33)
   // Feet, flies, sight and rendering use the same wood, including the
   // dip just above the pool where Octa can reach the lower fork.
-  const {trails,supports}=climbingWood(wood,plant)
+  const {trails,supports}=climbingWood(wood,plant,loft)
   wood([-1.57,.91,3.3,.11],[-2.18,1.08,3.02,.068],[-2.89,1.18,3.09,.018])
   wood([4.43,2.21,3.12,.16],[4.24,2.57,2.52,.12],[3.55,3.12,1.77,.03])
   plant('lotus',-2.3,1.07,3.02,.54)

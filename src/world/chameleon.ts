@@ -1,7 +1,7 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { Snapshot } from '../save.ts'
 import { Grip } from './bough.ts'
-import { Climber, perches, type Foothold, type LandMap } from './land.ts'
+import { Climber, perches, refuge, type Foothold, type LandMap } from './land.ts'
 import type { Bullfrog } from './bullfrog.ts'
 import type { Fly, FlyPopulation } from './flies.ts'
 import { Hunger } from './hunger.ts'
@@ -43,6 +43,9 @@ export class Chameleon {
   private lead=0
   private sway=0
   private nextExcursion=43
+  private nextRefuge=38
+  private restUntil=0
+  hat=0
   private excursion=0
   private nextWalk=9
   private nextMeal=3
@@ -112,9 +115,14 @@ export class Chameleon {
   }
 
   get hunting(){return this.strike<1.35}
+  get sheltered(){
+    return this.branch.trail===refuge.trail && Math.abs(this.distance-refuge.at)<.18 && !this.branch.moving
+  }
   get famished(){return this.hunger.value>=100}
   get wary(){return this.challenge<0 && this.hunger.value<hungry && this.time<this.stillUntil}
   get status(){
+    if(this.hat>0 && !this.sheltered)return 'Hiding his hat'
+    if(this.sheltered)return this.hat>=1?'Off duty · Star blanket':'Unpacking a secret'
     if(this.leaf)return 'Pretending to be a leaf'
     if(this.beingTeased)return 'Listening for Octa'
     if(this.extension>.12)return 'Striking at a fly'
@@ -172,8 +180,8 @@ export class Chameleon {
     this.gus.rivalScore=0
   }
 
-  private say(text:string,delay=0){
-    this.speech.say(text,{tone:'reply',duration:1.7,delay})
+  private say(text:string,delay=0,important=false){
+    this.speech.say(text,{tone:'reply',duration:1.7,delay,important})
   }
   private relief(amount:number){this.embarrassment=Math.max(0,this.embarrassment-amount)}
   private blushFor(amount:number,line:string){
@@ -193,9 +201,11 @@ export class Chameleon {
     }
   }
   tap(){
+    if(this.sheltered){this.speech.say('You saw nothing.',{important:true});return}
     if(this.challenge>=0){this.frozen=!this.frozen;return}
     if(this.leaf || this.hunting)return
     this.blushFor(23,this.embarrassment>45?'Oh, dear.':'Who, me?')
+    this.speech.important=true
   }
   nearby(p:Foothold){
     return p.trail===this.branch.trail ? Math.abs(p.at-this.distance)<1.8
@@ -223,7 +233,7 @@ export class Chameleon {
       this.clears++
       this.relief(22)
       this.outcome='Made it unseen!'
-      this.say('Still a twig.')
+      this.say('Still a twig.',0,true)
     }else this.outcome='Spotted on the way'
   }
   cancel(){
@@ -281,6 +291,7 @@ export class Chameleon {
     return !octa.reef.sight.blocked(eye,this.delta)
   }
   private notice(dt:number){
+    if(this.sheltered){this.risk=false;this.attention.fill(0);return}
     this.lookAt-=dt
     if(this.lookAt>0)return
     const step=.12-this.lookAt
@@ -355,6 +366,13 @@ export class Chameleon {
     }
     if(this.wary || this.branch.moving || this.time<this.nextWalk)return
     const map=this.branch.map,perches=map.perches
+    if(this.time>=this.nextRefuge && !this.sheltered && this.hunger.value<48){
+      this.nextRefuge=this.time+300
+      if(this.branch.go(refuge)){
+        this.nextWalk=this.time+this.branch.remaining
+        return
+      }
+    }
     const pick=<T>(items:T[])=>items[Math.floor(this.random()*items.length)]
     if(this.time>=this.nextExcursion){
       // Excursions alternate between exploring and coming back to hunt
@@ -400,7 +418,7 @@ export class Chameleon {
 
   private move(dt:number){
     const gap=this.branch.gap
-    const hold=this.wary || this.frozen || this.hunting || this.leaf || this.octa.teasing
+    const hold=this.hat>0 || this.wary || this.frozen || this.hunting || this.leaf || this.octa.teasing
     if(!hold && Math.abs(gap)>.01)this.sign=Math.sign(gap)
     const desired=this.sign<0?Math.PI:0
     const pivot=hold?0:clamp(desired-this.turn,-3*dt,3*dt)
@@ -530,11 +548,11 @@ export class Chameleon {
         this.record=Math.max(this.record,this.today)
         this.hunger.feed(32)
         this.relief(this.today<=this.gus.today+1?16:9)
-        this.say(this.today===this.gus.today?'Even!':'Ahem.',.54)
+        this.say(this.today===this.gus.today?'Even!':'Ahem.',.54,this.today===this.gus.today)
         this.blushUntil=this.time+1.27
         if(this.today===this.gus.today+1 && this.time-this.lastGloat>48 && !this.gus.speech.text){
           this.lastGloat=this.time
-          this.gus.speech.say('Not counting.',{delay:1.27})
+          this.gus.speech.say('Not counting.',{delay:1.27,important:true})
         }
       }else{
         this.blushFor(10,'Oh, crumbs.')
@@ -565,6 +583,16 @@ export class Chameleon {
     if(this.time>this.outcomeUntil)this.outcome=''
     if(this.time>this.nextBlink+.27)this.nextBlink=this.time+3+5*this.random()
     this.blink=pulse(this.time-this.nextBlink,0,.1,.13,.26)
+    const home=this.sheltered && !this.hunting && !this.leaf
+    if(home && this.restUntil===0){
+      this.restUntil=this.time+36
+      this.nextRefuge=this.time+260
+      this.nextWalk=this.time
+      this.speech.say('My little secret.',{delay:.8,important:true})
+    }
+    const resting=home && this.time<this.restUntil && this.hunger.value<hungry
+    this.hat=clamp(this.hat+dt*(resting?.84:-1.18),0,1)
+    if(!home)this.restUntil=0
     if(this.leaf){
       this.leaf=Math.max(0,this.leaf-dt)
       this.relief(dt*4.3)
@@ -576,20 +604,24 @@ export class Chameleon {
         this.milestone+=30
         this.relief(this.unseen>=this.best-3?12:8)
       }
-      if(this.time>=this.nextSlip && !this.hunting){
+      if(this.time>=this.nextSlip && !this.hunting && !home){
         this.nextSlip=this.time+47+this.random()*53
         if(!this.famished && this.time>=this.blushUntil)this.blushFor(7,'Ooops...')
       }
-      this.watch()
-      this.plan()
-      // Let hunt release the last fly and set the cooldown before retargeting.
-      if(!this.prey && (!night || this.hunger.value>=hungry))this.preyInSight()
+      if(resting){
+        this.relief(dt*1.45)
+        this.nextSlip=Math.max(this.nextSlip,this.time+21)
+      }else if(!this.hat){
+        this.watch()
+        this.plan()
+        if(!this.prey && (!night || this.hunger.value>=hungry))this.preyInSight()
+      }
     }
     this.move(dt)
     this.tuck=damp(this.tuck,this.leaf?1:0,4,dt)
     this.blush=this.famished?0:damp(this.blush,this.time<this.blushUntil?1:0,5,dt)
     if(this.time>6 || this.challenge>=0)this.acclimating=false
-    const hiding=this.frozen || this.leaf || (!this.acclimating && !this.hunting)
+    const hiding=!home && (this.frozen || this.leaf || (!this.acclimating && !this.hunting))
     const mask=hiding?(.96-.55*this.speed-.19*this.embarrassment/100)*(1-this.blush):0
     this.camo=this.famished?0:damp(this.camo,clamp(mask,0,1),mask>this.camo?4.2:9,dt)
     this.pose(dt)

@@ -17,6 +17,21 @@ function family(seed=7){
   return {...all,c}
 }
 
+test('Gandalf relaxes at the star blanket and packs his hat before taking a step',()=>{
+  const {c}=family()
+  c.restore({...c.snapshot(),trail:'loft',perch:15.8,hunger:10,embarrassment:40},0)
+  for(let i=0;i<60;i++)c.update(.05,1)
+  assert.ok(c.sheltered && c.hat===1 && c.embarrassment<40)
+  assert.ok(c.start(2))
+  const start=c.distance
+  for(let i=0;i<12;i++)c.update(.05,1)
+  assert.ok(c.hat>0 && c.hat<1)
+  assert.equal(c.distance,start)
+  for(let i=0;i<60;i++)c.update(.05,1)
+  assert.equal(c.hat,0)
+  assert.notEqual(c.distance,start)
+})
+
 test('independent eyes and planted diagonal grips follow the curved wood through a freeze and a turn',()=>{
   const {c,o,gus}=family()
   o.act='sleep'

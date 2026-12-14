@@ -30,7 +30,7 @@ export class MudPrank {
     deal.rest=0
     s.fear=won?0:100
     this.octa.settleDeal(s,won)
-    s.say(won?'Permanent contract!':'I’m on the menu…',.62)
+    s.say(won?'Permanent contract!':'I’m on the menu…',.62,true)
     s.path=[]
     s.order='roam'
     s.wait=1.9
@@ -39,12 +39,12 @@ export class MudPrank {
   // Let the offer, pause and reply play out at the tip of Octa's arm.
   private negotiate(s:Shrimp,dt:number){
     if(s.wait>.82 && s.wait-dt<=.82 && this.octa.act==='shrimp')
-      this.octa.speech.say('For life.',{tone:'reply'})
+      this.octa.speech.say('For life.',{tone:'reply',important:true})
     s.wait=Math.max(0,s.wait-dt)
     if(s.wait>0)return
     s.order='roam'
     s.flip=.42
-    s.say('Deal!',.48)
+    s.say('Deal!',.48,true)
     const away=s.position.clone().sub(this.octa.position).normalize().multiplyScalar(1.32).add(s.position)
     if(this.nav.space.clear(s.position,away,this.nav.radius))s.path=[away]
     s.think=1.6

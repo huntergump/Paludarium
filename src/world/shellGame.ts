@@ -47,6 +47,13 @@ export class Sergeant {
   tags=0
   sprung=0
   trap?:Station
+  trapKind:NonNullable<Save['trapKind']>='leaf'
+  caged=0
+  shock=0
+  opening=0
+  get detained(){return this.caged>0 || this.shock>0}
+  latch(){return new Vector3(0,.61,0).applyQuaternion(this.facing).add(this.position)}
+  get trapName(){return {leaf:'Snap leaf',cage:'Cage',spark:'Static shock'}[this.trapKind]}
   drop?:Station
   balance=0
   wait=0
@@ -84,6 +91,8 @@ export class Sergeant {
     return this.route.length?1-smoothstep(this.wait,0,1.25):smoothstep(this.wait,0,1.25)
   }
   get planName(){
+    if(this.caged)return this.underwater?'Awaiting shrimp':'Awaiting air support'
+    if(this.shock)return 'Regain composure'
     if(this.moving)return 'Move HQ'
     if(this.job==='scout')return 'Find their base'
     if(this.job==='guard' || this.job==='patrol' || this.job==='set')return 'Defend the base'
@@ -97,6 +106,9 @@ export class Sergeant {
   get underwater(){return this.position.y<0}
   get hiding(){return this.pause>0 || this.job==='guard' && this.route.length===0}
   get status(){
+    if(this.caged)return 'Caged · '+Math.floor(this.caged)+'s'
+    if(this.shock)return 'Positively shocked'
+    if(this.opening)return 'Released!'
     if(this.moving){
       if(!this.route.length)return 'Setting up camp'
       if(this.wait)return 'Packing the shells'
@@ -119,10 +131,16 @@ export class Sergeant {
     return {root:'Roots',tree:'Trees',bank:'Shore',sand:'Seabed'}[this.paths.edges[this.site.edge].lane]
   }
 
-  say(text:string,delay=0){this.speech.say(text,{duration:1.9,tone:this.side<0?'plain':'reply',delay})}
+  say(text:string,delay=0,important=false){this.speech.say(text,{duration:1.9,tone:this.side<0?'plain':'reply',delay,important})}
+  release(message:string){
+    if(!this.caged)return
+    this.caged=0
+    this.opening=this.wait=.72
+    this.say(message,0,true)
+  }
   salute(){
     this.signal=1.2
-    this.say(this.side<0?'Classified.':'At ease, civilian.')
+    this.say(this.caged?'I have a plan.':this.side<0?'Classified.':'At ease, civilian.',0,true)
   }
   go(job:Job,goal:Station,lane?:Lane){
     this.job=job
@@ -182,6 +200,13 @@ export class Sergeant {
     this.flinch=Math.max(0,this.flinch-dt)
     this.balance=clamp(this.balance+dt*(this.underwater?-.75:.25),-60,60)
     this.chase=Math.max(0,this.chase-dt)
+    this.opening=Math.max(0,this.opening-dt)
+    if(this.detained){
+      this.speed=0
+      if(this.caged)this.caged=Math.min(86400,this.caged+dt)
+      this.shock=Math.max(0,this.shock-dt)
+      return false
+    }
     if(this.dive){this.fall(dt,ripple);return false}
     this.pause=Math.max(0,this.pause-dt)
     const hiding=this.hiding
@@ -219,6 +244,7 @@ export class Sergeant {
   snapshot():Save{
     const {site,goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap}=this
     return {site:{...site},goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap,
+      trapKind:this.trapKind,caged:this.caged,shock:this.shock,
       dive:this.dive,base:this.base,known:this.known,checked:this.checked,moves:this.moves,
       intel:{...this.intel},reports:this.reports,meals:this.meals}
   }
@@ -236,6 +262,9 @@ export class Sergeant {
     if(this.moving && this.destination<0)this.homeward('retreat')
     const {shells,captures,tags,sprung,trap,drop,loot,plan,wait,pause,balance}=save
     Object.assign(this,{shells,captures,tags,sprung,trap,drop,loot,plan,wait,pause,balance})
+    this.trapKind=save.trapKind??'leaf'
+    this.caged=this.job==='retreat'?save.caged??0:0
+    this.shock=this.job==='retreat'?save.shock??0:0
     this.cover=this.hiding?1:0
     this.pose(0)
     const node=this.paths.node(this.site)
@@ -275,9 +304,9 @@ export class ShellGame {
     return c.balance>16?'sand':r<(c.balance<0?0:.14)?'sand':r<.57?'tree':'bank'
   }
   // The same territorial rules and shell recovery apply to a sentry's tag.
-  defend(team:number){
+  defend(team:number,air=false){
     const owner=this.pair[team],rival=this.pair[1-team]
-    if(!rival.away || !rival.underwater || rival.dive || rival.job==='retreat')return false
+    if(owner.caged || !rival.away || rival.underwater===air || rival.dive || rival.job==='retreat')return false
     this.tag(owner,rival,false)
     return true
   }
@@ -291,7 +320,7 @@ export class ShellGame {
       c.checked=0
     }
     // Only re-plan an outbound raid. Never interrupt an escape, delivery or dive.
-    if(!c.dive && (c.job==='scout' || c.job==='raid') && c.known>=0){
+    if(!c.dive && !(foe.caged && foe.drop) && (c.job==='scout' || c.job==='raid') && c.known>=0){
       const lane=bridge(c.lane)===c.lastTrap?c.lane==='bank'?'tree':'bank':c.lane
       c.go('raid',this.paths.station(foe.bases[c.known]),lane)
     }
@@ -342,6 +371,12 @@ export class ShellGame {
   }
   private raid(c:Sergeant,foe:Sergeant){
     if(c.drop){c.go('recover',c.drop);return}
+    // A patrol can lose its prize to a second, already armed trap.
+    // With its owner locked up, that dropped shell is still in play.
+    if(foe.caged && foe.drop){
+      c.go('raid',foe.drop)
+      return
+    }
     if(!c.shells && foe.loot!=='stolen'){
       c.plan=5
       c.go('search',this.paths.station(c.bases[0]+8))
@@ -381,7 +416,7 @@ export class ShellGame {
     }
   }
   private orders(c:Sergeant,foe:Sergeant){
-    if(c.drop || (!c.shells && foe.loot!=='stolen')){this.raid(c,foe);return}
+    if(c.drop || foe.caged || (!c.shells && foe.loot!=='stolen')){this.raid(c,foe);return}
     if(!c.trap || this.random()<.18){
       const edge=bridge(c.intel.route && c.intel.route!=='root'?c.intel.route:this.draw(c))
       const t=.1+.17*this.random()
@@ -406,11 +441,15 @@ export class ShellGame {
       case 'set':{
         // Relocation replaces the previous trap atomically.
         c.trap={...c.site}
+        const draw=this.random()
+        // Only one live cage in a match. The other side can still
+        // field a snap leaf or spark while the rescue is in progress.
+        c.trapKind=draw<.38?'leaf':draw<.71 && !foe.caged && !(foe.trap && foe.trapKind==='cage')?'cage':'spark'
         const row=Math.floor(c.site.edge/3)
         c.go('guard',this.paths.station(4*row+(c.side>0?2:1)))
         c.wait=1.15
         c.signal=1.1
-        c.say(c.side<0?'Your move, Major.':'After you, Vlad.')
+        c.say(c.trapKind==='cage'?'Room for one.':c.trapKind==='spark'?'A shocking idea.':c.side<0?'Your move, Major.':'After you, Vlad.')
         break
       }
       case 'guard':
@@ -419,6 +458,13 @@ export class ShellGame {
         break
       case 'scout':
       case 'raid':{
+        if(foe.caged && foe.drop && c.site.edge===foe.drop.edge && Math.abs(c.site.t-foe.drop.t)<.001){
+          foe.drop=undefined
+          c.loot='stolen'
+          c.homeward('haul')
+          c.say('Back on the books.')
+          break
+        }
         const node=this.paths.node(c.site)
         if(foe.moving || node!==foe.home){
           const missed=foe.bases.indexOf(node)
@@ -464,7 +510,8 @@ export class ShellGame {
           const won=c.loot==='stolen'
           if(won){
             c.captures++
-            c.say(c.side<0?'Another for Vlad.':'Read it and weep.')
+            c.say(c.side<0?'Another for Vlad.':'Read it and weep.',0,true)
+            foe.release('One shell. Expensed.')
           }else c.say('Base secure.')
           c.shells++
           c.loot='none'
@@ -499,11 +546,14 @@ export class ShellGame {
     raider.homeward('retreat')
     raider.wait=.7
     raider.flinch=.7
+    if(trapped && defender.trapKind==='cage')raider.caged=.001
+    if(trapped && defender.trapKind==='spark')raider.shock=1.6
     defender.signal=.67
-    raider.say(trapped?'I saw that.':'A technicality.',.42)
+    raider.say(raider.caged?'Extraction. Now.':raider.shock?'BZZZT!':trapped?'I saw that.':'A technicality.',.42,trapped)
     defender.say(trapped?'Works every time.':defender.side<0?'Dismissed.':'Back in line!')
     if(defender.loot==='none' && defender.job!=='retreat' && !defender.dive && !defender.moving){
       if(defender.drop)defender.go('recover',defender.drop)
+      else if(raider.caged)this.raid(defender,raider)
       else if(defender.job==='intercept')defender.homeward('retreat')
     }
   }
@@ -569,8 +619,8 @@ export class ShellGame {
       this.encounter(b,a,check)
       if(first && !a.dive)this.fork(a,b)
       if(second && !b.dive)this.fork(b,a)
-      if(!a.dive && !a.route.length && !a.wait && !a.pause)this.arrive(a,b)
-      if(!b.dive && !b.route.length && !b.wait && !b.pause)this.arrive(b,a)
+      if(!a.detained && !a.dive && !a.route.length && !a.wait && !a.pause)this.arrive(a,b)
+      if(!b.detained && !b.dive && !b.route.length && !b.wait && !b.pause)this.arrive(b,a)
     }
   }
 }

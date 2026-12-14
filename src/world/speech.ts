@@ -6,15 +6,20 @@ export class Speech {
   tone:Tone='plain'
   age=0
   duration=0
+  important=false
 
-  say(text:string,{duration=1.65,delay=0,tone='plain'}:{duration?:number,delay?:number,tone?:Tone}={}){
+  say(text:string,{duration=1.65,delay=0,tone='plain',important=false}:{duration?:number,delay?:number,tone?:Tone,important?:boolean}={}){
     this.text=text
     this.tone=tone
     this.age=-delay
     this.duration=duration
+    this.important=important || tone==='startled'
   }
 
   get visible(){return !!this.text && this.age>=0}
+  show(quiet:boolean,zoom:number){
+    return this.visible && (!quiet || this.important || zoom>=3)
+  }
 
   update(dt:number){
     if(!this.text)return

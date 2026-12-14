@@ -3,7 +3,7 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'fly'|'hermit'|'snail'
+export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail'
 
 const bios={
   gus:'A grumpy bullfrog who guards his peace and counts every fly. Just don’t call it a competition.',
@@ -13,6 +13,7 @@ const bios={
   carmilla:'A patient vampire crab. She sets ambushes for Vlad and takes his shells east.',
   fly:'A restless shoreline fly. A sunny leaf makes a fine landing pad, unless Gus or Gandalf is watching.',
   shrimp:'',
+  dragonfly:'',
   hermit:'',
   snail:'A quiet grazer from the pipe. A patch of green and a little distance from shell collectors would be lovely.',
 }
@@ -48,6 +49,21 @@ export function controls(clock:HabitatClock) {
   const hunger=meter('#hunger'),personality=meter('#personality')
   const trait=get('#trait')
   const mix=ambience(sound,pause)
+  const quietTalk=get<HTMLInputElement>('#quiet-talk')
+  const falls=get<HTMLInputElement>('#falls-level'),wild=get<HTMLInputElement>('#wild-level')
+  function levels(waterfall=100,wildlife=100){
+    falls.value=String(waterfall)
+    wild.value=String(wildlife)
+    get('#falls-value').textContent=falls.value+'%'
+    get('#wild-value').textContent=wild.value+'%'
+    mix.levels(waterfall/100,wildlife/100)
+  }
+  falls.oninput=wild.oninput=()=>levels(+falls.value,+wild.value)
+  get('#reset-audio').onclick=()=>levels()
+  sound.addEventListener('click',()=>{
+    get('#audio-hint').textContent=sound.getAttribute('aria-pressed')==='true'?
+      'Press M to mute the habitat.':'Muted. Press M to hear your changes.'
+  })
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     motion.checked = false
     pause.checked = true
@@ -58,21 +74,25 @@ export function controls(clock:HabitatClock) {
   const state = {
     get camera(){return camera},
     get crab(){return camera==='vlad'?0:camera==='carmilla'?1:-1},
-    shrimp:0,fly:0,nextShrimp:()=>{},
+    shrimp:0,dragonfly:0,fly:0,nextShrimp:()=>{},nextDragonfly:()=>{},
     hermit:0,snail:0,nextWalker:(_kind:'hermit'|'snail')=>{},
     get onFoot(){return camera==='hermit' || camera==='snail'},
     get revision(){return revision},
     get motion() { return motion.checked },
     get paused() { return pause.checked },
     get bubbles() { return bubbles.checked },
+    get quietTalk() { return quietTalk.checked },
     get paths() { return paths.checked },
     snapshot():Snapshot['settings']{
-      return {motion:motion.checked,bubbles:bubbles.checked,paused:pause.checked}
+      return {motion:motion.checked,bubbles:bubbles.checked,paused:pause.checked,
+        quietTalk:quietTalk.checked,waterfall:+falls.value,wildlife:+wild.value}
     },
     restore(saved:Snapshot['settings']){
       motion.checked=saved.motion
       pause.checked=saved.paused
       bubbles.checked=saved.bubbles
+      quietTalk.checked=saved.quietTalk??false
+      levels(saved.waterfall,saved.wildlife)
       readClock(true)
     },
     select,readClock,mix,readTemper:meter('#deal-meter'),showToday:()=>{},
@@ -139,7 +159,8 @@ export function controls(clock:HabitatClock) {
       get('#personality').hidden=camera==='snail'
       get('#fashion').hidden=!state.onFoot
       get('#shell-icon').toggleAttribute('hidden',!state.onFoot)
-      get('#shrimp-actions').hidden=!shrimp
+      get('#shrimp-actions').hidden=!shrimp && camera!=='dragonfly'
+      get('#dragonfly-icon').toggleAttribute('hidden',camera!=='dragonfly')
       get('#shrimp-icon').toggleAttribute('hidden',!shrimp)
       get('#fly-icon').toggleAttribute('hidden',!fly)
       get('#crab-actions').hidden=!crab
@@ -161,6 +182,7 @@ export function controls(clock:HabitatClock) {
   }
   all('view').forEach(button=>button.onclick=()=>{
     const view=button.dataset.view as CameraMode
+    if(view==='dragonfly'){state.nextDragonfly();return}
     if(view==='hermit' || view==='snail'){state.nextWalker(view);return}
     select(following() && view===camera?'manual':view)
   })
@@ -169,7 +191,7 @@ export function controls(clock:HabitatClock) {
   all('section').forEach(button=>button.onclick=()=>{
     const section=button.dataset.section!
     active('section',section)
-    for(const name of ['camera','world','swim'])get('#'+name).hidden=section!==name
+    for(const name of ['camera','world','audio','swim'])get('#'+name).hidden=section!==name
     panel.scrollTop=0
   })
   paths.onchange=()=>{
@@ -284,6 +306,7 @@ export function controls(clock:HabitatClock) {
     if (e.key==='4')select('vlad')
     if (e.key==='5')select('carmilla')
     if (e.key==='6')state.nextShrimp()
+    if (e.key==='9')state.nextDragonfly()
     if (e.key==='7')state.nextWalker('hermit')
     if (e.key==='8')state.nextWalker('snail')
     if (e.code==='Space' && !document.activeElement?.matches('button, input')) {

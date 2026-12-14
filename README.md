@@ -38,6 +38,10 @@ Consider letting several people care for the same habitat from separate accounts
 
 ## Explore
 
+- Press **9** to follow a dragonfly. Press it again to switch. The **Air recon** and **Air guard** buttons on each crab’s card jump straight to their recruits.
+- In **Settings → World**, switch on **Quieter speech bubbles** to keep reactions, promotions and milestones visible while browsing. Zoom to 3× for the usual chatter.
+- In **Settings → Sound**, adjust **Waterfall** and **Wildlife** separately. The waterfall slider also changes the muffled underwater sound. **Restore sound levels** returns both to 100%.
+
 - Press **4** for Vlad or **5** for Carmilla, use the Shell heist buttons in camera settings, or right-click or long-press a crab. Choose **View HQ** to watch the basket while its owner is away. Use the two follow buttons to return to the crab or switch sides. Tap a crab for a salute. **Esc** leaves inspection.
 - Press **6** to follow a shrimp. Press it again or choose **Next shrimp** to cycle through the lagoon. Select a named crew member on a crab’s card to follow that recruit directly. Right-click or long-press any resident, including a fly, for a short bio. Everyone except the snails also shows today’s favourite colour.
 - Press **7** for the five hermit crabs or **8** for the snails. Repeat to cycle. Left-click a hermit for a pose or tap a snail to make it duck inside its shell.
@@ -83,7 +87,9 @@ Sergeant Major Vlad wears purple and orange on the west bank. Sergeant Major Car
 - **Capture** a shell by stealing it from the rival's basket and getting it home. Shells counts the current stash. Captures counts completed thefts, even when the rival steals a shell back. A basket displays up to nine shells and carries the entire stash.
 - **Move HQ.** The first successful theft with no outstanding recovery triggers a move. On later captures the winner may keep a good position. Watch for both claws raising a basket with a purple or scarlet pennant. Each side has five sites spanning Moss bank, Fern crown, the submerged Sand hollow, Reed island and the Outer bluff. The old site is empty while the basket travels. A raid can take a shell once the basket is set down.
 - **Scout.** Each crab remembers where it last saw the rival's basket. Seeing the basket in transit or finding an empty ledge prompts a search. Spotting the planted pennant through a clear line of sight can save a long detour. Switch sides to compare their reports.
-- **Defend** the home half of the cove by tagging an intruder or springing a leaf trap. Each defender has one trap slot. The intruder has to go home and leaves any stolen shell where the tag happened. The defender can retrieve it. Only an empty base with no shell left to recover sends its owner out to find a replacement.
+- **Defend** the home half of the cove by tagging an intruder or springing a snap leaf, cage or static trap. Each defender has one trap slot. The intruder has to go home and leaves any stolen shell where the tag happened. The defender can retrieve it. Only an empty base with no shell left to recover sends its owner out to find a replacement.
+- A [brass cage](docs/extraction.jpg) holds a raider until the rival banks a stolen shell or a rescuer reaches the latch. Dragonflies fly to land and tree cages. Shrimp open submerged ones. If the relevant crew is empty, a wild volunteer can join on arrival. Only one cage can be in play at once so the two crabs can’t lock each other up.
+- Static traps flash a lightning bolt, then a burst of inked sparks. The startled crab shakes it off and heads home.
 - **Watch** for stalk eyes peering over moss. The crabs scout from cover, use sightlines to chase intruders, remember sprung traps and sometimes take a different route back. Vlad's quicker stride helps him keep up with Carmilla's more defensible bank.
 - **Routes** follow the tops of the modeled boughs, shoreline ledges, roots and seabed. The crabs walk underwater. They can push off a branch, fall and sink to the bottom. Route choices favour about three quarters of their time on land.
 - **Saves** include moves in progress, each crab's last sighting and search progress, positions, orders, cargo, traps, dropped shells and scores. The match runs while the habitat is active. Gus and Gandalf occasionally comment on passing crabs but stay out of the rivalry.
@@ -99,6 +105,16 @@ Bijou, Dapper, Moxie, Velvet and Basilio walk the sand, climb the exit roots and
 - A hermit walking right over one of Octa’s hiding places can dig up the shell and try it on. The old shell stays on the surface. Completed hides survive a reload. If interrupted during a delivery, the shell stays at its original spot.
 - Shell identities, positions, daily preferences, heard opinions, confidence, wins, grazers and algae recovery persist. A reload during a fitting keeps the previous owner until a new fitting completes.
 
+Two flowering banks and two submerged gardens near the ends of the habitat offer places to rest, forage for algae and compare shells.
+
+## Dragonfly crews
+
+Up to three wild [dragonflies](docs/dragonfly.jpg) share the canopy with each crab’s aerial scout and guard. New arrivals fly in from the sides. Each has its own name, colour, banding and daily favourite. A wary dragonfly keeps its distance. A hungry one can take a fly in midair.
+
+- Scouts observe traps, routes, rival air crews and exposed bases. They must return to a crab above water before the sightings appear on its map.
+- Guards wait on a branch or bank for a clear view of an intruder, then commit to a single pass. A successful tag takes them off duty for about a minute. They can still respond to a cage.
+- Service and successful tasks raise loyalty. Reports, tags and rescues earn promotions to Private, Sergeant and Officer after 1, 3 and 6 tasks. Veterans see farther, move faster and stand a better chance of getting away from a rival crab.
+
 ## Shrimp crews
 
 Three wild shrimp forage for floating algae and tuck themselves into pockets beside rock and wood. Watch the old pipe near the middle of the pool for new arrivals. Each has a name, colour and shell pattern. A wild shrimp’s fear rises after a scare and eases in cover. Hunger eventually draws it out.
@@ -106,7 +122,7 @@ Three wild shrimp forage for floating algae and tuck themselves into pockets bes
 - Each crab can hire one scout and one guard by meeting a wild shrimp. Vacancies draw new wild shrimp through the pipe, up to seven shrimp in total.
 - **Recon** observes the enemy HQ, routes, traps and crew. A scout has to find its commander again to deliver the report. A crab high in the canopy may keep a scout waiting below. The report can redirect a raid, help avoid a trap or inform the next defence. Map triangles mark crew members and diamonds mark traps. Outlines show reported enemy positions, which can go stale.
 - **Defence** guards the underwater crossing. A successful tag turns the intruder back and drops a stolen shell. An opposing crab can catch and eat either recruit. A hungry Octa also hunts shrimp. Tail flips, cover and a quick reaction can save a shrimp. Opposing shrimp trade reef reports and invite each other for algae breaks when the coast is clear.
-- **Loyalty** grows with service and encourages bolder outings. Completed reports or tags earn Private after one, Sergeant after three and Officer after six. Each promotion improves speed, sight and reactions. The habitat saves identities, roles, meals, progress and undelivered reports. On reload shrimp choose fresh paths from their saved positions.
+- **Loyalty** grows with service and encourages bolder outings. Completed reports, rescues or tags earn Private after one, Sergeant after three and Officer after six. Each promotion improves speed, sight and reactions. The habitat saves identities, roles, meals, progress and undelivered reports. On reload shrimp choose fresh paths from their saved positions.
 
 ## Octa’s deal
 
@@ -119,7 +135,9 @@ Three wild shrimp forage for floating algae and tuck themselves into pockets bes
 
 ## Gandalf
 
-- Gandalf explores 21 branch perches and 15 rock destinations. Two upper loops rejoin the lower branches, two more climbs lead to crowns above the waterfall and stump, and a root on each bank meets the rock shelf. Between excursions he hunts nearby flies and returns to the low cove within Octa’s reach.
+- [Star blanket](docs/star-blanket.jpg) is his private lookout on the high middle branch. He can find it himself or you can pick it on his challenge map. He unpacks a battered blue hat, lets his embarrassment subside and tucks the hat away before he walks. His perch is safe from discovery while he rests.
+
+- Gandalf explores 22 branch perches and 15 rock destinations. Two upper loops rejoin the lower branches, two more climbs lead to crowns above the waterfall and stump, and a root on each bank meets the rock shelf. Between excursions he hunts nearby flies and returns to the low cove within Octa’s reach.
 - Try **Lily ledge → Falls wall → Mist shelf → Falls crown** to follow a route from the pool up the cliff and back into the canopy. The follow camera fades nearby obstructions while he climbs. Gus and Octa still have to see him through the actual habitat.
 - On slate he spreads his toes over the uneven surface. He wraps them around branches as he steps back onto wood. His camouflage takes on the grey and green of the mossy stone.
 - Gandalf sways over one planted diagonal while the other two feet open, reach and clamp. The toes form two opposing pads, with three toes on the inside in front and on the outside in back. His curled tail lifts over bends. His eyes scan separately until both turn to track a fly. The tongue has to reach that live fly before Gus does.
@@ -131,6 +149,8 @@ Three wild shrimp forage for floating algae and tuck themselves into pockets bes
 - The race uses the habitat clock. Each higher daily total earns one win and a tie earns neither animal a win. Both best days, wins, current totals, streaks and challenge scores survive reloads. Time spent away adds no flies or unseen seconds. Restoring a game ends unfinished challenges.
 
 ## Octa
+
+- Look for the [weathered yellow toy Beetle](docs/beetle.jpg) behind the sandy clearing. Octa settles through the open roof there at dusk. The missing door lets you peek inside as she sleeps.
 
 - Eight individually posed arms share one dynamic mesh with a web at the base and two rows of instanced suckers. The arms trail during a swim, brace on the shoreline, curl and reach for world-space targets. The mantle pumps and grows branching tufts. Pigment shifts by mood and can blend with rock, moss or bark.
 - On climbs the body tilts away from the rock. The arm solver plants staggered grips on the rendered triangles, turns the sucker rows toward the surface and separates the tapered arms beyond their shared web. Soft foliage can still brush through them.

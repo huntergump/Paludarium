@@ -6,6 +6,7 @@ import { MeshData, sweep, V } from './mesh.ts'
 import { bed } from './habitat.ts'
 import type { Sergeant, ShellGame } from './shellGame.ts'
 import { atmosphere, type Uniforms } from './space.ts'
+import { trapModel } from './trapModel.ts'
 
 const {sin,cos,PI}=Math
 const up=V(0,1,0),toward=V(0,0,1)
@@ -259,7 +260,8 @@ export function crabModels(game:ShellGame,uniforms:Uniforms){
     })
     const bait=new MeshData()
     bead(bait,V(0,.047,0),V(.049,.048,.05),color.tip,eye)
-    part(trap,bait)
+    const lure=part(trap,bait)
+    const effects=trapModel(c,rig,trap,material)
     let spring=0,sprung=c.sprung
     const eyes=[-1,1].map(s=>{
       const g=new MeshData(),stalk=link(body,.012,.014,color.joint)
@@ -368,6 +370,13 @@ export function crabModels(game:ShellGame,uniforms:Uniforms){
       body.rotation.y=(.19*watch+.07*rock)*(1-lift)
       body.position.y=.007*sin(t*2)+.009*Math.abs(rock)+.013*c.signal
       body.scale.set(1-.24*c.cover,1-.27*c.cover,1-.56*c.cover)
+      if(c.shock>0 && c.shock<1.38){
+        const kick=Math.min(1,c.shock*2)
+        body.position.y+=.094*Math.abs(sin(24*t))*kick
+        body.rotation.z+=.23*sin(t*48)*kick
+        body.scale.y+=.17*sin(t*44)*kick
+      }
+      effects(t)
       for(const leg of legs)leg(axis,direction)
       for(const look of eyes)look(t,watch)
       for(const claw of claws)claw(t,rock,lift)
@@ -383,6 +392,7 @@ export function crabModels(game:ShellGame,uniforms:Uniforms){
       if(c.sprung!==sprung){spring=.89;sprung=c.sprung}
       spring=Math.max(0,spring-dt)
       trap.visible=!!c.trap || !!spring
+      lure.visible=leaves[0].visible=leaves[1].visible=c.trapKind==='leaf'
       if(c.trap){
         game.paths.point(c.trap,trap.position,trap.quaternion)
         trap.translateY(.023)
@@ -392,7 +402,7 @@ export function crabModels(game:ShellGame,uniforms:Uniforms){
       leaves[1].rotation.z=-leaves[0].rotation.z
     }
     update()
-    return {update,anchor:(p:Vector3)=>p.copy(rig.position).addScaledVector(up,.31+.32*c.lift),
+    return {update,anchor:(p:Vector3)=>p.copy(rig.position).addScaledVector(up,c.caged || c.shock?.83:.31+.32*c.lift),
       hit:(ray:Raycaster)=>{
         const t=ray.ray.closestPointToPoint(rig.position,delta)
         if(t.distanceTo(rig.position)>.36)return

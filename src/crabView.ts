@@ -2,9 +2,10 @@ import { MathUtils, Vector3 } from 'three'
 import type { controls } from './controls'
 import type { ShellGame } from './world/shellGame'
 import type { Lagoon } from './world/shrimp'
+import type { AirCrew } from './world/dragonfly'
 import { sites } from './world/crabSites'
 
-export function shellView(game:ShellGame,ui:ReturnType<typeof controls>,lagoon:Lagoon){
+export function shellView(game:ShellGame,ui:ReturnType<typeof controls>,lagoon:Lagoon,air:AirCrew){
   const map=document.querySelector<SVGSVGElement>('#raid-map')!
   const swap=document.querySelector<HTMLButtonElement>('#switch-crab')!
   const status=document.querySelector('#gus-status')!
@@ -39,13 +40,15 @@ export function shellView(game:ShellGame,ui:ReturnType<typeof controls>,lagoon:L
     const pads=c.bases.map(node=>shape('circle',{cx:'0',cy:'0',r:'2.15',stroke:color,
       fill:'#12251f',transform:'translate('+coords(game.paths.nodes[node])+')'}))
     const trap=shape('path',{d:'M0 -4L4 0 0 4 -4 0Z',stroke:color,fill:'#10201a','stroke-width':'1.6'})
-    const scouts=(['recon','defence'] as const).map(role=>{
+    const scouts=(['recon','defence','airRecon','airDefence'] as const).map(key=>{
+      const crew=key.startsWith('air')?air:lagoon
+      const role=key==='recon'||key==='airRecon'?'recon':'defence'
       const marker=shape('path',{d:'M0 -3.5L3.4 2.5H-3.4Z',stroke:color,'stroke-width':'1.4'})
       const title=document.createElementNS(map.namespaceURI,'title')
       marker.append(title)
       return (local:boolean,viewer:number)=>{
-        const seen=game.pair[viewer].intel[role]
-        const member=local?lagoon.crew(i,role):undefined
+        const seen=game.pair[viewer].intel[key]
+        const member=local?crew.crew(i,role):undefined
         const position=member?.position??(!local && seen?p.set(seen[0],seen[1],0):undefined)
         marker.setAttribute('visibility',position?'visible':'hidden')
         if(!position)return
@@ -104,7 +107,7 @@ export function shellView(game:ShellGame,ui:ReturnType<typeof controls>,lagoon:L
     label(status,'Sgt. Maj. · '+c.status)
     label(swap,'Follow '+game.pair[1-id].name)
     label(plan,(c.job==='raid'?'Raid · ':c.job==='haul'?'Escape · ':'Plan · ')+c.planName)
-    label(lane,c.laneName)
+    label(lane,c.laneName+(c.trap?' · '+c.trapName:''))
     label(cargo,c.moving?'HQ in transit':{none:'',own:'Recovered shell',new:'Fresh shell',stolen:'Stolen shell'}[c.loot])
     for(const draw of markers)draw(id)
     let path='M'+coords(c.position)

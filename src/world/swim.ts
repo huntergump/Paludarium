@@ -1,5 +1,5 @@
 import { Box3, CatmullRomCurve3, Line3, Vector3 } from 'three'
-import { bed, bounds, type Habitat, type Limb, type XYZ } from './habitat.ts'
+import { bed, bounds, burrow, type Habitat, type Limb, type XYZ } from './habitat.ts'
 
 type Solid = {box:Box3, axis?:Line3, radius:number, name:string}
 const cell=4
@@ -13,6 +13,11 @@ export class SwimSpace {
   private closest = new Vector3()
 
   constructor(layout:Habitat,extra:Limb[]=[]){
+    // Keep through traffic off the toy car. Octa switches from swimming
+    // to a deliberate descent through the open roof at her doorstep.
+    const [x,z]=burrow,y=bed(x,z)+.3
+    this.insert({box:new Box3(new Vector3(x-1.72,y-.3,z-1.12),new Vector3(x+1.72,y+1.16,z+1.12)),
+      radius:0,name:'Beetle'})
     layout.rocks.forEach(({center,radii},i)=>{
       const box=new Box3().setFromCenterAndSize(center,radii.clone().multiplyScalar(2.10))
       this.insert({box,radius:0,name:'rock '+i})

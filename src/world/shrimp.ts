@@ -10,12 +10,14 @@ import type { Sergeant, ShellGame } from './shellGame.ts'
 import { Speech } from './speech.ts'
 import type { Sight } from './sight.ts'
 import type { SwimSpace } from './swim.ts'
+import { banks, gardens } from './gatherings.ts'
 
 type Save=NonNullable<Snapshot['shrimp']>[number]
 type Role=Save['role']
 type Team=Save['team']
 const {clamp,damp}=MathUtils
 const orders={
+  rescue:'Releasing the latch',
   enter:'Emerging from the pipe',rest:'Tucked into cover',roam:'Exploring',food:'Grazing on algae',
   flee:'Tail-flipping away',watch:'Watching the crossing',charge:'Going for the tag',
   scout:'Scouting enemy waters',deliver:'Returning with intel',meet:'Approaching a crab',
@@ -128,12 +130,12 @@ export class Shrimp {
     this.velocity.setScalar(0)
     this.wait=3.1
     this.alert=this.flip=this.nibble=this.greeting=this.hiding=0
-    this.say('Off the menu?',1.12)
+    this.say('Off the menu?',1.12,true)
   }
   get hidden(){return this.hiding>.68}
   get risk(){return this.team<0 || this.deal?.state==='failed'?1-this.fear/100:.36+.005*this.loyalty+.045*this.level}
   get carrying(){return Object.keys(this.intel).length>0}
-  say(line:string,delay=0){this.speech.say(line,{delay,tone:'reply',duration:1.85})}
+  say(line:string,delay=0,important=false){this.speech.say(line,{delay,tone:'reply',duration:1.85,important})}
   snapshot():Save{
     const {seed,role,team,fear,hunger,loyalty,meals,tasks,returning}=this
     const p=this.shot || this.jab?this.origin:this.order==='enter'?exit:this.position
@@ -174,6 +176,12 @@ export class Lagoon {
     }
     for(let i=0;i<22;i++){
       const base=this.water(V((i-10.5)*2.9,-1.03-rng()*5.8,3.15+rng()*3.8))
+      if(base)this.algae.push({base,position:base.clone(),regrow:0})
+    }
+    for(const site of [...banks,...gardens]){
+      const p=game.paths.point(site)
+      p.y=p.y<0?p.y+1.33:-.93
+      const base=this.water(p)
       if(base)this.algae.push({base,position:base.clone(),regrow:0})
     }
     for(const [i,x] of [-6.3,6.15,0].entries()){
@@ -289,14 +297,14 @@ export class Lagoon {
     c.say(s.name+', '+(role==='recon'?'find their HQ.':'hold the line.'))
     s.say(role==='recon'?'Do I get a desk?':'Is this overtime?',.76)
   }
-  private award(s:Shrimp){
+  private award(s:Shrimp,rescue=false){
     const c=this.game.pair[Number(s.team)],old=s.level
     s.tasks++
     s.loyalty=Math.min(100,s.loyalty+9)
     c.signal=1.1
-    c.say(old!==s.level?'Promoted. '+s.rank+' '+s.name+'!':s.role==='recon'?
-      'Fine report, '+s.name+'.':'Perfect tag, '+s.name+'.')
-    s.say(old!==s.level?'Algae on me!':s.role==='recon'?'Filed under shells.':'Off reef duty.',.78)
+    c.say(old!==s.level?'Promoted. '+s.rank+' '+s.name+'!':rescue?'Good save, '+s.name+'.':s.role==='recon'?
+      'Fine report, '+s.name+'.':'Perfect tag, '+s.name+'.',0,rescue || old!==s.level)
+    s.say(rescue?'Overtime approved?':old!==s.level?'Algae on me!':s.role==='recon'?'Filed under shells.':'Off reef duty.',.78)
   }
   private eaten(s:Shrimp,enemy?:Sergeant){
     if(!s.alive)return
@@ -447,6 +455,29 @@ export class Lagoon {
     }
     return false
   }
+  private rescue(s:Shrimp){
+    if(s.onMission || s.alert || s.shot)return false
+    for(const team of [0,1] as const){
+      const c=this.game.pair[team]
+      if(!c.caged || !c.underwater || s.team>=0 && s.team!==team)continue
+      if(s.team===-1 && (c.caged<5 || this.shrimp.some(r=>r.alive && r.team===team && !r.onMission)))continue
+      const latch=c.latch()
+      if(s.position.distanceTo(latch)<.55 && !this.sight.blocked(s.position,latch)){
+        if(c.caged<1)return true
+        if(s.team===-1)this.hire(s,team)
+        if(s.team!==team)return false
+        c.release('Free at last!')
+        this.award(s,true)
+        s.order='roam';s.wait=1.25;s.path=[]
+        return true
+      }
+      if(s.order==='rescue' && s.path.length)return true
+      const point=this.water(latch)
+      if(point && this.go(s,'rescue',point)){s.greeting=0;return true}
+    }
+    if(s.order==='rescue'){s.order='roam';s.path=[]}
+    return false
+  }
   private decide(s:Shrimp){
     const p=s.position,{octa:o,game}=this
     const nervous=s.deal?.state==='failed'
@@ -457,6 +488,7 @@ export class Lagoon {
       }
       if(s.hidden && s.hunger<85){s.wait=.9;return}
     }
+    if(this.rescue(s))return
     if(s.team!==-1){
       const foe=game.pair[1-s.team]
       const threat=foe.underwater && !foe.dive && foe.job!=='retreat'

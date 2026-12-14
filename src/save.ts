@@ -13,9 +13,11 @@ const site=z.int().check(z.gte(0),z.lt(sites.length))
 const lane=z.enum(['bank','tree','sand','root'])
 const area=range(-60,60)
 const sighting=z.tuple([area,range(-12,0)])
+const flight=z.tuple([area,range(0,24)])
 const report=z.strictObject({
   base:z.optional(site),route:z.optional(lane),trap:z.optional(station),
   recon:z.optional(sighting),defence:z.optional(sighting),
+  airRecon:z.optional(flight),airDefence:z.optional(flight),
 })
 export type Report=z.infer<typeof report>
 export const habitatDay=12*60
@@ -48,6 +50,27 @@ const shoal=z.array(shrimp).check(z.maxLength(7),z.refine(group=>{
 }))
 const footing=(edges:number[])=>z.strictObject({edge:z.int().check(z.refine(i=>edges.includes(i))),t:range(0,1)})
 const positive=z.int().check(z.gte(1),z.lte(1e9))
+const dragonfly=z.strictObject({
+  seed:count,team:z.union([z.literal(-1),z.literal(0),z.literal(1)]),
+  role:z.enum(['wild','recon','defence']),tasks:count,meals:count,rescues:count,
+  spot:z.tuple([area,range(.01,24),range(-16,10)]),intel:report,
+  hunger:range(0,100),fear:range(0,100),loyalty:range(0,100),cool:z.optional(range(0,90)),
+})
+const wing=z.array(dragonfly).check(z.maxLength(7),z.refine(rows=>{
+  const jobs=new Set(),seeds=new Set()
+  let wild=0
+  for(const row of rows){
+    if(seeds.has(row.seed) || (row.role==='wild')!==(row.team===-1) || row.rescues>row.tasks)return false
+    seeds.add(row.seed)
+    if(row.team===-1){if(++wild>3)return false}
+    else{
+      const key=row.team+row.role
+      if(jobs.has(key))return false
+      jobs.add(key)
+    }
+  }
+  return true
+}))
 const captures=z.tuple([count,count])
 const quests={
   unseen:range(0,1e9),streak:count,buried:count,
@@ -86,6 +109,7 @@ const fashion=z.strictObject({
 }))
 const sergeant=z.strictObject({
   site:station,goal:station,trap:z.optional(station),drop:z.optional(station),
+  trapKind:z.optional(z.enum(['leaf','cage','spark'])),caged:z.optional(range(0,86400)),shock:z.optional(range(0,1.6)),
   base:z.optional(site),known:z.optional(z.union([site,z.literal(-1)])),moves:z.optional(count),
   checked:z.optional(z.int().check(z.gte(0),z.lt(1<<sites.length))),
   job:z.enum(['brief','set','guard','raid','haul','retreat','recover','search','return','intercept','patrol','move','scout']),
@@ -109,10 +133,12 @@ export const snapshot=z.strictObject({
     mode:z.enum(['cycle','local','fixed']),weather:z.enum(['auto','clear','rain','mist']),
     hour,fixedHour:z.optional(hour),day:positive,
   }),
-  settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
+  settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean(),
+    quietTalk:z.optional(z.boolean()),waterfall:z.optional(range(0,150)),wildlife:z.optional(range(0,150))}),
   stones:z.array(stone).check(z.length(6)),
   crabs:z.optional(z.tuple([sergeant,sergeant])),
   shrimp:z.optional(shoal),
+  dragonflies:z.optional(wing),
   fashion:z.optional(fashion),
   journal:z.optional(journal),
   gandalf:z.optional(z.strictObject({

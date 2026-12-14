@@ -20,9 +20,9 @@ const smooth=MathUtils.smoothstep
 const up=new Vector3(0,1,0)
 const names:Record<Act,string>={
   explore:'Exploring',stalk:'Sneaking up on Gus',poke:'Lining up a poke',snack:'Hunting mussels',
-  bat:'Pebble bowling',shore:'Exploring the shore',home:'Heading home',sleep:'In the den',
+  bat:'Pebble bowling',shore:'Exploring the shore',home:'Heading to the Beetle',sleep:'Asleep in the Beetle',
   retreat:'Slipping away',ditch:'Hiding the evidence',hide:'Playing hide & seek',
-  dig:'Clearing the den',
+  dig:'Clearing the footwell',
   jar:'Opening a jar',
   shrimp:'Reaching for a shrimp',
   collect:'Collecting a shell',stash:'Hiding a shell',
@@ -189,14 +189,14 @@ export class Octopus {
     this.fun=Math.min(100,this.fun+amount)
     this.gleeful=this.time+4
   }
-  private quip(line:string,delay=0){
-    this.speech.say(line,{tone:'reply',delay,duration:1.7})
+  private quip(line:string,delay=0,important=false){
+    this.speech.say(line,{tone:'reply',delay,duration:1.7,important})
   }
   waveBack(){
     if(this.jar || this.preview || this.act==='hide' || this.act==='shrimp' || this.waveUntil>this.time)return
     this.waveUntil=this.time+2.1
     this.enjoy(7)
-    this.quip(this.random()<.5?'High eight!':'Tag!')
+    this.quip(this.random()<.5?'High eight!':'Tag!',0,true)
   }
 
   hideAt(p:Vector3,cover:Octopus['cover']){
@@ -237,7 +237,7 @@ export class Octopus {
   previewJar(x:number,z:number){
     const site=this.jarSite(x,z)
     if(!site)return false
-    this.preview=new FoodJar(site.base,line=>this.quip(line),this.ripple)
+    this.preview=new FoodJar(site.base,line=>this.quip(line,0,true),this.ripple)
     return true
   }
 
@@ -292,7 +292,7 @@ export class Octopus {
     if(hunt.found){
       this.jar!.spot()
       this.hunt=undefined
-      this.quip('Found it!')
+      this.quip('Found it!',0,true)
     }else if(hunt.looking && !this.speech.text)this.quip('Hmm...')
   }
 
@@ -324,7 +324,7 @@ export class Octopus {
     if(!found)this.wins++
     this.enjoy(found?18:26)
     this.waveUntil=this.time+2.1
-    this.quip(found?'Busted!':'Ta-da!')
+    this.quip(found?'Busted!':'Ta-da!',0,true)
   }
 
   private go(act:Act,path:Vector3[],walk:Step[]=[]){
@@ -457,7 +457,7 @@ export class Octopus {
           this.accomplice=prey
           this.target.copy(prey.position)
           prey.acceptDeal()
-          this.quip('Gus in the mud. One day.')
+          this.quip('Gus in the mud. One day.',0,true)
         }else{
           this.seize!()
           this.hunger.feed(27)
@@ -478,7 +478,7 @@ export class Octopus {
     this.accomplice=undefined
     if(won)this.enjoy(26)
     if(!this.jar && this.act!=='hide' && this.act!=='sleep')
-      this.quip(won?s.name+' is off the menu!':'Time’s up, '+s.name+'.')
+      this.quip(won?s.name+' is off the menu!':'Time’s up, '+s.name+'.',0,true)
   }
 
   private bowl(){

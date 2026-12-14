@@ -75,15 +75,22 @@ export function soundscape(ctx:BaseAudioContext){
   filter.frequency.value=16000
   filter.Q.value=-3
   filter.connect(master)
+  const wildlife=ctx.createGain(),falls=ctx.createGain()
+  wildlife.connect(filter)
+  falls.connect(filter)
+  function levels(waterfall:number,animals:number){
+    falls.gain.setTargetAtTime(waterfall,ctx.currentTime,.035)
+    wildlife.gain.setTargetAtTime(animals,ctx.currentTime,.035)
+  }
   const ear=new ListenerView()
-  function channel(){
+  function channel(destination:AudioNode=filter){
     const volume=ctx.createGain(),stereo=ctx.createStereoPanner()
     volume.gain.value=0
-    volume.connect(stereo).connect(filter)
+    volume.connect(stereo).connect(destination)
     return {volume,pan:stereo.pan}
   }
-  function loop(buffer:AudioBuffer,offset=0){
-    const bus=channel()
+  function loop(buffer:AudioBuffer,offset=0,destination:AudioNode=filter){
+    const bus=channel(destination)
     const source=ctx.createBufferSource()
     source.buffer=buffer
     source.loop=true
@@ -93,10 +100,10 @@ export function soundscape(ctx:BaseAudioContext){
   }
   // Share one buffer, with staggered offsets so each drop has its own spray.
   const water=waterfall(ctx)
-  const submerged=loop(water,8.6)
+  const submerged=loop(water,8.6,falls)
   const waterfallGain=10**(-7/20) // -7 dB across all five overlapping sources.
   const drops=ear.drops.map((drop,i)=>({
-    drop, ...loop(water,i*water.duration/ear.drops.length),
+    drop, ...loop(water,i*water.duration/ear.drops.length,falls),
   }))
   const forest=loop(texture(ctx,13,false))
   // Short swishes from a single reusable buffer. The gust moves across
@@ -128,7 +135,7 @@ export function soundscape(ctx:BaseAudioContext){
     }
   }
   const shower=loop(texture(ctx,11,true))
-  const wings=channel()
+  const wings=channel(wildlife)
   const tone=ctx.createOscillator()
   tone.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(8),
     new Float32Array([0,.42,.58,.29,.15,.085,.044,.02])))
@@ -137,7 +144,7 @@ export function soundscape(ctx:BaseAudioContext){
 
   // A low pulsed reed with two broad resonances. Drive its amplitude and
   // changing pitch from Gus's throat animation, including pauses and taps.
-  const croak=channel(),reed=ctx.createOscillator(),rasp=ctx.createOscillator()
+  const croak=channel(wildlife),reed=ctx.createOscillator(),rasp=ctx.createOscillator()
   reed.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(14),
     new Float32Array([0,.67,.94,.84,.42,.23,.28,.41,.32,.15,.09,.081,.045,.02])))
   const flutter=ctx.createGain()
@@ -147,7 +154,7 @@ export function soundscape(ctx:BaseAudioContext){
   reed.connect(croak.volume)
   reed.start()
   rasp.start()
-  const snap=channel(),click=ctx.createOscillator()
+  const snap=channel(wildlife),click=ctx.createOscillator()
   click.connect(snap.volume)
   click.start()
   const bearing=ear.focus.clone()
@@ -158,7 +165,7 @@ export function soundscape(ctx:BaseAudioContext){
     const phrase=phrases[kind],bubbles=kind==='bubbles'
     const voice=ctx.createOscillator(),env=ctx.createGain(),pan=ctx.createStereoPanner()
     pan.pan.value=Math.random()*1.68-.84
-    voice.connect(env).connect(pan).connect(filter)
+    voice.connect(env).connect(pan).connect(bubbles?filter:wildlife)
     const pitch=phrase.base+Math.random()*phrase.range
     const notes=kind==='cricket'?5+Math.floor(Math.random()*7):2+Math.floor(Math.random()*3)
     const peak=level*phrase.peak
@@ -284,13 +291,14 @@ export function soundscape(ctx:BaseAudioContext){
       nextCall=t+(depth>.55?4+Math.random()*7:night?1.4+Math.random()**2*8:4+Math.random()**2*14)
     }
   }
-  return {master,update,splash}
+  return {master,update,splash,levels}
 }
 
 export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
   let audio: AudioContext | undefined
   let mixer:ReturnType<typeof soundscape> | undefined
   let enabled = true
+  let waterfall=1,wildlife=1
   let stopTimer: number
   const shouldPlay=()=>enabled && !document.hidden && !pause.checked
   function resume(){
@@ -305,6 +313,7 @@ export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
       try{
         audio=new AudioContext()
         mixer=soundscape(audio)
+        mixer.levels(waterfall,wildlife)
       }catch(error){
         console.warn('Habitat sound unavailable',error)
         void audio?.close()
@@ -346,6 +355,11 @@ export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
   }
   mix.splash=(position:Vector3,small:boolean)=>{
     if(shouldPlay() && audio?.state==='running')mixer?.splash(position,small)
+  }
+  mix.levels=(water:number,animals:number)=>{
+    waterfall=water
+    wildlife=animals
+    mixer?.levels(water,animals)
   }
   return mix
 }

@@ -14,6 +14,7 @@ export type ClimbingLimits={minRadius:number,maxSlope:number,rock?:boolean} // d
 type Leg={trail:PathId,from:number,to:number}
 type Journey={legs:Leg[],length:number}
 
+export const refuge:Perch={trail:'loft',name:'Star blanket',at:15.8}
 export const perches:Perch[]=[
   {trail:'cove',name:'Falls tip',at:1.55},
   {trail:'cove',name:'Low fork',at:4.42},
@@ -36,6 +37,7 @@ export const perches:Perch[]=[
   {trail:'sunrise',name:'East bank',at:7.3},
   {trail:'westRoot',name:'West shelf',at:4.36},
   {trail:'eastRoot',name:'East shelf',at:1.57},
+  refuge,
 ]
 
 export class LandMap {

@@ -1,11 +1,11 @@
-import type { Knot, Plant, XYZ } from './habitat.ts'
+import type { Knot, Limb, Plant, XYZ } from './habitat.ts'
 
 export type Crown = {lower:XYZ, upper:XYZ}
 
 type Garden = {
   rock: (x:number,y:number,z:number,w:number,h:number,d:number,moss?:number)=>void
   plant: (kind:Plant['kind'],x:number,y:number,z:number,size:number)=>void
-  wood: (...path:Knot[])=>void
+  wood: (...path:Knot[])=>Limb
   rng: ()=>number
 }
 
@@ -45,8 +45,10 @@ export function canopy({rock,plant,wood,rng}:Garden, islets:XYZ[], crowns:Crown[
   // The right-hand tree reaches over the glade and back into the forest.
   wood([8.44,11.57,-1.91,.51],[8.4,12,-2,.48],[9.5,14.63,-2.32,.44],
     [9.34,16.4,-2.04,.36],[7,19.31,-2,.29],[6.4,23,-2.78,.15],[7.28,25,-3,.035])
-  wood([8.64,8.65,-1.34,.58],[7.46,9.92,-.64,.52],[5.72,10.24,.18,.45],
-    [3.9,11.34,.67,.37],[3.18,12.61,.83,.25],[1.56,13.82,.39,.13],[-.12,14.04,.22,.02])
+  // Continue the overhanging bough down to the fork of the fig tree.
+  const loft=wood([7.41,3.97,2.34,.27],[7.62,4.7,.94,.18],[6.57,6.55,.72,.18],
+    [7.45,8.14,.53,.29],[7.37,9.36,.33,.38],[5.72,10.24,.18,.45],[3.9,11.34,.67,.37],
+    [3.18,12.61,.83,.25],[1.68,13.92,.55,.178],[.5,14.08,.54,.155],[-.88,14.07,.58,.099],[-1.55,14.32,.65,.026])
   wood([4.95,10.61,.49,.27],[3,10.32,.8,.17],[1.19,10.74,1.51,.091],[.31,11.77,1.67,.014])
   wood([3.17,12.59,.83,.19],[3.23,13.61,.38,.12],[4.15,15.07,.44,.018])
   wood([8.4,11.62,-1.78,.45],[10.41,12.87,-1.84,.39],[12.96,12.7,-1.26,.32],
@@ -128,4 +130,5 @@ export function canopy({rock,plant,wood,rng}:Garden, islets:XYZ[], crowns:Crown[
       [x+reach*1.2,y+8,z+4,.06])
     plant('palm',x+reach,y+4,z+3,8+rng()*5)
   }
+  return loft
 }

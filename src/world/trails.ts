@@ -1,7 +1,7 @@
 import type { Knot, Limb, Plant } from './habitat.ts'
 
 export const trailIds=['cove','spray','banyan','west','sunset','east','arches','sunrise',
-  'orchid','falls','fig','lantern','grove','moss','westRoot','eastRoot'] as const
+  'orchid','falls','fig','lantern','grove','moss','westRoot','eastRoot','loft'] as const
 export type TrailId=typeof trailIds[number]
 export type Trails=Record<TrailId,Limb>
 type Wood=(...path:Knot[])=>Limb
@@ -9,7 +9,7 @@ type Planting=(kind:Plant['kind'],x:number,y:number,z:number,size:number)=>void
 
 // Reuse the actual knots at forks. Limbs passing each other at different
 // depths mustn't create a connection just because they cross on screen.
-export function climbingWood(wood:Wood,plant:Planting){
+export function climbingWood(wood:Wood,plant:Planting,loft:Limb){
   const sunset:Knot=[-44,6.81,3.53,.28],banyan:Knot=[-24.1,5.58,3.56,.27]
   const spray:Knot=[-11.62,5.56,2.48,.24],tip:Knot=[-3.53,2.29,2.19,.148]
   const trunk:Knot=[7.41,3.97,2.34,.27],fork:Knot=[22.42,7.38,3.51,.23]
@@ -22,6 +22,7 @@ export function climbingWood(wood:Wood,plant:Planting){
     [-.2,.56,3.72,.156],[1.25,.76,3.87,.178],[2.7,1.65,3.48,.191],
     [4.32,2.2,3.16,.22],[5.69,2.48,2.86,.23],[6.94,3.81,2.34,.28],trunk)
   const trails:Trails={
+    loft,
     cove,
     spray:wood(spray,[-10.83,5.51,2.45,.28],[-9.6,5.78,2.22,.24],[-8.45,5.49,1.89,.194],
       [-6.86,4.97,1.75,.17],[-5.35,3.84,1.59,.128],[-4.56,3.07,1.71,.121],tip),

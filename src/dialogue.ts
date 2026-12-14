@@ -41,9 +41,9 @@ export function dialogue(sight:Sight){
     speakers.push({name,speech,anchor,inspected,width:0,height:0})
   }
 
-  function draw(speaker:Speaker,camera:PerspectiveCamera,width:number,height:number){
+  function draw(speaker:Speaker,camera:PerspectiveCamera,width:number,height:number,quiet:boolean){
     const {speech}=speaker
-    if(!speech.visible)return false
+    if(!speech.show(quiet,camera.zoom))return false
     speaker.anchor(point)
     screen.copy(point).project(camera)
     if(Math.max(Math.abs(screen.x),Math.abs(screen.y),Math.abs(screen.z))>1)return false
@@ -86,10 +86,10 @@ export function dialogue(sight:Sight){
     return true
   }
 
-  function update(camera:PerspectiveCamera,width:number,height:number){
+  function update(camera:PerspectiveCamera,width:number,height:number,quiet=false){
     bounds.length=0
     for(const speaker of speakers){
-      if(draw(speaker,camera,width,height))continue
+      if(draw(speaker,camera,width,height,quiet))continue
       speaker.leftward=undefined
       if(speaker.bubble && !speaker.bubble.hidden)speaker.bubble.hidden=true
     }

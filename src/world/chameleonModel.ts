@@ -1,5 +1,6 @@
+import { blanket, hat } from './wizard.ts'
 import {
-  CatmullRomCurve3, DoubleSide, Group, Mesh, Quaternion, ShaderMaterial, SphereGeometry,
+  CatmullRomCurve3, DoubleSide, Group, MathUtils, Mesh, Quaternion, ShaderMaterial, SphereGeometry,
   Vector3, type Raycaster,
 } from 'three'
 import { MeshData, sweep, V } from './mesh.ts'
@@ -264,6 +265,11 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
   const group=new Group(),body=new Group(),head=new Group()
   group.name='Gandalf'
   group.add(body,head)
+  const cap=hat(uniforms)
+  const cover=blanket(c.branch.map,uniforms)
+  cover.raycast=()=>{}
+  group.add(cover)
+  head.add(cap)
   const material=paint(uniforms)
   function part(data:MeshData,parent:Group=group){
     const m=new Mesh(data.build(),material)
@@ -344,6 +350,13 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
     body.quaternion.copy(c.rotation)
     head.position.copy(c.head)
     head.quaternion.copy(c.gaze)
+    cap.visible=c.hat>0
+    if(cap.visible){
+      const f=MathUtils.smoothstep(c.hat,0,1)
+      cap.position.set(-.073+.33*(1-f),-.5+.923*f+.54*sin(f*Math.PI),.46*(1-f))
+      cap.rotation.z=.11-.85*(1-f)+.025*sin(c.time*2)
+      cap.scale.setScalar(MathUtils.smoothstep(f,0,.62))
+    }
     jaw.rotation.z=-c.jaw*.52
     trunk.scale.y=1+.032*sin(c.time*2.7)-.26*c.tuck
     tail.rotation.x=.087*sin(c.time*1.9)+c.speed*.12
@@ -377,6 +390,6 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
   return {
     group,update,
     hit:(ray:Raycaster)=>ray.intersectObject(group,true).find(hit=>hit.object.visible),
-    speechAnchor:(out:Vector3)=>out.copy(c.head).addScaledVector(y,.66),
+    speechAnchor:(out:Vector3)=>out.copy(c.head).addScaledVector(y,.66+.72*c.hat),
   }
 }
