@@ -59,6 +59,7 @@ export function painted(uniforms:Uniforms) {
       uniform float mirrorSide;
       uniform vec4 frog;
       uniform vec4 climber;
+      uniform vec3 sentries[2];
       uniform vec4 octa;
       uniform vec4 jar;
       uniform vec2 mudHoles[${uniforms.mudHoles.value.length}];
@@ -94,7 +95,7 @@ export function painted(uniforms:Uniforms) {
           vec3 line=climber.xyz-cameraPosition;
           float t=dot(p-cameraPosition,line)/dot(line,line);
           float ahead=(1.-t)*length(line);
-          if(ahead>(leaf?.12:(rock?1.65:.87)))discard;
+          if(ahead>(climber.w>1.5?(leaf?-.16:rock?1.3:kind>4.5?.08:.72):leaf?.12:(rock?1.65:.87)))discard;
         }
         vec3 face=normalize(cross(dFdx(p),dFdy(p)));
         vec3 sm=normalize(n);
@@ -168,8 +169,12 @@ export function painted(uniforms:Uniforms) {
         float ink=sin((p.x+p.y*.64+p.z*.33)*116.+mottling*7.);
         float mark=smoothstep(.64,.94,ink)*(1.-smoothstep(.38,.7,lit))*(1.-smoothstep(.29,.73,fwidth(p.x)*22.));
         c*=1.-.32*mark;
+        if(kind<2.5){
+          float nearCrab=min(distance(p,sentries[0]),distance(p,sentries[1]));
+          c*=.39+.61*smoothstep(.12,.34,nearCrab);
+        }
         if(rock || (kind>1.5 && kind<2.5)){
-          c*=1.-.53*(1.-smoothstep(.38,.87,length(climber.xyz-p)));
+          if(climber.w<1.5)c*=1.-.53*(1.-smoothstep(.38,.87,length(climber.xyz-p)));
         }
         if(rock || kind<.5){
           vec3 delta=frog.xyz-p;
@@ -260,31 +265,34 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     const stroke=Math.max(.87, h/895)
     pixel.set(stroke/w,stroke/h)
   }
-  function print(scene:Scene,following=false){
+  const original=new Vector4()
+  function print(scene:Scene,following=false,crab?:Vector3){
     focus.w=0
     target.scissorTest=false
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.setRenderTarget(null)
     renderer.render(pass,flat)
-    if(!following)return
+    if(!following && !crab)return
 
     // Blend a small unobstructed view over the normal print. Ink the two
     // passes separately so a faded branch never gains a cut edge. Reuse
-    // the same depth and colour buffers, limiting work to Gandalf's area.
+    // the same depth and colour buffers, limiting work to the resident's area.
     const {width:w,height:h}=target
     const c=uniforms.climber.value
+    original.copy(c)
+    if(crab)c.set(crab.x,crab.y,crab.z,0)
     projected.set(c.x,c.y,c.z).applyMatrix4(camera.matrixWorldInverse)
-    const scale=-.5*h*camera.projectionMatrix.elements[5]/projected.z
+    const scale=-.5*h*camera.projectionMatrix.elements[5]/projected.z*(crab?.37:1)
     projected.applyMatrix4(camera.projectionMatrix)
     const x=(1+projected.x)*.5,y=(1+projected.y)*.5,r=Math.ceil(scale*2.4)+10
     focus.set(x,y,w/scale,h/scale)
     target.scissor.set(Math.floor(x*w)-r,Math.floor(y*h)-r,2*r,2*r)
     target.scissorTest=true
-    c.w=1
+    c.w=crab?2:1
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
-    c.w=0
+    c.copy(original)
     renderer.setRenderTarget(null)
     renderer.autoClear=false
     renderer.render(pass,flat)

@@ -40,7 +40,7 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
 
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
     follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
-      inspect:(ray:Raycaster)=>boolean|'octa'|'gandalf'},
+      inspect:(ray:Raycaster)=>boolean|'octa'|'gandalf'|'vlad'|'carmilla'},
     splash: (p: Vector3) => void) {
   const camera = new PerspectiveCamera(fov,1,.35,115)
   const pointer = new Vector2(), gaze = new Vector2()
@@ -70,7 +70,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     if(inspect){
       const who=objects.inspect(ray)
       if(who){
-        if(ui.camera!=='gus' && ui.camera!=='octa' && ui.camera!=='gandalf')previous=snapshot()
+        if(ui.crab<0 && ui.camera!=='gus' && ui.camera!=='octa' && ui.camera!=='gandalf')previous=snapshot()
         ui.select(who===true?'gus':who)
       }else ui.dismiss()
       return
@@ -178,9 +178,10 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     if(event.key==='Enter')pick(width*.5,pixelsHigh*.6)
   }
 
-  function update(dt:number,octaZoom=5,openingJar=false,climberZoom=5) {
+  function update(dt:number,octaZoom=5,openingJar=false,climberZoom=5,crabZoom=5) {
     const mode=ui.camera
-    const resident=mode==='gus'||mode==='octa'||mode==='gandalf'
+    const crab=ui.crab>=0
+    const resident=crab||mode==='gus'||mode==='octa'||mode==='gandalf'
     const following=mode==='amber'||mode==='coral'||resident
     if(revision!==ui.revision){
       revision=ui.revision
@@ -213,20 +214,25 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       rotate(6*Math.sin(tour*.049))
     }else if(following){
       // Compensate for the target's depth in the shifted perspective lens.
-      const p=follow(mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
+      const p=follow(crab?5+ui.crab:mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
       if(resident && mode!=='gandalf')lift=2.94*MathUtils.smoothstep(p.y,-4,-.35)
       // Look over the foreground sand ridge when following Octa home.
       if(mode==='octa')lift+=4.65*(1-MathUtils.smoothstep(p.y,-8.1,-5.1))
+      if(crab)lift=3.6+MathUtils.smoothstep(p.y,-3,4)*3.9
       // Look over the foreground foliage into the deeper hiding spots.
       if(mode==='octa' && openingJar){
         extra=4.6*MathUtils.smoothstep(-p.z,-3.5,2.5)
       }
       focus.set(p.x,(p.y-z*(1.06+lift+extra-.55*homeY))/(1-z*.45))
+      if(crab){
+        if(width<700)focus.y-=4.1/crabZoom
+        else focus.x-=Math.min(4.6,342/pixelsHigh*11)/crabZoom
+      }
     }
     jarLift=MathUtils.damp(jarLift,extra,8,dt)
     lift+=jarLift
     const motion=ui.motion && !ui.paused && !following && mode!=='ambient' && !ui.playing
-    zoom=MathUtils.damp(zoom,target,13,dt)
+    zoom=MathUtils.damp(zoom,crab?crabZoom:target,crab?6:13,dt)
     const aspect=width/pixelsHigh
     const limit=cameraBounds(aspect,target,turn)
     if(Number(angle.max)!==limit.maxTurn) {
@@ -238,8 +244,8 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     const frame=cameraBounds(aspect,zoom,MathUtils.radToDeg(yaw))
     const maxYaw=MathUtils.degToRad(frame.maxTurn)
     yaw=clamp(yaw,-maxYaw,maxYaw)
-    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,resident?-9:-9+8/target,22-12/target))
-    const pace=drag?32:ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
+    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,crab?-14:resident?-9:-9+8/target,22-12/target))
+    const pace=drag?32:crab?(crabZoom<4?30:14):ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
     pan.lerp(focus,1-Math.exp(-dt*pace))
     pan.x=clamp(pan.x,frame.left,frame.right)
     if(motion)gaze.lerp(pointer,1-Math.exp(-dt*3.1))
@@ -249,12 +255,13 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     return camera.projectionMatrix.elements[5]*.5
   }
   function snapshot():Snapshot['camera']{
-    if(ui.camera==='octa'||ui.camera==='gus'||ui.camera==='gandalf')return previous??{mode:'habitat',x:0,y:homeY,turn:0,zoom:1,tour:0}
+    if(ui.camera==='octa'||ui.camera==='gus'||ui.camera==='gandalf'||ui.camera==='vlad'||ui.camera==='carmilla')return previous??{mode:'habitat',x:0,y:homeY,turn:0,zoom:1,tour:0}
     const mode=ui.camera==='amber'||ui.camera==='coral'?'manual':ui.camera
     return {mode,x:focus.x,y:focus.y,zoom:target,turn,tour}
   }
   ui.dismiss=()=>{
-    if((ui.camera!=='gus' && ui.camera!=='octa' && ui.camera!=='gandalf') || !previous)return
+    if(ui.crab>=0 && !previous){ui.select('habitat');return}
+    if((ui.crab<0 && ui.camera!=='gus' && ui.camera!=='octa' && ui.camera!=='gandalf') || !previous)return
     ui.select(previous.mode)
     adjust(previous.zoom)
     rotate(previous.turn)

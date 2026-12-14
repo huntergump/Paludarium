@@ -1,0 +1,432 @@
+import { MathUtils, Quaternion, Vector3 } from 'three'
+import { CrabPaths, type Lane, type Leg, type Station } from './crabPaths.ts'
+import type { Sight } from './sight.ts'
+import { Speech } from './speech.ts'
+import type { Snapshot } from '../save.ts'
+
+const {clamp,damp,lerp,smoothstep}=MathUtils
+const plans=['High wire','Low profile','Silent running','Double bluff','Look alive','Fresh supply'] as const
+const jobs={
+  brief:'Planning a raid',set:'Setting a trap',guard:'Lying in wait',raid:'Raiding the rival base',
+  haul:'Escaping with a shell',retreat:'Tagged · heading home',recover:'Recovering the shell',
+  search:'Combing the sand',return:'Restocking the base',intercept:'Closing in',patrol:'Checking the perimeter',
+}
+type Job=keyof typeof jobs
+type Save=NonNullable<Snapshot['crabs']>[number]
+const lanes:Lane[]=['tree','bank','sand']
+const bridge=(lane:Lane)=>lane==='tree'?4:lane==='sand'?7:1
+const up=new Vector3(0,1,0)
+
+export class Sergeant {
+  readonly side:number
+  readonly name:string
+  readonly home:number
+  readonly position=new Vector3()
+  readonly facing=new Quaternion()
+  readonly speech=new Speech()
+  readonly site:Station
+  goal:Station
+  route:Leg[]=[]
+  lane:Lane='bank'
+  job:Job='brief'
+  plan=0
+  loot:Save['loot']='none'
+  shells=1
+  captures=0
+  tags=0
+  sprung=0
+  trap?:Station
+  drop?:Station
+  balance=0
+  wait=0
+  age=0
+  distance=0
+  speed=0
+  cover=0
+  peek=0
+  signal=0
+  flinch=0
+  dive=0
+  flight=0
+  diveStart=new Vector3()
+  diveEnd=new Vector3()
+  pause=0
+  chase=0
+  lastTrap=-1
+  private contact=new Quaternion()
+  private normal=new Vector3()
+  private paths:CrabPaths
+  constructor(paths:CrabPaths,id:number){
+    this.paths=paths
+    this.home=id?3:0
+    this.side=id?1:-1
+    this.name=id?'Carmilla':'Vlad'
+    this.site=paths.station(this.home)
+    this.goal={...this.site}
+    this.pose(0)
+  }
+  get planName(){
+    if(this.job==='brief')return 'New orders'
+    if(this.job==='intercept')return 'Cut them off'
+    if(this.job==='recover' || this.loot==='own')return 'Salvage'
+    if(this.job==='retreat')return 'Regroup'
+    return plans[this.plan]
+  }
+  get away(){return this.position.x*this.side<0}
+  get underwater(){return this.position.y<0}
+  get hiding(){return this.pause>0 || this.job==='guard' && this.route.length===0}
+  get status(){
+    if(this.dive)return this.underwater?'Sinking to the sand':'Overboard!'
+    if(this.hiding)return this.peek>.65?'Scouting':'Under cover'
+    if(this.job==='guard')return this.wait?'Arming the trap':'Moving to cover'
+    return jobs[this.job]
+  }
+  get nextNode(){
+    const step=this.route[0]
+    return step?this.paths.node(step):this.paths.node(this.site)
+  }
+  get laneName(){
+    if(this.dive)return 'Water'
+    const node=this.paths.node(this.site)
+    if(node>=0)return node<4?'Shore':node<8?'Trees':'Seabed'
+    return {root:'Roots',tree:'Trees',bank:'Shore',sand:'Seabed'}[this.paths.edges[this.site.edge].lane]
+  }
+
+  say(text:string,delay=0){this.speech.say(text,{duration:1.9,tone:this.side<0?'plain':'reply',delay})}
+  salute(){
+    this.signal=1.2
+    this.say(this.side<0?'Classified.':'At ease, civilian.')
+  }
+  go(job:Job,goal:Station,lane?:Lane){
+    this.job=job
+    this.goal={...goal}
+    this.lane=lane??this.paths.edges[goal.edge].lane
+    this.pause=this.age=this.wait=0
+    this.route=this.paths.route(this.site,goal,lane,job==='raid'?this.lastTrap:-1)
+  }
+  homeward(job:Job,lane?:Lane){this.go(job,this.paths.station(this.home),lane)}
+  private pose(dt:number){
+    const node=this.paths.node(this.site)
+    const site=node<0?this.site:this.paths.station(node)
+    this.paths.point(site,this.position,this.contact)
+    // Crabs sidestep. Pick the heading with the broad side of the face
+    // outward on both the ascent and the descent of a root.
+    if(this.normal.set(0,0,1).applyQuaternion(this.contact).z<0){
+      this.contact.multiply(turn)
+    }
+    if(!dt)this.facing.copy(this.contact)
+    else this.facing.rotateTowards(this.contact,dt*8)
+    this.position.addScaledVector(this.normal.copy(up).applyQuaternion(this.contact),.106-.059*this.cover)
+    this.position.z-=.045*this.cover
+  }
+  beginDive(node:number){
+    this.diveStart.copy(this.position)
+    this.diveEnd.copy(this.paths.nodes[node+4])
+    // Short leg push, free fall in air, then water drag. At 98.1 dm/s²
+    // the 8 dm/s upward impulse lifts the body only about 3.3 cm.
+    this.flight=(8+Math.sqrt(64+196.2*this.diveStart.y))/98.1
+    this.dive=.0001
+    this.pause=0
+    this.say(this.side<0?'Tactical exit!':'Missed me.')
+  }
+  private fall(dt:number,ripple:(p:Vector3)=>void){
+    const old=this.dive
+    this.dive+=dt
+    const t=this.dive,air=this.flight
+    const a=this.diveStart,b=this.diveEnd
+    const u=Math.min(1,t/air)
+    this.position.lerpVectors(a,b,u)
+    this.position.y=a.y+8*t-49.05*t*t
+    if(t>=air){
+      this.position.y=-(t-air)*3.68-1.44*(1-Math.exp(-(t-air)*6))
+      if(old<air)ripple(this.position.clone().setY(0))
+      if(this.position.y<=b.y+.106){
+        Object.assign(this.site,this.paths.station(this.paths.node(this.site)+4))
+        this.dive=0
+        this.go(this.job,this.goal,'sand')
+        this.pose(dt)
+      }
+    }
+  }
+
+  step(dt:number,ripple:(p:Vector3)=>void){
+    this.speech.update(dt)
+    this.signal=Math.max(0,this.signal-dt)
+    this.flinch=Math.max(0,this.flinch-dt)
+    this.balance=clamp(this.balance+dt*(this.underwater?-.75:.25),-60,60)
+    this.chase=Math.max(0,this.chase-dt)
+    if(this.dive){this.fall(dt,ripple);return false}
+    this.pause=Math.max(0,this.pause-dt)
+    const hiding=this.hiding
+    this.cover=damp(this.cover,hiding?1:0,10,dt)
+    this.peek=damp(this.peek,hiding && Math.sin(this.age*3.45)>.04?1:0,14,dt)
+    const leg=this.route[0]
+    const moving=leg && !this.pause && this.wait<=0 && this.cover<.45
+    const pace=this.job==='intercept'?2.43:this.job==='retreat'?2.12:this.loot!=='none'?1.39:1.68
+    // Vlad is the quicker runner. Carmilla has the easier bank to defend.
+    const speed=pace*(this.side<0?1.075:1)*(this.underwater?.83:1)*(.92+.16*Math.sin(this.age*7))
+    this.speed=damp(this.speed,moving?speed:0,13,dt)
+    this.age+=dt
+    this.wait=Math.max(0,this.wait-dt)
+    let arrived=false
+    if(moving){
+      if(this.site.edge!==leg.edge){this.site.edge=leg.edge;this.site.t=leg.from}
+      const e=this.paths.edges[leg.edge],gap=leg.t-this.site.t
+      const step=Math.min(Math.abs(gap)*e.length,dt*speed)
+      this.distance+=step
+      if(step>=Math.abs(gap)*e.length){
+        this.site.t=leg.t
+        this.route.shift()
+        arrived=true
+      }else this.site.t+=Math.sign(gap)*step/e.length
+    }
+    const wet=this.underwater
+    this.pose(dt)
+    if(wet!==this.underwater)ripple(this.position)
+    return arrived
+  }
+
+  snapshot():Save{
+    const {site,goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap}=this
+    return {site:{...site},goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap,
+      dive:this.dive}
+  }
+  restore(save:Save){
+    Object.assign(this.site,save.site)
+    this.lastTrap=save.lastTrap
+    this.go(save.job,save.goal,save.lane)
+    const {shells,captures,tags,sprung,trap,drop,loot,plan,wait,pause,balance}=save
+    Object.assign(this,{shells,captures,tags,sprung,trap,drop,loot,plan,wait,pause,balance})
+    this.cover=this.hiding?1:0
+    this.pose(0)
+    const node=this.paths.node(this.site)
+    if(save.dive && (node===5 || node===6)){
+      this.beginDive(node)
+      this.fall(save.dive,()=>{})
+      this.speech.clear()
+    }
+  }
+}
+
+const turn=new Quaternion().setFromAxisAngle(up,Math.PI)
+export class ShellGame {
+  readonly pair:[Sergeant,Sergeant]
+  readonly paths:CrabPaths
+  private random:()=>number
+  private sight:Sight
+  private ripple:(p:Vector3)=>void
+  private point=new Vector3()
+  private scan=0
+  constructor(paths:CrabPaths,sight:Sight,ripple:(p:Vector3)=>void,random=Math.random){
+    this.paths=paths
+    this.sight=sight
+    this.random=random
+    this.ripple=ripple
+    this.pair=[new Sergeant(paths,0),new Sergeant(paths,1)]
+    for(const c of this.pair)c.wait=1.7+random()*4.3
+  }
+  snapshot():NonNullable<Snapshot['crabs']>{return [this.pair[0].snapshot(),this.pair[1].snapshot()]}
+  restore(save:NonNullable<Snapshot['crabs']>){
+    this.pair.forEach((c,i)=>c.restore(save[i]))
+  }
+  private draw(c:Sergeant):Lane{
+    // A dry spell makes the next expedition a chance to re-wet gills.
+    const r=this.random()
+    return c.balance>16?'sand':r<(c.balance< -5?.04:.2)?'sand':r<.57?'tree':'bank'
+  }
+  private raid(c:Sergeant,foe:Sergeant){
+    if(c.drop){c.go('recover',c.drop);return}
+    if(!c.shells && foe.loot!=='stolen'){
+      c.plan=5
+      c.go('search',this.paths.station(c.home+8))
+      c.say(c.side<0?'Requisition time.':'Procure. Improvise.')
+      return
+    }
+    if(!foe.shells || foe.drop){
+      c.go('patrol',this.paths.station(c.home?2:1))
+      c.wait=1
+      return
+    }
+    let lane=this.draw(c)
+    if(bridge(lane)===c.lastTrap)lane=lane==='tree'?'bank':'tree'
+    // When behind, scout an exposed entrance instead of repeating
+    // a failed crossing. A concealed or distant trap stays unknown.
+    if(foe.trap && c.captures<foe.captures && bridge(lane)===foe.trap.edge){
+      const tip=this.paths.point(foe.trap,this.point)
+      tip.y+=.12
+      if(tip.distanceTo(c.position)<12 && !this.sight.blocked(c.position,tip)){
+        c.lastTrap=foe.trap.edge
+        lane=lane==='bank'?'tree':'bank'
+      }
+    }
+    c.plan=this.random()<.28?3:lanes.indexOf(lane)
+    c.go('raid',this.paths.station(foe.home),lane)
+    if(!c.speech.text){
+      const lines=c.side<0?['They never look up.','Silent. Deadly. Tiny.','Gills, don’t fail me.','Plan B. Or was it C?']
+        :['Take the high ground.','No loose ends.','Below his pay grade.','Let him guess.']
+      c.say(lines[c.plan])
+    }
+  }
+  private orders(c:Sergeant,foe:Sergeant){
+    if(c.drop || (!c.shells && foe.loot!=='stolen')){this.raid(c,foe);return}
+    if(!c.trap || this.random()<.18){
+      const edge=bridge(this.draw(c))
+      const t=.1+.17*this.random()
+      c.plan=4
+      c.go('set',{edge,t:c.home?1-t:t})
+      c.say(c.side<0?'Beauty trap…':'Pure genius.')
+      return
+    }
+    this.raid(c,foe)
+  }
+
+  private arrive(c:Sergeant,foe:Sergeant){
+    switch(c.job){
+      case 'brief':this.orders(c,foe);break
+      case 'set':{
+        // Relocation replaces the previous trap atomically.
+        c.trap={...c.site}
+        const row=Math.floor(c.site.edge/3)
+        c.go('guard',this.paths.station(4*row+(c.home?2:1)))
+        c.wait=1.15
+        c.signal=1.1
+        c.say(c.side<0?'Your move, Major.':'After you, Vlad.')
+        break
+      }
+      case 'guard':
+      case 'patrol':
+        this.raid(c,foe)
+        break
+      case 'raid':
+        if(foe.shells && !foe.drop){
+          foe.shells--
+          c.loot='stolen'
+          c.say(c.side<0?'Borrowing this.':'Mine now.')
+          const lane=c.plan===3?this.draw(c):c.lane
+          c.homeward('haul',lane)
+          c.wait=.67
+        }else{
+          c.homeward('retreat')
+          c.say('Empty?!')
+        }
+        break
+      case 'recover':
+        if(c.drop){c.loot='own';c.drop=undefined;c.say('Evidence secured.')}
+        c.homeward('return')
+        c.wait=.4
+        break
+      case 'search':
+        if(!c.shells && !c.drop && foe.loot!=='stolen'){
+          c.loot='new'
+          c.say(c.side<0?'Regulation issue.':'Good as new.')
+        }
+        c.homeward('return')
+        c.wait=1.2
+        break
+      case 'haul':
+      case 'return':
+      case 'retreat':
+        if(c.loot!=='none'){
+          if(c.loot==='stolen'){
+            c.captures++
+            c.say(c.side<0?'Another for Vlad.':'Read it and weep.')
+          }else c.say('Base secure.')
+          c.shells++
+          c.loot='none'
+        }
+        c.go('brief',this.paths.station(c.home))
+        c.wait=2+this.random()*4
+        break
+      case 'intercept':
+        if(foe.away && foe.job!=='retreat' && c.age<4)this.pursue(c,foe)
+        else this.orders(c,foe)
+    }
+  }
+  private pursue(c:Sergeant,foe:Sergeant){
+    c.go('intercept',foe.site)
+    c.chase=.34
+  }
+  private tag(defender:Sergeant,raider:Sergeant,trapped:boolean){
+    defender.tags++
+    if(trapped){
+      defender.trap=undefined
+      defender.sprung++
+      raider.lastTrap=raider.site.edge
+    }
+    if(raider.loot==='stolen'){
+      defender.drop={...raider.site}
+      raider.loot='none'
+    }
+    raider.homeward('retreat')
+    raider.wait=.7
+    raider.flinch=.7
+    defender.signal=.67
+    raider.say(trapped?'I saw that.':'A technicality.',.42)
+    defender.say(trapped?'Works every time.':defender.side<0?'Dismissed.':'Back in line!')
+    if(defender.loot==='none' && defender.job!=='retreat' && !defender.dive){
+      if(defender.drop)defender.go('recover',defender.drop)
+      else if(defender.job==='intercept')defender.homeward('retreat')
+    }
+  }
+
+  private encounter(d:Sergeant,r:Sergeant,scan:boolean){
+    if(!r.away || r.job==='retreat' || r.dive)return
+    if(d.trap && d.trap.edge===r.site.edge &&
+        this.paths.point(d.trap,this.point).distanceTo(r.position)<.33){
+      this.tag(d,r,true)
+      return
+    }
+    if(d.away || d.dive || d.job==='retreat')return
+    const gap=r.position.distanceTo(d.position)
+    if(gap<.52 && !this.sight.blocked(d.position,r.position)){
+      this.tag(d,r,false)
+      return
+    }
+    if(!scan || gap>4.35 || d.loot!=='none' || d.chase || r.hiding || d.drop)return
+    if(this.sight.blocked(d.position,r.position))return
+    if(d.job==='intercept' || this.random()<(d.hiding?.78:.12)){
+      if(d.job!=='intercept')d.say(d.hiding?'Surprise.':'Halt!')
+      this.pursue(d,r)
+    }
+  }
+  private fork(c:Sergeant,foe:Sergeant){
+    const node=this.paths.node(c.site)
+    if(node<0)return
+    if(!c.route.length){
+      if(c.job==='guard' || c.job==='patrol')c.wait=2+this.random()*4
+      return
+    }
+    if(c.job!=='raid' && c.job!=='haul')return
+    const danger=c.away && !foe.away && c.position.distanceTo(foe.position)<6
+    if((node===5 || node===6) && c.away && (danger || c.plan===3 && this.random()<.32)){
+      c.beginDive(node)
+      return
+    }
+    if(node%4===1 || node%4===2){
+      if(danger || this.random()<(c.away?.42:.24)){
+        c.pause=1.6+this.random()*2.7
+        if(!c.speech.text)c.say(c.side<0?'Just moss.':'Nobody here.')
+      }
+    }
+  }
+
+  update(dt:number){
+    // Advance both before resolving either arrival. At normal frame rates
+    // even a head-on sprint cannot tunnel through a tag or a trap.
+    while(dt>0){
+      const step=Math.min(dt,.05)
+      dt-=step
+      const [a,b]=this.pair
+      const first=a.step(step,this.ripple),second=b.step(step,this.ripple)
+      this.scan-=step
+      const check=this.scan<=0
+      if(check)this.scan=.21
+      this.encounter(a,b,check)
+      this.encounter(b,a,check)
+      if(first && !a.dive)this.fork(a,b)
+      if(second && !b.dive)this.fork(b,a)
+      if(!a.dive && !a.route.length && !a.wait && !a.pause)this.arrive(a,b)
+      if(!b.dive && !b.route.length && !b.wait && !b.pause)this.arrive(b,a)
+    }
+  }
+}

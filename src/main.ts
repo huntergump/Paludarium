@@ -30,6 +30,10 @@ import type { Route } from './world/scramble'
 import { Chameleon } from './world/chameleon'
 import { chameleonModel } from './world/chameleonModel'
 import { perchChallenge } from './perchChallenge'
+import { CrabPaths, crabTerrain } from './world/crabPaths'
+import { ShellGame } from './world/shellGame'
+import { crabModels } from './world/crabModel'
+import { shellView } from './crabView'
 import { Reef } from './world/reef'
 import { hideAndSeek } from './seek'
 import { jarPlacement } from './jarPlacement'
@@ -70,7 +74,12 @@ async function start() {
     }
     land.add(section)
   }
-  const space=new SwimSpace(layout)
+  const crabPaths=new CrabPaths(),banks=crabTerrain(crabPaths)
+  for(const geometry of [...banks.sections,banks.leaves]){
+    surfaces.add(geometry)
+    land.add(new Mesh(geometry,material))
+  }
+  const space=new SwimSpace(layout,banks.roots)
   const shore=new Shore(layout,space,surfaces)
   const population=new FlyPopulation(layout,surfaces,Math.random,shore.banks)
   const insects=flyModel(population.flies,uniforms)
@@ -78,7 +87,7 @@ async function start() {
   const reflect = reflections(renderer,land,uniforms)
   const spray = particles(uniforms)
   const water = surface(uniforms)
-  const sight=new Sight(layout)
+  const sight=new Sight(layout,banks.sections)
   const paths=guides(sight,space,places(layout))
   ui.seekCover=paths.hide
   const stones=pebbles(space,sight,material)
@@ -101,29 +110,45 @@ async function start() {
   if(session?.state?.gandalf)gandalf.restore(session.state.gandalf,ui.paused?0:session.elapsed)
   const chameleon=chameleonModel(gandalf,uniforms)
   const challenge=perchChallenge(gandalf,ui)
-  land.add(frog.group,octopus.group,chameleon.group)
+  const heist=new ShellGame(crabPaths,sight,p=>{
+    rings[5+small++%3].set(p.x,p.z,clock.seconds,.09)
+  })
+  if(session?.state?.crabs)heist.restore(session.state.crabs)
+  const crabs=crabModels(heist,uniforms),watch=shellView(heist,ui)
+  land.add(frog.group,octopus.group,chameleon.group,crabs.group)
   const lines=dialogue(sight)
   lines.add('Grandpa Gus',gus.speech,frog.speechAnchor)
   lines.add('Octa',octa.speech,octopus.speechAnchor)
   lines.add('Gandalf',gandalf.speech,chameleon.speechAnchor)
+  heist.pair.forEach((c,i)=>lines.add(c.name,c.speech,crabs.models[i].anchor,()=>ui.crab===i))
   for(const fly of population.flies)lines.add('Fly',fly.speech,p=>p.copy(fly.position))
   // Include moving residents in reflections, but never bake them into the static sun map.
   function sunlightChanged(force=false){
-    frog.group.visible=octopus.group.visible=chameleon.group.visible=false
+    frog.group.visible=octopus.group.visible=chameleon.group.visible=crabs.group.visible=false
     bake(force)
-    frog.group.visible=octopus.group.visible=chameleon.group.visible=true
+    frog.group.visible=octopus.group.visible=chameleon.group.visible=crabs.group.visible=true
   }
   const climate=weather(layout,uniforms,material,space,p=>{
     rings[5+small++%3].set(p.x,p.z,clock.seconds,.048)
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
+  const view = viewpoint(canvas,ui,i=>i>=5?heist.pair[i-5].position:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
       const hit=frog.hit(ray),other=octopus.hit(ray),climber=chameleon.hit(ray)
-        if(climber && (!hit || climber.distance<hit.distance) && (!other || climber.distance<other.distance)
+      let closest=Math.min(hit?.distance??Infinity,other?.distance??Infinity,climber?.distance??Infinity)
+      let crab:'vlad'|'carmilla'|undefined
+      crabs.models.forEach((model,i)=>{
+        const contact=model.hit(ray)
+        if(contact && contact.distance<closest && (ui.crab===i || !sight.blocked(ray.ray.origin,contact.point))){
+          closest=contact.distance
+          crab=i?'carmilla':'vlad'
+        }
+      })
+      if(crab)return crab
+      if(climber && (!hit || climber.distance<hit.distance) && (!other || climber.distance<other.distance)
           && (ui.camera==='gandalf' || !sight.blocked(ray.ray.origin,climber.point)))return 'gandalf'
       if(other && (!hit || other.distance<hit.distance) && !sight.blocked(ray.ray.origin,other.point))return 'octa'
       return !!hit && !sight.blocked(ray.ray.origin,hit.point)
@@ -137,7 +162,8 @@ async function start() {
       }
       const who=this.inspect(ray)
       if(!who)return stones.interact(ray)
-      if(who==='gandalf')gandalf.tap()
+      if(who==='vlad' || who==='carmilla')heist.pair[who==='vlad'?0:1].salute()
+      else if(who==='gandalf')gandalf.tap()
       else if(who==='octa')octa.waveBack()
       else gus.disturb('tap')
       return true
@@ -175,7 +201,7 @@ async function start() {
   }
   if(session)autosave(session,()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
-    gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),
+    gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -194,7 +220,8 @@ async function start() {
     seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
-    const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height))
+    heist.update(elapsed)
+    const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),watch.update())
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
     const from = uniforms.sky.value
@@ -232,6 +259,7 @@ async function start() {
     gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
     octa.update(elapsed,clock.phase==='night'||clock.phase==='dusk')
     gandalf.update(elapsed,clock.day,clock.isNight)
+    crabs.update(elapsed)
     const g=gandalf.position
     uniforms.climber.value.set(g.x,g.y,g.z,0)
     frog.update()
@@ -250,7 +278,8 @@ async function start() {
     ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies,gus,octa.jar)
     spray.update(uniforms.time.value,lastBubbles)
     reflect(view.camera)
-    art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor)
+    art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
+      ui.crab>=0?heist.pair[Number(ui.crab)].position:undefined)
   })
 }
 

@@ -3,7 +3,7 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'
+export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'
 
 export function controls(clock:HabitatClock) {
   const get = <T extends HTMLElement>(selector:string) => document.querySelector<T>(selector)!
@@ -44,6 +44,7 @@ export function controls(clock:HabitatClock) {
   let camera:CameraMode='habitat', revision=0, idle:number
   const state = {
     get camera(){return camera},
+    get crab(){return camera==='vlad'?0:camera==='carmilla'?1:-1},
     get revision(){return revision},
     get motion() { return motion.checked },
     get paused() { return pause.checked },
@@ -110,15 +111,20 @@ export function controls(clock:HabitatClock) {
     revision++
     active('view',camera)
     const octa=camera==='octa',gandalf=camera==='gandalf'
-    inspection.hidden=camera!=='gus' && !octa && !gandalf
+    const crab=state.crab>=0
+    inspection.hidden=camera!=='gus' && !octa && !gandalf && !crab
     if(!octa)inspection.classList.remove('feeding')
     if(!inspection.hidden){
-      get('#resident-name').textContent=octa?'Octa':gandalf?'Gandalf':'Grandpa Gus'
+      get('.vitals').hidden=crab
+      get('#crab-actions').hidden=!crab
+      get('#crab-icon').toggleAttribute('hidden',!crab)
+      inspection.dataset.crab=crab?camera:''
+      get('#resident-name').textContent=crab?camera==='vlad'?'Vlad ♂':'Carmilla ♀':octa?'Octa':gandalf?'Gandalf':'Grandpa Gus'
       get('#gandalf-actions').hidden=!gandalf
       get('#octa-actions').hidden=!octa
       get('#gandalf-icon').toggleAttribute('hidden',!gandalf)
       get('#octa-icon').toggleAttribute('hidden',!octa)
-      get('#gus-icon').toggleAttribute('hidden',octa || gandalf)
+      get('#gus-icon').toggleAttribute('hidden',octa || gandalf || crab)
     }
     for(const button of all('view')){
       if(button.dataset.view==='amber'||button.dataset.view==='coral')
@@ -214,7 +220,7 @@ export function controls(clock:HabitatClock) {
       settings.focus()
     }else if(e.key==='Escape' && state.placing)state.cancelJar()
     else if(e.key==='Escape' && state.playing)state.cancelGame()
-    else if(e.key==='Escape' && (camera==='gus'||camera==='octa'||camera==='gandalf'))state.dismiss()
+    else if(e.key==='Escape' && (camera==='gus'||camera==='octa'||camera==='gandalf'||state.crab>=0))state.dismiss()
     else if(e.key==='Escape' && (camera==='ambient'||following()))select('habitat')
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     if (e.key.toLowerCase()==='f' && document.fullscreenEnabled) expand.click()
@@ -223,6 +229,8 @@ export function controls(clock:HabitatClock) {
     if (e.key==='1')select('habitat')
     if (e.key==='2')select('aquarium')
     if (e.key==='3')select('ambient')
+    if (e.key==='4')select('vlad')
+    if (e.key==='5')select('carmilla')
     if (e.code==='Space' && !document.activeElement?.matches('button, input')) {
       e.preventDefault()
       pause.click()

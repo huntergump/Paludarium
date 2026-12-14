@@ -21,7 +21,8 @@ test('inspection is transient, left-click only interacts, and gestures never pok
   }}
   t.after(()=>{delete globalThis.document})
   const canvas={addEventListener(){},setPointerCapture(){},classList:{add(){},remove(){}}}
-  const ui={camera:'habitat',revision:0,paused:false,select(mode){this.camera=mode;this.revision++}}
+  const ui={camera:'habitat',revision:0,paused:false,select(mode){this.camera=mode;this.revision++},
+    get crab(){return ['vlad','carmilla'].indexOf(this.camera)}}
   let pokes=0,splashes=0,hit=true
   const view=viewpoint(canvas,ui,()=>new Vector3(8,1,1),{
     interact(){if(hit)pokes++;return hit},inspect:()=>hit,
@@ -91,6 +92,13 @@ test('inspection is transient, left-click only interacts, and gestures never pok
   view.update(1,5,false,2.6)
   assert.ok(Math.abs(view.camera.zoom-2.6)<.001)
   assert.deepEqual(view.snapshot(),previous)
+  for(hit of ['vlad','carmilla']){
+    pointer(2)
+    view.update(1,5,false,5,11)
+    assert.equal(ui.camera,hit)
+    assert.ok(view.camera.zoom>10.9)
+    assert.deepEqual(view.snapshot(),previous)
+  }
   hit=true
   ui.dismiss()
   view.update(1)
@@ -103,4 +111,20 @@ test('inspection is transient, left-click only interacts, and gestures never pok
   assert.equal(splashes,0)
   pointer(2)
   assert.equal(ui.camera,'gus')
+})
+
+test('the shifted lens keeps a seabed lookout at the front glass in frame',t=>{
+  globalThis.document={querySelector(){return {}}}
+  t.after(()=>{delete globalThis.document})
+  const canvas={addEventListener(){}}
+  const ui={camera:'vlad',crab:0,revision:1,paused:true}
+  const p=new Vector3(-6,-8.5,7.5)
+  const view=viewpoint(canvas,ui,()=>p,{},()=>{})
+  for(const [w,h] of [[1280,800],[390,844],[3440,1440]]){
+    view.resize(w,h)
+    view.update(1,5,false,5,11)
+    const screen=p.clone().project(view.camera)
+    assert.ok(Math.abs(screen.x)<.5 && Math.abs(screen.y)<.6)
+    assert.ok(screen.y>-.1)
+  }
 })

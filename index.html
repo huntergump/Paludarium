@@ -70,6 +70,11 @@
                 <svg viewBox="0 0 24 24"><path d="M5 5a10 10 0 1 0 14 0M5 2v4h4M9 9l7 4-7 4z"/></svg>Ambient
               </button>
             </div>
+            <div class="crab-views">
+              <span>Shell heist</span>
+              <button data-view="vlad" title="Follow Vlad (4)">Vlad <kbd>4</kbd></button>
+              <button data-view="carmilla" title="Follow Carmilla (5)">Carmilla <kbd>5</kbd></button>
+            </div>
             <label class="row" for="zoom">Zoom <output for="zoom" id="level">1.0×</output></label>
             <input type="range" id="zoom" min="1" max="5" step=".01" value="1" />
             <label class="row" for="angle">Viewing angle <output for="angle" id="degrees">0°</output></label>
@@ -123,6 +128,10 @@
             <path d="M10 16C6 9 9 2 16 2S26 9 22 16Q25 21 29 17M10 16Q7 21 3 17M12 17Q8 29 3 23M20 17Q24 29 29 23M15 18Q16 26 11 27M17 18Q16 26 21 27"/>
             <path d="M12 11h1.5m5 0H20M14 14q2 2 4 0"/>
           </svg>
+          <svg id="crab-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+            <path d="M8 14Q18 10 28 14C28 26 8 26 8 14ZM8 15Q-1 12 4 4L6 9L11 6Q13 10 8 13M28 15Q37 12 32 4L30 9L25 6Q23 10 28 13M9 17L5 16L2 20M11 20L6 21L5 25M27 17L31 16L34 20M25 20L30 21L31 25M14 12V10M22 12V10"/>
+            <circle cx="14" cy="8" r="1.6"/><circle cx="22" cy="8" r="1.6"/>
+          </svg>
           <svg id="gandalf-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
             <path d="M10 17Q17 5 23 10L21 4Q31 5 35 16Q32 19 25 18L21 21H12a6 6 0 1 1 0-6 4 4 0 1 1-5 0M17 15l-3 5 3 4m9-7-4 4 3 3M12 25h19"/>
             <circle cx="28" cy="12" r="3"/><path d="M28 12h.1"/>
@@ -141,6 +150,17 @@
             <span id="trait"></span><output></output>
             <div role="meter" aria-labelledby="trait" aria-valuemin="0" aria-valuemax="100"></div>
           </div>
+        </div>
+        <div id="crab-actions" hidden>
+          <div id="orders"><span id="crab-plan"></span><span id="crab-lane"></span></div>
+          <svg id="raid-map" viewBox="0 0 256 91" aria-label="Shell heist routes, bases and traps" role="img"></svg>
+          <div id="raid-key"><span>◆ Trap</span><span>◉ Shell</span><span id="crab-cargo"></span></div>
+          <table id="raid-score">
+            <thead><tr><th>Shell heist</th><th>At base</th><th>Captures</th><th>Tags</th></tr></thead>
+            <tbody><tr><th>Vlad</th><td></td><td></td><td></td></tr>
+              <tr><th>Carmilla</th><td></td><td></td><td></td></tr></tbody>
+          </table>
+          <button id="switch-crab">Follow rival</button>
         </div>
         <div id="gandalf-actions" hidden>
           <div id="unseen"><span>Unseen <b id="unseen-time"></b></span><span>Best <b id="unseen-best"></b></span></div>

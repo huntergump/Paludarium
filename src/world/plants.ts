@@ -28,7 +28,7 @@ export function blade(g:MeshData,p:Vector3,vector:Vector3,bow:Vector3,side:Vecto
   }
 }
 
-function frond(g:MeshData,p:Vector3,a:number,len:number,rng:()=>number) {
+export function frond(g:MeshData,p:Vector3,a:number,len:number,rng:()=>number) {
   const dir=V(Math.cos(a),0,Math.sin(a)), side=V(-dir.z,.1,dir.x)
   const rise=(rng()*.91-.38)*len
   const arch=(.29+rng()*.23)*len
@@ -51,7 +51,7 @@ function frond(g:MeshData,p:Vector3,a:number,len:number,rng:()=>number) {
   sweep(g,points,radii,4,0xa8c952,STEM,0,.032)
 }
 
-function vine(g:MeshData,p:Vector3,size:number,rng:()=>number) {
+export function vine(g:MeshData,p:Vector3,size:number,rng:()=>number) {
   for(let j=0;j<3;j++){
     const len=size*(1-j*.21), dx=(rng()-.5)*.78
     const count=Math.ceil(len*5.9)

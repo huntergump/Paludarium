@@ -1,5 +1,5 @@
 import { Box3, CatmullRomCurve3, Line3, Vector3 } from 'three'
-import { bed, bounds, type Habitat, type XYZ } from './habitat.ts'
+import { bed, bounds, type Habitat, type Limb, type XYZ } from './habitat.ts'
 
 type Solid = {box:Box3, axis?:Line3, radius:number, name:string}
 const cell=4
@@ -12,12 +12,12 @@ export class SwimSpace {
   private grid = new Map<number,Solid[]>()
   private closest = new Vector3()
 
-  constructor(layout:Habitat){
+  constructor(layout:Habitat,extra:Limb[]=[]){
     layout.rocks.forEach(({center,radii},i)=>{
       const box=new Box3().setFromCenterAndSize(center,radii.clone().multiplyScalar(2.10))
       this.insert({box,radius:0,name:'rock '+i})
     })
-    layout.limbs.forEach(({points,radii},i)=>{
+    layout.limbs.concat(extra).forEach(({points,radii},i)=>{
       for(let j=1;j<points.length;j++){
         const axis = new Line3(points[j-1],points[j])
         const radius = Math.max(radii[j-1],radii[j])*1.11

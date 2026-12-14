@@ -26,6 +26,7 @@ export function makeUniforms(stone: Texture, bark: Texture) {
     rain: {value: 0},
     frog: {value: new Vector4(0,100,0,0)},
     climber: {value: new Vector4(0,100,0,0)},
+    sentries: {value: [new Vector3(0,100,0),new Vector3(0,100,0)]},
     octa: {value: new Vector4(0,100,0,0)},
     jar: {value: new Vector4(0,100,0,0)},
     mudHoles: {value: mudHoles.map(([x,z])=>new Vector2(x,z))},

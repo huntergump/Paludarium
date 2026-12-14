@@ -1,4 +1,4 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three'
 import { bed, type Habitat } from './habitat.ts'
 import { MeshData } from './mesh.ts'
 import { boulder, timber } from './terrain.ts'
@@ -12,10 +12,9 @@ export class Sight {
   readonly field=new ContactField()
   private solids:Mesh[]=[]
   private ray=new Raycaster()
-  constructor(layout:Habitat) {
+  constructor(layout:Habitat,extra:BufferGeometry[]=[]) {
     const material=new MeshBasicMaterial({side:DoubleSide})
-    const add=(data:MeshData,name:string)=>{
-      const geometry=data.build()
+    const add=(geometry:BufferGeometry,name:string)=>{
       geometry.computeBoundingSphere()
       geometry.computeBoundingBox()
       const mesh=new Mesh(geometry,material)
@@ -27,14 +26,15 @@ export class Sight {
       if(stone.center.y-stone.radii.y>20)continue
       const data=new MeshData()
       boulder(data,stone)
-      add(data,'slate')
+      add(data.build(),'slate')
     }
     for(const limb of layout.limbs){
       if(limb.points.every((p,i)=>p.y-limb.radii[i]>20))continue
       const data=new MeshData()
       timber(data,limb)
-      add(data,'bark')
+      add(data.build(),'bark')
     }
+    for(const geometry of extra)add(geometry,'slate')
   }
 
   // Closest hard surface on a finite segment, including submerged rock faces.

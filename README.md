@@ -1,6 +1,8 @@
 # Paludarium
 
-An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him.
+An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him. Two tiny vampire crabs, Vlad and Carmilla, are quietly stealing each other's shells.
+
+[Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
 
 [On Lily ledge](docs/lily-ledge.jpg) · [Climbing the falls](docs/rock-climb.jpg) · [Across the cove](docs/land.jpg) · [Gandalf](docs/gandalf.jpg) · [Colour slip](docs/ooops.jpg) · [Stuck on amber](docs/famished.jpg) · [Catching a fly](docs/fly-race.jpg) · [Perch challenge](docs/perch-challenge.jpg) · [Lantern top](docs/lantern.jpg) · [Just a leaf](docs/just-a-leaf.jpg) · [Octa gets away with it](docs/low-fork.jpg)
 
@@ -36,6 +38,7 @@ Consider letting several people care for the same habitat from separate accounts
 
 ## Explore
 
+- Press **4** for Vlad or **5** for Carmilla, use the Shell heist buttons in the camera settings, or right-click or long-press a crab. The inspection card follows the selected crab. Its gold line traces the current plan, diamonds mark traps and a gold dot marks a carried or dropped shell. Use the button below the score to switch sides. Tap a crab for a salute. **Esc** leaves inspection.
 - Gandalf starts on the low branch beside the waterfall. Look for him on the stone walls, the mossy banks and the upper branches. Tap him to make him blush. Right-click or long-press him to check his hunger, embarrassment, unseen streak and fly race against Gus.
 - Tap a dot on his climbing map or use the arrows. Blue dots mark rock destinations, pale dots mark branches, and green marks Gandalf. The gold line leads to the selected perch. Select **Sneak to…** to start. The camera follows him along the route and shows the remaining distance on longer trips.
 - Watch for **Eyes on you!** and press **Freeze** to let his colours settle. Choose **Keep going** when the coast is clear. Tapping Gandalf during the challenge also toggles movement. A sighting ends the attempt. Closing the card or cancelling leaves the score alone.
@@ -66,6 +69,16 @@ One world unit is 10 cm. Water rests at y = 0, positive z points toward the fron
 At 1×, the home view spans 2.66 m vertically at the central plane. It shows 1.72 m above the surface and 94 cm below, putting the waterline about 65% of the way down the screen. The lens shifts upward while the eye stays close to the water. The view spans about 4.3 m horizontally on a 16:10 display and 9.5 m on a 32:9 display. The turn limit is up to 48° either side and narrows at wide fields of view to keep the banks in frame.
 
 The canvas fills the browser viewport. The camera and pointer controls use the same measured canvas size, while rendering is capped at four million pixels. When testing window sizes with Playwright, use a temporary page for fixed viewports and close it afterward. Leave the main preview on the native window size so it follows the window between monitors.
+
+## Vlad and Carmilla
+
+Sergeant Major Vlad wears purple and orange on the west bank. Sergeant Major Carmilla wears scarlet and black on the east bank. Their outstretched legs span about 6 cm. They start with one shell each.
+
+- **Capture** a shell by stealing it from the rival's base and getting it home. At base counts physical inventory. Captures counts completed thefts, even if the rival has since stolen those shells back. The piles show up to nine shells apiece.
+- **Defend** the home half of the cove by tagging an intruder or springing a leaf trap. Each defender has one trap slot. The intruder has to go home and leaves any stolen shell where the tag happened. The defender can retrieve it. Only an empty base with no shell left to recover sends its owner out to find a replacement.
+- **Watch** for stalk eyes peering over moss. The crabs scout from cover, use sightlines to chase intruders, remember sprung traps and sometimes take a different route back. Vlad's quicker stride helps him keep up with Carmilla's more defensible bank.
+- **Routes** follow the tops of the modeled boughs, shoreline ledges, roots and seabed. The crabs walk underwater. They can push off a branch, fall and sink to the bottom. Route choices favour about three quarters of their time on land.
+- **Saves** include both positions, orders, cargo, traps, dropped shells and scores. Older habitats start a fresh rivalry. The match runs while the habitat is active. Interactions with other species are reserved for a later phase.
 
 ## Gandalf
 

@@ -358,3 +358,30 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
   #fly-race { border-spacing: 0 2px; margin: 7px 0 }
   main:has(#inspection:not([hidden]) #gandalf-actions:not([hidden])) .lighting { display: none }
 }
+
+.crab-views, #orders, #raid-key { display: flex; align-items: center; gap: 7px; font-size: 12px }
+.crab-views { margin: 15px 0; justify-content: space-between }
+.crab-views button { padding: 6px 10px; gap: 6px; background: #ffffff0d; border: var(--fine-line) }
+.crab-views kbd { padding: 1px 4px; background: #ffffff14; border-radius: 4px; font: inherit }
+[data-view=vlad], #raid-score tbody tr:first-child, #inspection[data-crab=vlad] #crab-icon { color: #ecb0ff }
+[data-view=carmilla], #raid-score tbody tr:last-child, #inspection[data-crab=carmilla] #crab-icon { color: #ff9481 }
+#orders { justify-content: space-between; margin-top: 16px; font-weight: 650 }
+#crab-lane { color: #bddbcb }
+#raid-map { width: 100%; height: auto; display: block; margin: 8px 0; background: #05141570; border-radius: 12px }
+#raid-key { gap: 12px; color: #b5d0bf; font-size: 11px; font-weight: 600 }
+#crab-cargo { margin-left: auto; color: #ffe292 }
+#raid-score { font-size: 12px; font-variant-numeric: tabular-nums; border-spacing: 0 7px; width: 100%; text-align: right; margin: 8px 0 }
+#raid-score th { font-weight: 650 }
+#raid-score th:first-child { text-align: left }
+#raid-score thead { font-size: 11px; color: #cfdbcd }
+#switch-crab { width: 100%; background: #fdfbed; color: #132a1f; height: 38px; font-size: 13px; font-weight: 750 }
+#switch-crab:hover { background: #ffdfa4 }
+@media(max-width:700px) {
+  #inspection:has(#crab-actions:not([hidden])) { left: 50%; transform: translateX(-50%) }
+}
+@media(max-width:700px),(max-height:610px){
+  #inspection:has(#crab-actions:not([hidden])) { max-height: 45dvh; overflow: auto; bottom: var(--y) }
+  main:has(#inspection:not([hidden]) #crab-actions:not([hidden])) .lighting { display:none }
+  #raid-map { max-height: 65px }
+  #raid-score { margin: 4px 0; border-spacing: 0 4px }
+}

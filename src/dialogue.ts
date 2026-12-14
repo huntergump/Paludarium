@@ -6,6 +6,7 @@ type Bounds={left:number,top:number,right:number,bottom:number}
 type Speaker={
   name:string
   speech:Speech
+  inspected?:()=>boolean
   anchor:(out:Vector3)=>Vector3
   bubble?:HTMLElement
   leftward?:boolean
@@ -36,8 +37,8 @@ export function dialogue(sight:Sight){
   const point=new Vector3(),screen=new Vector3()
   const bounds:Bounds[]=[]
 
-  function add(name:string,speech:Speech,anchor:Speaker['anchor']){
-    speakers.push({name,speech,anchor,width:0,height:0})
+  function add(name:string,speech:Speech,anchor:Speaker['anchor'],inspected?:()=>boolean){
+    speakers.push({name,speech,anchor,inspected,width:0,height:0})
   }
 
   function draw(speaker:Speaker,camera:PerspectiveCamera,width:number,height:number){
@@ -46,7 +47,7 @@ export function dialogue(sight:Sight){
     speaker.anchor(point)
     screen.copy(point).project(camera)
     if(Math.max(Math.abs(screen.x),Math.abs(screen.y),Math.abs(screen.z))>1)return false
-    if(sight.blocked(camera.position,point))return false
+    if(!speaker.inspected?.() && sight.blocked(camera.position,point))return false
 
     if(!speaker.bubble){
       speaker.bubble=template.content.firstElementChild!.cloneNode(true) as HTMLElement
@@ -65,7 +66,7 @@ export function dialogue(sight:Sight){
     const x=(screen.x+1)*width*.5
     const lift=reduced.matches?0:5*speech.age/speech.duration
     const y=(1-screen.y)*height*.5-5-lift
-    const scale=.73+.1*(camera.zoom-1)
+    const scale=Math.min(1.22,.73+.1*(camera.zoom-1))
     // Stay on the chosen side after the other speaker fades out.
     const preferLeft=speaker.leftward??(speech.tone==='reply')
     const placement=placeBalloon(x,y,speaker.width*scale,speaker.height*scale,width,preferLeft,bounds)
