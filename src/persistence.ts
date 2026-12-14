@@ -40,13 +40,16 @@ export async function openHabitat():Promise<Session|undefined>{
 // Ignore normal clock progression and the automatic camera tour when
 // checking for edits. Include their precise values whenever we do save.
 function signature(state:Snapshot){
-  const {clock,camera,settings,stones,gus,octa}=state
+  const {clock,camera,settings,stones,gus,octa,gandalf}=state
   // A moving meter alone shouldn't write a new revision every 1.5 seconds.
   const resident=gus && {...gus,quiet:undefined,hunger:Math.floor((gus.hunger??0)/10),
     crankiness:Math.floor((gus.crankiness??0)/10)}
   const trickster=octa && {...octa,spot:undefined,cooldown:undefined,beds:undefined,
     hunger:Math.floor(octa.hunger/10),fun:Math.floor(octa.fun/10)}
-  return JSON.stringify([settings,stones,resident,trickster,clock.mode,clock.weather,
+  const climber=gandalf && {...gandalf,perch:undefined,left:undefined,leaf:!!gandalf.leaf,
+    best:Math.floor(gandalf.best/30),unseen:Math.floor(gandalf.unseen/30),
+    hunger:Math.floor(gandalf.hunger/10),embarrassment:Math.floor(gandalf.embarrassment/10)}
+  return JSON.stringify([settings,stones,resident,trickster,climber,clock.mode,clock.weather,
     clock.mode==='fixed'?clock.hour:null,camera.mode==='manual'?camera:camera.mode])
 }
 

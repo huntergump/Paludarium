@@ -25,6 +25,10 @@ import { Shore } from './world/shore'
 import { frogModel } from './world/frogModel'
 import { Octopus, colors } from './world/octopus'
 import { octopusModel } from './world/octopusModel'
+import { Bough } from './world/bough'
+import { Chameleon } from './world/chameleon'
+import { chameleonModel } from './world/chameleonModel'
+import { perchChallenge } from './perchChallenge'
 import { Reef } from './world/reef'
 import { hideAndSeek } from './seek'
 import { jarPlacement } from './jarPlacement'
@@ -90,27 +94,34 @@ async function start() {
   })
   if(session?.state?.octa)octa.restore(session.state.octa,ui.paused?0:session.elapsed)
   const octopus=octopusModel(octa,uniforms)
-  land.add(frog.group,octopus.group)
+  const gandalf=new Chameleon(new Bough(layout.bough),population,gus,octa)
+  if(session?.state?.gandalf)gandalf.restore(session.state.gandalf,ui.paused?0:session.elapsed)
+  const chameleon=chameleonModel(gandalf,uniforms)
+  const challenge=perchChallenge(gandalf,ui)
+  land.add(frog.group,octopus.group,chameleon.group)
   const lines=dialogue(sight)
   lines.add('Grandpa Gus',gus.speech,frog.speechAnchor)
   lines.add('Octa',octa.speech,octopus.speechAnchor)
+  lines.add('Gandalf',gandalf.speech,chameleon.speechAnchor)
   for(const fly of population.flies)lines.add('Fly',fly.speech,p=>p.copy(fly.position))
-  // Include the moving resident in reflections, but never bake him into the static sun map.
+  // Include moving residents in reflections, but never bake them into the static sun map.
   function sunlightChanged(force=false){
-    frog.group.visible=octopus.group.visible=false
+    frog.group.visible=octopus.group.visible=chameleon.group.visible=false
     bake(force)
-    frog.group.visible=octopus.group.visible=true
+    frog.group.visible=octopus.group.visible=chameleon.group.visible=true
   }
   const climate=weather(layout,uniforms,material,space,p=>{
     rings[5+small++%3].set(p.x,p.z,clock.seconds,.048)
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===3?octa.focus:i===2?gus.position:paths.position(i),{
+  const view = viewpoint(canvas,ui,i=>i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
-      const hit=frog.hit(ray),other=octopus.hit(ray)
+      const hit=frog.hit(ray),other=octopus.hit(ray),climber=chameleon.hit(ray)
+      if(climber && (!hit || climber.distance<hit.distance) && (!other || climber.distance<other.distance)
+        && !sight.blocked(ray.ray.origin,climber.point))return 'gandalf'
       if(other && (!hit || other.distance<hit.distance) && !sight.blocked(ray.ray.origin,other.point))return 'octa'
       return !!hit && !sight.blocked(ray.ray.origin,hit.point)
     },
@@ -123,7 +134,8 @@ async function start() {
       }
       const who=this.inspect(ray)
       if(!who)return stones.interact(ray)
-      if(who==='octa')octa.waveBack()
+      if(who==='gandalf')gandalf.tap()
+      else if(who==='octa')octa.waveBack()
       else gus.disturb('tap')
       return true
     },
@@ -160,7 +172,7 @@ async function start() {
   }
   if(session)autosave(session,()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
-    gus:gus.snapshot(),octa:octa.snapshot(),
+    gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -179,7 +191,7 @@ async function start() {
     seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
-    const zoom = view.update(dt,ui.placing?Math.min(3.2,4.5*width/height):octa.jar?.zoom(width/height),octa.jar?.found)
+    const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height))
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
     const from = uniforms.sky.value
@@ -213,10 +225,14 @@ async function start() {
     stones.update(elapsed)
     climate.update(clock.seconds)
     population.update(elapsed,uniforms.rain.value,clock.isNight)
+    gandalf.newDay(clock.day)
     gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
     octa.update(elapsed,clock.phase==='night'||clock.phase==='dusk')
+    gandalf.update(elapsed,clock.day,clock.isNight)
     frog.update()
     octopus.update()
+    chameleon.update()
+    challenge.update(view.camera,width,height)
     lines.update(view.camera,width,height)
     if(ui.camera==='gus'){
       ui.readGus(gus.status,gus.today)

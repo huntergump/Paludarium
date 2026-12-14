@@ -68,7 +68,13 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   for(const invalid of [{fun:101},{streak:-1},{beds:[216]},{spot:[80,0,0]}]){
     assert.equal((await put(cookie,2,{...state,gus,octa:{...octa,...invalid}})).status,400)
   }
-  assert.deepEqual(await (await put(cookie,2,{...state,gus,octa})).json(),{revision:3})
+  const gandalf={perch:8.57,left:true,hunger:14,embarrassment:61,unseen:3.15,best:54,leaf:0,
+    day:3,today:3,meals:8,record:4,gusRecord:5,wins:1,gusWins:1,clears:2,attempts:3}
+  for(const invalid of [{embarrassment:101},{unseen:-1},{perch:33},{wins:1.2},{challenge:2}]){
+    assert.equal((await put(cookie,2,{...state,gus,octa,gandalf:{...gandalf,...invalid}})).status,400)
+  }
+  assert.deepEqual(await (await put(cookie,2,{...state,gus,octa,gandalf})).json(),{revision:3})
+  assert.deepEqual((await (await get(cookie)).json()).state.gandalf,gandalf)
   assert.deepEqual((await (await get(cookie)).json()).state.octa,octa)
   assert.deepEqual((await (await get(cookie)).json()).state.gus,gus)
   assert.equal((await (await get('')).json()).state,null)

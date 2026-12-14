@@ -77,6 +77,20 @@ test('inspection is transient, left-click only interacts, and gestures never pok
   pointer(2)
   assert.equal(ui.camera,'octa')
   assert.deepEqual(view.snapshot(),previous)
+  ui.placing=true
+  for(let i=0;i<8;i++){
+    view.update(1,4.6)
+    assert.ok(Math.abs(view.camera.zoom-1)<.001)
+  }
+  ui.placing=false
+  view.update(1)
+  assert.ok(Math.abs(view.camera.zoom-5)<.001)
+  hit='gandalf'
+  pointer(2)
+  assert.equal(ui.camera,'gandalf')
+  view.update(1,5,false,2.6)
+  assert.ok(Math.abs(view.camera.zoom-2.6)<.001)
+  assert.deepEqual(view.snapshot(),previous)
   hit=true
   ui.dismiss()
   view.update(1)

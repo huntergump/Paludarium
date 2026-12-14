@@ -1,6 +1,8 @@
 # Paludarium
 
-An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, and Octa, an algae octopus with a weakness for practical jokes.
+An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him.
+
+[Gandalf](docs/gandalf.jpg) · [Catching a fly](docs/fly-race.jpg) · [Perch challenge](docs/perch-challenge.jpg) · [Just a leaf](docs/just-a-leaf.jpg) · [Octa gets away with it](docs/low-fork.jpg)
 
 [Octa](docs/octa.jpg) · [Hiding a jar](docs/hide-jar.jpg) · [Opening a food jar](docs/octa-jar.jpg) · [Climbing beside the waterfall](docs/octa-climb.jpg) · [Octa sneaking up on Gus](docs/octa-and-gus.jpg)
 
@@ -34,8 +36,10 @@ Consider letting several people care for the same habitat from separate accounts
 
 ## Explore
 
+- Find Gandalf on the curved branch dipping toward the pool to the right of the waterfall. Tap him to make him blush. Right-click or long-press him to check his hunger, embarrassment, unseen streak and fly race against Gus.
+- Use the arrows on his card to choose a different perch, then select **Sneak to…**. Watch for **Eyes on you!** and press **Freeze** to let his colours settle. Choose **Keep going** when the coast is clear. Tapping Gandalf during the challenge also toggles movement. A sighting ends the attempt. Closing the card or cancelling leaves the score alone.
 - Tap or left-click Octa for a high eight. Right-click or long-press her to inspect her activity, hunger, fun, mood and streak of unseen pokes. She starts in open water in a new habitat and explores during daylight.
-- Choose **Hide food jar** on Octa’s card. While she closes her eyes, use the arrows to browse eight hiding spots or tap the sand to move the jar. Check the preview, then choose **Hide here** or press **Esc** to cancel. Tight spots snap to nearby clear sand when possible. If Octa is carrying a mussel shell, let her finish first.
+- Choose **Hide food jar** on Octa’s card. While she closes her eyes, the camera pulls back to 1×. Browse eight hiding spots with the arrows or tap the sand to move the jar. Check the preview, then choose **Hide here** or press **Esc** to cancel. Tight spots snap to nearby clear sand when possible. If Octa is carrying a mussel shell, let her finish first.
 - Choose **Play hide & seek** on her card. After the screen goes dark, find and tap Octa within 25 seconds. Each round starts with a random 1× Habitat view. Pan and zoom to search, then press **1** to return to that round’s starting view. **Esc** cancels without scoring. A completed round reveals her and shows the running score.
 
 - Once you spot Gus, **right-click** him or touch and hold for half a second to inspect him at 5×. His activity, daily catch count, hunger and crankiness appear only during inspection. **Esc**, the close button or a right-click elsewhere returns to the previous view. Inspection ends when you pan, orbit or change zoom.
@@ -61,11 +65,18 @@ At 1×, the home view spans 2.66 m vertically at the central plane. It shows 1.7
 
 The canvas fills the browser viewport. The camera and pointer controls use the same measured canvas size, while rendering is capped at four million pixels. When testing window sizes with Playwright, use a temporary page for fixed viewports and close it afterward. Leave the main preview on the native window size so it follows the window between monitors.
 
+## Gandalf
+
+- The four destinations share one continuous bough. His feet alternate in diagonal pairs and his curled tail lifts over bends. His eyes scan separately until both turn to track a fly. The tongue has to reach that live fly before Gus does.
+- Going unseen sets a personal best in active habitat time. Colour slips, missed flies, being noticed and taps raise embarrassment. Catches, successful challenges and stretches of 30 seconds unseen bring it down. At 100% he covers his eyes for 18 seconds and pretends to be a leaf. His streak pauses during the act.
+- A sustained view of his head or flank can give him away. Octa can only try a poke after spotting him near the low fork and finding a clear route and reach. If either eye tracks her long enough during the approach, her poke streak ends. Passing by is safe.
+- The race uses the habitat clock. Each higher daily total earns one win and a tie earns neither animal a win. Both best days, wins, current totals, streaks and challenge scores survive reloads. Time spent away adds no flies or unseen seconds. Restoring a game ends unfinished challenges.
+
 ## Octa
 
 - Eight individually posed arms share one dynamic mesh with a web at the base and two rows of instanced suckers. The arms trail during a swim, brace on the shoreline, curl and reach for world-space targets. The mantle pumps and grows branching tufts. Pigment shifts by mood and can blend with rock, moss or bark.
 - On climbs the body tilts away from the rock. The arm solver plants staggered grips on the rendered triangles, turns the sucker rows toward the surface and separates the tapered arms beyond their shared web. Soft foliage can still brush through them.
-- Octa uses the swim planner and samples solid surfaces for climbs. A prank needs a route behind Gus, a clear reach and time out of his sight. A sustained look breaks the streak. Contact triggers Gus's usual dive and crankiness. Successful attempts are spaced at least 145 seconds apart.
+- Octa uses the swim planner and samples solid surfaces for climbs. A prank needs a route behind Gus, a clear reach and time out of his sight. A sustained look breaks the streak. Contact triggers Gus's usual dive and crankiness. She gives Gus at least 145 seconds between successful pranks. A chance to tease Gandalf can come sooner.
 - Between pranks she bats loose pebbles, harvests mussels that regrow after 215 active seconds and carries shells away from the den. At dusk she sweeps gravel aside at the entrance. She leaves again at dawn.
 - Octa searches nearby patches and looks around for the jar. She needs a close, unobstructed view of the lid to spot it. The camera follows her search and moves in for the opening. She keeps looking if you leave the close-up.
 - Octa tries the lid, holds the glass with two arms and regrips with a third between quarter-turns. She lifts the loose lid away before reaching inside. Eating the shrimp lowers hunger by 46 points, adds 28 fun and counts as one meal. The jar and lid fade away afterward.

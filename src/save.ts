@@ -18,6 +18,12 @@ export const snapshot=z.strictObject({
   }),
   settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
   stones:z.array(stone).check(z.length(6)),
+  gandalf:z.optional(z.strictObject({
+    perch:range(1,13),left:z.boolean(),hunger:range(0,100),embarrassment:range(0,100),
+    unseen:range(0,1e9),best:range(0,1e9),leaf:range(0,20),
+    day:z.int().check(z.gte(1)),today:count,meals:count,record:count,gusRecord:count,
+    wins:count,gusWins:count,clears:count,attempts:count,
+  })),
   octa:z.optional(z.strictObject({
     spot:z.tuple([range(-60,60),range(-12,4),range(-16,8)]),
     hunger:range(0,100),fun:range(0,100),meals:count,streak:count,best:count,pokes:count,

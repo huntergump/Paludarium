@@ -38,19 +38,19 @@ main > header, .lighting { position: fixed; transition: opacity .35s ease }
 #dialogue { position: fixed; inset: 0; overflow: hidden; pointer-events: none }
 .balloon {
   --paper: #fffbea;
-  position: absolute; left: 0; top: 0; width: 98px; height: 58px;
+  position: absolute; left: 0; top: 0; width: max-content; min-width: 98px; height: 58px;
   transform-origin: 0 0; color: #172322;
   filter: drop-shadow(.8px 1.6px 0 #122024bc);
 }
-.balloon[data-tone=quiet] { width: 62px; height: 48px; --paper: #fffbece8 }
-.balloon[data-tone=reply] { width: 116px; height: 51px; --paper: #fff1b5 }
-.balloon svg { display: block; width: 100%; height: 100%; overflow: visible }
+.balloon[data-tone=quiet] { min-width: 62px; height: 48px; --paper: #fffbece8 }
+.balloon[data-tone=reply] { min-width: 116px; height: 51px; --paper: #fff1b5 }
+.balloon svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
 .balloon .paper { fill: var(--paper); stroke-width: 2.15; vector-effect: non-scaling-stroke }
 .balloon .hatching { stroke: #846435; opacity: .33; stroke-width: 1.1 }
 .balloon .emphasis { display: none; stroke: currentColor; fill: var(--paper); stroke-width: 1.35 }
 .balloon[data-tone=startled] .emphasis { display: block }
 .balloon span {
-  position: absolute; inset: 0 0 22%; display: grid; place-items: center;
+  position: relative; padding-inline: 18px; height: 78%; display: grid; place-items: center;
   font-size: 18px; font-weight: 850; line-height: 1; letter-spacing: -.025em;
   white-space: nowrap; transform: skewX(-8deg) rotate(-2deg);
 }
@@ -300,4 +300,35 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
   #jar-place { font-size: 15px }
   #jar-hide { padding: 0 13px; font-size: 13px }
   #jar-prev, #jar-next { width: 36px; height: 38px }
+}
+
+#gandalf-icon, #unseen b, #fly-race tbody tr:first-child { color: #d5ef96 }
+#gandalf-actions { margin-top: 15px; font-variant-numeric: tabular-nums; font-size: 12px }
+#unseen, #sneak-label { display: flex; justify-content: space-between }
+#unseen b { margin-left: 4px; font-size: 14px }
+#fly-race { width: 100%; border-spacing: 0 5px; text-align: right; border-block: var(--fine-line); margin: 12px 0 }
+#fly-race th { font-weight: inherit }
+#fly-race th:first-child { text-align: left }
+#fly-race thead, #sneak-score { font-size: 11px; color: #bbd3c8 }
+#sneak-goal.warning { color: #ffb08b }
+#sneak-buttons { display: flex; gap: 7px; margin-top: 10px }
+#sneak-buttons button { height: 37px; width: 37px; border: var(--fine-line) }
+#sneak-buttons svg { width: 17px }
+#sneak { flex: 1; color: #12291b; background: #fffbea; font-size: 13px }
+#sneak:hover:enabled { background: #d5ef96 }
+#sneak:disabled { opacity: .65; cursor: default }
+#perch-flag {
+  position: fixed; pointer-events: none; transform: translate(-50%,-100%) rotate(-3deg);
+  background: #fffbea; color: #152e1e; padding: 7px 13px; border: 2px solid #102720;
+  box-shadow: 2px 2px #102720; border-radius: 20px; font-weight: 800; font-size: 12px;
+}
+#perch-flag::after { content: ''; position: absolute; left: 45%; bottom: -13px;
+  border: 7px solid transparent; border-top-color: #fffbea }
+@media (max-width: 679px), (max-height: 630px) {
+  #inspection:has(#gandalf-actions:not([hidden])) { max-height: 85vh; overflow: auto; bottom: var(--y) }
+  #inspection:has(#gandalf-actions:not([hidden])) .vitals { grid-template-columns: .88fr 1.12fr; gap: 13px; margin-top: 10px }
+  #inspection:has(#gandalf-actions:not([hidden])) .need { font-size: 11px }
+  #gandalf-actions { margin-top: 10px }
+  #fly-race { border-spacing: 0 2px; margin: 7px 0 }
+  main:has(#inspection:not([hidden]) #gandalf-actions:not([hidden])) .lighting { display: none }
 }

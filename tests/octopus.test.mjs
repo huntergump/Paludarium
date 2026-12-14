@@ -1,39 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera, Ray, Texture, Vector3 } from 'three'
-import { Bullfrog } from '../src/world/bullfrog.ts'
-import { FlyPopulation } from '../src/world/flies.ts'
-import { habitat, randomSource } from '../src/world/habitat.ts'
-import { Octopus, noticed } from '../src/world/octopus.ts'
+import { randomSource } from '../src/world/habitat.ts'
+import { noticed } from '../src/world/octopus.ts'
 import { octopusModel } from '../src/world/octopusModel.ts'
-import { pebbles } from '../src/world/pebbles.ts'
-import { FlightSurfaces } from '../src/world/perches.ts'
-import { garden } from '../src/world/plants.ts'
-import { Reef, den, doorstep } from '../src/world/reef.ts'
-import { Shore } from '../src/world/shore.ts'
-import { Sight } from '../src/world/sight.ts'
+import { den, doorstep } from '../src/world/reef.ts'
 import { makeUniforms } from '../src/world/space.ts'
-import { SwimSpace } from '../src/world/swim.ts'
-import { hardscape } from '../src/world/terrain.ts'
 import { frameCamera } from '../src/world/view.ts'
 import { searchFrame } from '../src/seek.ts'
 import { radii } from '../src/world/armContacts.ts'
 import { coves, pickSand } from '../src/world/jarHunt.ts'
-
-const layout=habitat(),surfaces=new FlightSurfaces(),water=new SwimSpace(layout)
-for(let x=-60;x<60;x+=10){
-  surfaces.add(hardscape(layout,x,x+10))
-  surfaces.add(garden(layout,x,x+10))
-}
-const shore=new Shore(layout,water,surfaces),sight=new Sight(layout)
-function make(seed=7){
-  const flies=new FlyPopulation(layout,surfaces,randomSource(364),shore.banks)
-  const gus=new Bullfrog(flies,shore,()=>{},randomSource(seed))
-  const reef=new Reef(layout,shore,sight)
-  const stones=pebbles(water,sight,null)
-  const o=new Octopus(reef,gus,stones,()=>{},randomSource(seed+21))
-  return {gus,reef,o,stones}
-}
+import { make, shore, sight } from './residents.mjs'
 
 for(const site of ['pool','shelf']){
   test('a '+site+' prank reaches Gus before annoying him, then respects his cooldown',()=>{

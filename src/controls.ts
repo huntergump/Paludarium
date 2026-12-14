@@ -3,7 +3,7 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'
+export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'
 
 export function controls(clock:HabitatClock) {
   const get = <T extends HTMLElement>(selector:string) => document.querySelector<T>(selector)!
@@ -109,14 +109,16 @@ export function controls(clock:HabitatClock) {
     camera=value
     revision++
     active('view',camera)
-    const octa=camera==='octa'
-    inspection.hidden=camera!=='gus' && !octa
+    const octa=camera==='octa',gandalf=camera==='gandalf'
+    inspection.hidden=camera!=='gus' && !octa && !gandalf
     if(!octa)inspection.classList.remove('feeding')
     if(!inspection.hidden){
-      get('#resident-name').textContent=octa?'Octa':'Grandpa Gus'
+      get('#resident-name').textContent=octa?'Octa':gandalf?'Gandalf':'Grandpa Gus'
+      get('#gandalf-actions').hidden=!gandalf
       get('#octa-actions').hidden=!octa
+      get('#gandalf-icon').toggleAttribute('hidden',!gandalf)
       get('#octa-icon').toggleAttribute('hidden',!octa)
-      get('#gus-icon').toggleAttribute('hidden',octa)
+      get('#gus-icon').toggleAttribute('hidden',octa || gandalf)
     }
     for(const button of all('view')){
       if(button.dataset.view==='amber'||button.dataset.view==='coral')
@@ -212,7 +214,7 @@ export function controls(clock:HabitatClock) {
       settings.focus()
     }else if(e.key==='Escape' && state.placing)state.cancelJar()
     else if(e.key==='Escape' && state.playing)state.cancelGame()
-    else if(e.key==='Escape' && (camera==='gus'||camera==='octa'))state.dismiss()
+    else if(e.key==='Escape' && (camera==='gus'||camera==='octa'||camera==='gandalf'))state.dismiss()
     else if(e.key==='Escape' && (camera==='ambient'||following()))select('habitat')
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     if (e.key.toLowerCase()==='f' && document.fullscreenEnabled) expand.click()

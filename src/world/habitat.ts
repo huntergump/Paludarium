@@ -55,7 +55,9 @@ export function habitat() {
       const n = Math.min(path.length-2,Math.floor(i/5))
       return path[n][3]+(path[n+1][3]-path[n][3])*(i/5-n)
     })
-    limbs.push({points,radii,seed:seed()})
+    const limb={points,radii,seed:seed()}
+    limbs.push(limb)
+    return limb
   }
 
   // The lower falls. The submerged lintel spans two
@@ -285,6 +287,16 @@ export function habitat() {
   rock(5.09,-4.19,-6.51,1.53,4.31,1.62,.32)
   rock(6.51,-5.88,-5.39,1.34,2.95,1.29,.34)
   rock(-9.68,-6.73,.34,1.54,2.83,2.16,.33)
-  return {rocks,limbs,plants}
+  // A wind-bent offshoot of the stump. Feet, flies, sight and rendering
+  // all use this same sweep, including the dip just above the pool.
+  const bough=wood([-3.53,2.29,2.19,.027],[-2.73,1.72,2.65,.096],[-1.6,.91,3.29,.129],
+    [-.2,.56,3.72,.156],[1.25,.76,3.87,.178],[2.7,1.65,3.48,.191],
+    [4.32,2.2,3.16,.22],[5.69,2.48,2.86,.23],[6.94,3.42,1.8,.28],[8.67,4.1,-.85,.39])
+  wood([-1.57,.91,3.3,.11],[-2.18,1.08,3.02,.068],[-2.89,1.18,3.09,.018])
+  wood([4.43,2.21,3.12,.16],[4.24,2.57,2.52,.12],[3.55,3.12,1.77,.03])
+  plant('lotus',-2.3,1.07,3.02,.54)
+  plant('fern',4.16,2.53,2.4,.85)
+  plant('vine',5.78,2.45,2.92,1.55)
+  return {rocks,limbs,plants,bough}
 }
 export type Habitat = ReturnType<typeof habitat>

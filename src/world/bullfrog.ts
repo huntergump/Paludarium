@@ -57,6 +57,7 @@ export class Bullfrog {
   meals=0
   today=0
   day=1
+  rivalScore=0
   yaw=0
   pitch=0
   turn=0
@@ -473,7 +474,9 @@ export class Bullfrog {
       this.nextLook=t+2+this.random()*6
     }
     if(this.strikeTime>=1.65 && this.strikeTime!==Infinity){
-      this.nextMeal=t+(this.caught?(evening?9:35)+this.random()*(evening?13:32):3)
+      // He insists he isn't keeping score, but wastes less time when behind.
+      const eager=this.rivalScore>this.today
+      this.nextMeal=t+(this.caught?(evening?9:eager?14:35)+this.random()*(evening || eager?13:32):3)
       this.caught=undefined
       this.strikeTime=Infinity
     }
@@ -486,7 +489,7 @@ export class Bullfrog {
     }else if(t>=this.nextCall){
       this.croak(0)
       this.nextCall=t+18+this.random()*32
-    }else if(this.hunger.value>6 && (t>=this.nextMeal || this.hunger.value>70))this.hunt()
+    }else if(this.hunger.value>(this.rivalScore>this.today?2:6) && (t>=this.nextMeal || this.hunger.value>70))this.hunt()
 
     if(this.motion || this.calling || this.hunting || this.site==='mud' ||
       this.hunger.value>25 || this.crankiness>=10 || this.speech.text)return

@@ -1,0 +1,458 @@
+import { MathUtils, Quaternion, Vector3 } from 'three'
+import type { Snapshot } from '../save.ts'
+import { Bough, Grip, perches } from './bough.ts'
+import type { Bullfrog } from './bullfrog.ts'
+import type { Fly, FlyPopulation } from './flies.ts'
+import { Hunger } from './hunger.ts'
+import { V } from './mesh.ts'
+import type { Octopus } from './octopus.ts'
+import { Speech } from './speech.ts'
+
+const {clamp,smoothstep:smooth,damp,lerp}=MathUtils
+const up=V(0,1,0),back=V(0,0,1)
+const min=perches[0].at,max=perches.at(-1)!.at
+const pulse=(t:number,a:number,b:number,c:number,d:number)=>smooth(t,a,b)*(1-smooth(t,c,d))
+const reach=2.92
+type Save=NonNullable<Snapshot['gandalf']>
+
+export class Chameleon {
+  readonly branch:Bough
+  readonly hunger=new Hunger(455,33)
+  readonly speech=new Speech()
+  readonly position=new Vector3()
+  readonly rotation=new Quaternion()
+  readonly head=new Vector3()
+  readonly gaze=new Quaternion()
+  readonly mouth=new Vector3()
+  readonly tongue=new Vector3()
+  readonly eyes=[new Vector3(),new Vector3()]
+  readonly feet=[new Grip(-1,-1),new Grip(1,-1),new Grip(-1,1),new Grip(1,1)]
+  private flies:FlyPopulation
+  private gus:Bullfrog
+  private octa:Octopus
+  private random:()=>number
+  private delta=new Vector3()
+  private target=new Vector3()
+  private aim=new Quaternion()
+  private offset=new Vector3()
+  private sign=-1
+  private turn=Math.PI
+  private stride=0
+  private goal=8.57
+  private nextWalk=9
+  private nextMeal=3
+  private nextSlip=38
+  private nextBlink=3.5
+  private nextLook=[0,0]
+  private angles=[-.82,1.12]
+  private elevation=[0,0]
+  private yaw=.31
+  private pitch=0
+  private prey?:Fly
+  private preyId=0
+  private hit=false
+  private caught=false
+  private attention=[0,0]
+  private lookAt=0
+  private grace=0
+  private risk=false
+  private blushUntil=0
+  private acclimating=true
+  private lastGus=0
+  private milestone=30
+  private lastGloat=-60
+  private drift=0
+  private outcomeUntil=0
+  distance=8.57
+  time=0
+  speed=0
+  blink=0
+  strike=Infinity
+  extension=0
+  jaw=0
+  camo=0
+  blush=0
+  leaf=0
+  tuck=0
+  embarrassment=14
+  unseen=0
+  best=0
+  day=1
+  today=0
+  record=0
+  gusRecord=0
+  meals=0
+  wins=0
+  gusWins=0
+  challenge=-1
+  frozen=false
+  clears=0
+  attempts=0
+  outcome=''
+
+  constructor(branch:Bough,flies:FlyPopulation,gus:Bullfrog,octa:Octopus,random=Math.random){
+    this.branch=branch
+    this.flies=flies
+    this.gus=gus
+    this.octa=octa
+    this.random=random
+    this.day=gus.day
+    this.lastGus=this.gusRecord=gus.today
+    this.pose(0)
+  }
+
+  get hunting(){return this.strike<1.35}
+  get status(){
+    if(this.leaf)return 'Pretending to be a leaf'
+    if(this.beingTeased)return 'Listening for Octa'
+    if(this.extension>.12)return 'Striking at a fly'
+    if(this.hunting)return this.hit?this.caught?'Swallowing':'Missed a fly':'Lining up a fly'
+    if(this.challenge>=0)return this.frozen?'Holding still':this.risk?'Being watched':'Sneaking along'
+    if(this.outcome)return this.outcome
+    if(this.blush>.38)return 'Blushing'
+    if(this.speed>.04)return 'Swaying along'
+    if(this.camo>.74)return 'Blending in'
+    return 'Watching for flies'
+  }
+  get alert(){return this.risk}
+  get beingTeased(){return this.octa.teasing}
+  get visitor(){return this.beingTeased?this.octa:undefined}
+  get cover(){return smooth(this.distance,3.3,8.9)}
+  get tally(){return this.gus.today}
+
+  snapshot():Save{
+    const {hunger,embarrassment,unseen,best,leaf,day,today,meals,record,gusRecord,wins,gusWins,clears,attempts}=this
+    return {perch:this.distance,left:this.sign<0,hunger:hunger.value,embarrassment,unseen,best,leaf,
+      day,today,meals,record,gusRecord,wins,gusWins,clears,attempts}
+  }
+  restore(s:Save,elapsed:number){
+    const {perch,left,hunger,...stats}=s
+    Object.assign(this,stats)
+    this.goal=this.distance=clamp(perch,min,max)
+    this.sign=left?-1:1
+    this.turn=left?Math.PI:0
+    this.hunger.value=hunger
+    this.hunger.advance(Math.min(180,elapsed))
+    this.lastGus=this.gus.today
+    this.milestone=Math.floor(this.unseen/30)*30+30
+    this.tuck=this.leaf?1:0
+    // Reopening a save shouldn't reveal him and cost him a long streak.
+    this.acclimating=false
+    this.camo=.96-.19*this.embarrassment/100
+    this.pose(0)
+  }
+
+  // Resolve yesterday before Gus clears his own daily count. No invented
+  // catches, victories or streak time for days spent away from the tank.
+  newDay(day:number){
+    if(day===this.day)return
+    const other=this.gus.day===this.day?this.gus.today:this.lastGus
+    if(other>this.today)this.gusWins++
+    if(this.today>other)this.wins++
+    this.gusRecord=Math.max(this.gusRecord,other)
+    this.day=day
+    this.today=this.lastGus=0
+    this.gus.rivalScore=0
+  }
+
+  private say(text:string,delay=0){
+    this.speech.say(text,{tone:'reply',duration:1.7,delay})
+  }
+  private relief(amount:number){this.embarrassment=Math.max(0,this.embarrassment-amount)}
+  private blushFor(amount:number,line:string){
+    if(this.leaf)return
+    this.embarrassment=Math.min(100,this.embarrassment+amount)
+    this.blushUntil=this.time+2.45
+    this.say(line)
+    if(this.embarrassment===100){
+      this.leaf=18
+      this.goal=this.distance
+      if(this.prey && !this.hit){
+        this.prey=undefined
+        this.strike=Infinity
+      }
+      this.say('Just a leaf.')
+      if(this.challenge>=0)this.finish(false)
+    }
+  }
+  tap(){
+    if(this.challenge>=0){this.frozen=!this.frozen;return}
+    if(this.leaf || this.hunting)return
+    this.blushFor(23,this.embarrassment>45?'Oh, dear.':'Who, me?')
+  }
+  start(index:number){
+    const p=perches[index]
+    if(!p || this.leaf || this.hunting || this.beingTeased || this.challenge>=0 || Math.abs(p.at-this.distance)<1.8)return false
+    this.goal=p.at
+    this.challenge=index
+    this.frozen=false
+    this.outcome=''
+    this.say(this.attempts%2?'Easy, old knees.':'Quiet feet.')
+    return true
+  }
+  private finish(success:boolean){
+    this.attempts++
+    this.challenge=-1
+    this.frozen=false
+    this.goal=this.distance
+    this.nextWalk=this.time+9
+    this.outcomeUntil=this.time+4.5
+    if(success){
+      this.clears++
+      this.relief(22)
+      this.outcome='Made it unseen!'
+      this.say('Still a twig.')
+    }else this.outcome='Spotted on the way'
+  }
+  cancel(){
+    if(this.challenge<0)return
+    this.challenge=-1
+    this.goal=this.distance
+    this.frozen=false
+    this.nextWalk=this.time+4
+  }
+
+  // Octa must be inside an actual eye's view. While aiming at a fly
+  // both turrets face forward, leaving a brief opening behind him.
+  seesOcta(){
+    if(this.leaf || this.blink>.52)return false
+    const p=this.octa.position
+    const v=this.delta.subVectors(p,this.head)
+    if(v.length()>3.8 || this.octa.reef.sight.blocked(this.head,p))return false
+    v.normalize()
+    return this.eyes.some(eye=>eye.dot(v)>.43+this.octa.camo*.34)
+  }
+  poked(){
+    this.blushFor(24,'Eep!')
+  }
+
+  private sighting(i:number){
+    const {gus,octa}=this
+    if(i===0){
+      if(gus.site==='mud' || gus.blink>.45 || gus.eyes>.5 || gus.position.y<-.45)return false
+    }else if(octa.act==='sleep' || octa.act==='hide' || octa.jar || octa.preview || octa.blink>.45)return false
+    const p=i?octa.position:gus.position
+    const eye=this.offset.copy(p)
+    eye.y+=i?.19:.31
+    const yaw=i?octa.yaw:gus.yaw+gus.turn
+    const dx=this.head.x-eye.x,dz=this.head.z-eye.z
+    const facing=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/Math.max(.1,Math.hypot(dx,dz))
+    if(facing< (i?-.12:.02) || eye.distanceTo(this.head)>(i?9.5:11))return false
+    if(!octa.reef.sight.blocked(eye,this.head))return true
+    // A branch can conceal his face while his bright flank is still showing.
+    this.delta.copy(this.position)
+    this.delta.z+=Math.sign(eye.z-this.position.z)*.19
+    return !octa.reef.sight.blocked(eye,this.delta)
+  }
+  private notice(dt:number){
+    this.lookAt-=dt
+    if(this.lookAt>0)return
+    const step=.12-this.lookAt
+    this.lookAt=.12
+    this.risk=false
+    for(let i=0;i<2;i++){
+      const sees=this.sighting(i)
+      if(sees)this.risk=true
+      const visible=sees && !this.leaf && this.time>=this.grace
+      const intensity=visible?1-this.camo+(this.hunting?.52:this.speed*.32):0
+      this.attention[i]=Math.max(0,this.attention[i]+step*(intensity>.35?intensity-.26:-.93))
+      if(this.attention[i]<.85)continue
+      this.attention.fill(0)
+      this.unseen=0
+      this.milestone=30
+      this.grace=this.time+16
+      if(this.challenge>=0)this.finish(false)
+      this.blushFor(16,'You saw me?')
+      this.goal=this.distance
+      this.nextWalk=this.time+6
+      if(i){
+        this.octa.speech.say(this.octa.spotted%2?'Nice disguise!':'Hi, leaf!',{tone:'reply'})
+        this.octa.tryTease(this)
+      }else this.gus.speech.say(this.today>this.gus.today?'Lost count.':'Nice twig.')
+      return
+    }
+  }
+
+  private plan(){
+    if(this.challenge>=0 || this.hunting || this.leaf || this.octa.teasing || this.time<this.nextWalk)return
+    const hungry=this.hunger.value>39 || this.today<=this.gus.today
+    let goal=perches[Math.floor(this.random()*perches.length)].at
+    if(hungry){
+      let best=Infinity
+      for(const f of this.flies.flies){
+        if(!f.alive)continue
+        for(let i=min;i<=max;i+=.65){
+          this.branch.frame(i,this.offset)
+          const score=f.position.distanceTo(this.offset)+.16*Math.abs(i-this.distance)
+          if(score<best && score<5.6){best=score;goal=i}
+        }
+      }
+    }else if(this.embarrassment>52)goal=perches[3].at
+    this.goal=goal
+    this.nextWalk=this.time+Math.abs(this.distance-goal)*1.5+9+this.random()*18
+  }
+
+  private move(dt:number){
+    const gap=this.goal-this.distance
+    const hold=this.frozen || this.hunting || this.leaf || this.octa.teasing
+    if(!hold && Math.abs(gap)>.01)this.sign=Math.sign(gap)
+    const desired=this.sign<0?Math.PI:0
+    const pivot=hold?0:clamp(desired-this.turn,-3*dt,3*dt)
+    this.turn+=pivot
+    const effort=(.78+.29*Math.sin(this.time*6.3))*(this.challenge>=0?.83:1)
+    const step=hold || Math.abs(desired-this.turn)>.05?0:clamp(gap,-dt*effort,dt*effort)
+    this.distance+=step
+    this.stride+=Math.abs(step)*2.48+Math.abs(pivot)*1.34
+    this.speed=damp(this.speed,(Math.abs(step)+Math.abs(pivot)*.21)/dt,12,dt)
+    if(this.challenge>=0 && !hold && Math.abs(this.distance-this.goal)<.002)this.finish(true)
+  }
+
+  private preyInSight(){
+    if(this.time<this.nextMeal || this.challenge>=0 || this.leaf || this.octa.teasing ||
+      this.hunger.value<7 || Math.abs(Math.sin(this.turn))>.2)return
+    let best=reach+.16
+    for(const f of this.flies.flies){
+      if(!f.alive || f.carried)continue
+      const v=this.delta.subVectors(f.position,this.head)
+      const distance=v.length()
+      if(distance<.34 || distance>best)continue
+      v.applyQuaternion(this.aim.copy(this.rotation).invert())
+      if(v.x<.15*distance || Math.abs(v.y)>.82*distance)continue
+      if(this.octa.reef.shore.surfaces.cast(this.head,f.position,this.time))continue
+      best=distance
+      this.prey=f
+    }
+    if(!this.prey)return
+    this.preyId=this.prey.id
+    this.target.copy(this.prey.position)
+    this.strike=0
+    this.hit=this.caught=false
+  }
+
+  private aimEyes(dt:number){
+    const focus=this.hunting && this.strike<.82
+    for(let i=0;i<2;i++){
+      if(this.time>this.nextLook[i]){
+        this.angles[i]=(.16+this.random()*2.85)*(i?1:-1)
+        // One turret regularly checks below the bough, the other sweeps the air.
+        this.elevation[i]=this.random()*1.45-(i?1.34:.65)
+        this.nextLook[i]=this.time+.4+this.random()*2.1
+      }
+      const a=this.angles[i],b=this.elevation[i]
+      const v=this.delta.set(Math.cos(b)*Math.cos(a),Math.sin(b),Math.sin(a)*Math.cos(b)).applyQuaternion(this.rotation)
+      if(focus)v.subVectors(this.target,this.head).normalize()
+      const eye=this.eyes[i]
+      eye.lerp(v,dt?1-Math.exp(-(focus?19:9)*dt):1).normalize()
+    }
+  }
+
+  private pose(dt:number){
+    const r=this.branch.frame(this.distance,this.position,this.rotation)
+    this.rotation.multiply(this.aim.setFromAxisAngle(up,this.turn))
+    this.drift=.042*Math.sin(this.time*6.3)*this.speed
+    this.offset.set(this.drift,r+.44+.012*Math.sin(this.time*2.7)-this.tuck*.14,.016*Math.sin(this.time*1.3))
+    this.position.add(this.offset.applyQuaternion(this.rotation))
+    for(const foot of this.feet)foot.update(this.branch,this.distance,this.turn,this.stride,dt)
+    const s=this.strike
+    const lunge=pulse(s,.25,.48,.59,.93)
+    this.head.set(.47+.124*lunge,-.025-.03*this.tuck,0).applyQuaternion(this.rotation).add(this.position)
+    let yaw=-Math.cos(this.turn)*(.27+.12*Math.sin(this.time*.78))
+    let pitch=.035*Math.sin(this.time*2.1)-.27*this.tuck
+    if(this.hunting && s<.9){
+      if(s<.36 && this.prey?.alive && this.prey.id===this.preyId)this.target.copy(this.prey.position)
+      const d=this.delta.subVectors(this.target,this.head).applyQuaternion(this.aim.copy(this.rotation).invert())
+      yaw=clamp(Math.atan2(-d.z,d.x),-1.24,1.24)
+      pitch=clamp(Math.atan2(d.y,Math.hypot(d.x,d.z)),-.89,.89)
+    }
+    this.yaw=damp(this.yaw,yaw,this.hunting?17:4,dt)
+    this.pitch=damp(this.pitch,pitch,this.hunting?17:4,dt)
+    this.gaze.copy(this.rotation).multiply(this.aim.setFromAxisAngle(up,this.yaw))
+      .multiply(this.aim.setFromAxisAngle(back,this.pitch))
+    this.jaw=pulse(s,.21,.38,.76,.94)
+    this.mouth.set(.49,-.052-.108*this.jaw,0).applyQuaternion(this.gaze).add(this.head)
+    this.extension=pulse(s,.37,.485,.52,.79)
+    this.aimEyes(dt)
+  }
+
+  private hunt(){
+    const f=this.prey
+    if(!f)return
+    const d=this.delta.subVectors(this.target,this.mouth).clampLength(0,reach)
+    if(!this.hit && this.strike>=.485){
+      this.hit=true
+      this.tongue.copy(this.mouth).add(d)
+      if(!this.octa.reef.shore.surfaces.cast(this.mouth,this.tongue,this.time) &&
+         this.flies.consume(this.preyId,this.tongue,.129)){
+        this.caught=true
+        this.meals++
+        this.today++
+        this.record=Math.max(this.record,this.today)
+        this.hunger.feed(24)
+        this.relief(this.today<=this.gus.today+1?16:9)
+        this.say(this.today===this.gus.today?'Even!':'Ahem.',.54)
+        this.blushUntil=this.time+1.27
+        if(this.today===this.gus.today+1 && this.time-this.lastGloat>48 && !this.gus.speech.text){
+          this.lastGloat=this.time
+          this.gus.speech.say('Not counting.',{delay:1.27})
+        }
+      }else{
+        this.blushFor(10,'Oh, crumbs.')
+        if(f.alive && !f.speech.text)f.speech.say('Missed!',{tone:'reply',delay:.84})
+      }
+    }
+    this.tongue.copy(this.mouth).addScaledVector(d,this.extension)
+    if(this.caught){
+      f.carried=this.strike<.8
+      if(f.carried)f.position.copy(this.tongue).addScaledVector(d.normalize(),.083)
+    }
+    if(!this.hunting){
+      this.prey=undefined
+      this.nextMeal=this.time+(this.caught?19+this.random()*16:8.5)
+      this.strike=Infinity
+    }
+  }
+
+  update(dt:number,day:number,night=false){
+    this.newDay(day)
+    this.lastGus=this.gus.today
+    this.gusRecord=Math.max(this.gusRecord,this.lastGus)
+    if(!dt)return
+    this.time+=dt
+    this.strike+=dt
+    this.speech.update(dt)
+    this.hunger.advance(dt)
+    if(this.time>this.outcomeUntil)this.outcome=''
+    if(this.time>this.nextBlink+.27)this.nextBlink=this.time+3+5*this.random()
+    this.blink=pulse(this.time-this.nextBlink,0,.1,.13,.26)
+    if(this.leaf){
+      this.leaf=Math.max(0,this.leaf-dt)
+      this.relief(dt*4.3)
+      if(!this.leaf){this.say('All clear?');this.grace=this.time+5}
+    }else{
+      this.unseen+=dt
+      this.best=Math.max(this.best,this.unseen)
+      if(this.unseen>=this.milestone){
+        this.milestone+=30
+        this.relief(this.unseen>=this.best-3?12:8)
+      }
+      if(this.time>=this.nextSlip && !this.hunting){
+        this.nextSlip=this.time+47+this.random()*53
+        this.blushFor(7,'Wrong colour.')
+      }
+      this.plan()
+      // Let hunt release the last fly and set the cooldown before retargeting.
+      if(!this.prey && (!night || this.hunger.value>55))this.preyInSight()
+    }
+    this.move(dt)
+    this.tuck=damp(this.tuck,this.leaf?1:0,4,dt)
+    this.blush=damp(this.blush,this.time<this.blushUntil?1:0,5,dt)
+    if(this.time>6 || this.challenge>=0)this.acclimating=false
+    const hiding=this.frozen || this.leaf || (!this.acclimating && !this.hunting)
+    const mask=hiding?(.96-.55*this.speed-.19*this.embarrassment/100)*(1-this.blush):0
+    this.camo=damp(this.camo,clamp(mask,0,1),mask>this.camo?4.2:9,dt)
+    this.pose(dt)
+    this.hunt()
+    this.notice(dt)
+    this.gus.rivalScore=this.today
+  }
+}

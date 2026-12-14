@@ -1,6 +1,7 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { Snapshot } from '../save.ts'
 import type { Bullfrog } from './bullfrog.ts'
+import type { Chameleon } from './chameleon.ts'
 import { bed, fall } from './habitat.ts'
 import { Hunger } from './hunger.ts'
 import type { pebbles } from './pebbles.ts'
@@ -64,6 +65,7 @@ export class Octopus {
   private waveUntil=0
   private nextPrank=15
   private nextShore=60
+  private nextLookout=8
   private nextBat=34
   private gleeful=0
   private getaway=0
@@ -98,6 +100,8 @@ export class Octopus {
   preview?:FoodJar
   jar?:FoodJar
   private hunt?:JarHunt
+  private prank?:Chameleon
+  get teasing(){return !!this.prank}
   private beak=new Vector3()
   private cameraPoint=new Vector3()
 
@@ -108,12 +112,18 @@ export class Octopus {
     this.ripple=ripple
     this.random=random
   }
-  get status(){return this.jar?.status??names[this.act]}
+  get status(){return this.jar?.status??(this.prank?'Sneaking up on Gandalf':names[this.act])}
   get focus(){
     const jar=this.jar
     if(this.preview)return this.preview.focus
+    if(this.prank)return this.cameraPoint.lerpVectors(this.position,this.prank.position,.55)
     if(!jar?.found)return this.position
     return this.cameraPoint.lerpVectors(this.position,jar.focus,smooth(jar.opacity,0,1))
+  }
+  inspectionZoom(aspect:number){
+    if(!this.prank)return this.jar?.zoom(aspect)??5
+    const gap=this.position.distanceTo(this.prank.position)
+    return MathUtils.clamp(20*Math.min(1,aspect)/(3.45+gap),1,3.58)
   }
   get digging(){return this.act==='dig'?this.age:0}
   get rubble(){return this.act==='dig'?smooth(this.age,.7,1.92):1-smooth(this.time-this.cleared,0,38)}
@@ -166,6 +176,7 @@ export class Octopus {
 
   hideAt(p:Vector3,cover:Octopus['cover']){
     if(this.jar || this.preview)return
+    this.prank=undefined
     this.returnNode.copy(this.back.at(-1)?.point??this.position)
     this.position.copy(p)
     this.velocity.setScalar(0)
@@ -263,6 +274,7 @@ export class Octopus {
   }
 
   private go(act:Act,path:Vector3[],walk:Step[]=[]){
+    this.prank=undefined
     this.act=act
     this.age=this.reach=this.suspicion=0
     this.touched=false
@@ -300,6 +312,31 @@ export class Octopus {
       this.nextPrank=this.time+145+45*this.random()
       this.quip('Shhh...')
       return this.go('stalk',trip.path,trip.walk)
+    }
+    return false
+  }
+
+  // Only offered after a confirmed sighting. Approach a free cheek from
+  // water beside the branch so the extended arm clears the bark.
+  tryTease(g:Chameleon){
+    // A sighting can interrupt an ordinary swim, even if Gus is still
+    // getting a break from pranks. Leave at least 25s between attempts.
+    if(this.act!=='explore' || this.preview || this.carrying || this.nextPrank-this.time>120 ||
+      this.position.distanceTo(g.position)>9.5 || g.leaf)return false
+    for(const side of [1,-1]){
+      const node=g.position.clone()
+      node.z+=side*.89
+      node.y=-.68
+      const target=g.position.clone()
+      target.z+=side*.195
+      if(node.distanceTo(target)>2.5 || this.reef.sight.blocked(node,target))continue
+      const path=this.reef.nav.plan(this.position,node)
+      if(!path)continue
+      this.go('stalk',path)
+      this.prank=g
+      this.target.copy(target)
+      this.nextPrank=this.time+145+45*this.random()
+      return true
     }
     return false
   }
@@ -366,6 +403,11 @@ export class Octopus {
       this.nextShore=this.time+125+this.random()*45
       if(this.land())return
     }
+    // Check under the low fork occasionally, regardless of who's there.
+    if(this.time>=this.nextLookout){
+      this.nextLookout=this.time+54+this.random()*46
+      if(this.travel('explore',new Vector3(this.random()*3-1.5,-1.22,1.36)))return
+    }
     for(let i=0;i<18;i++){
       const goal=new Vector3(this.random()*29-14.5,-1.3-this.random()*4.35,this.random()*8-2)
       if(this.travel('explore',goal))return
@@ -374,6 +416,7 @@ export class Octopus {
   }
 
   private leave(){
+    this.prank=undefined
     // Before reaching the entry node we're still in free water and
     // can replan immediately, even if the target left mid-approach.
     this.walk=this.path.length?[]:this.back.slice()
@@ -399,6 +442,22 @@ export class Octopus {
   }
 
   private watch(dt:number){
+    if(this.prank){
+      const g=this.prank
+      if(g.leaf){this.leave();return}
+      // A defensive glance only counts on this committed attempt, never
+      // just because he saw Octa swimming past on some other errand.
+      this.suspicion=g.seesOcta()?this.suspicion+dt:0
+      if(this.suspicion>.19){
+        this.streak=0
+        this.spotted++
+        this.embarrassed=this.time+5
+        g.speech.say('Behind me?')
+        this.quip('How?!',.35)
+        this.scoot()
+      }
+      return
+    }
     const {gus}=this
     if(gus.motion || gus.hunting || gus.site==='mud' || gus.crankiness>=60){
       this.nextPrank=this.time+38
@@ -427,7 +486,8 @@ export class Octopus {
       return
     }
     if(this.act==='poke'){
-      gus.disturb('visitor')
+      if(this.prank)this.prank.poked()
+      else gus.disturb('visitor')
       this.pokes++
       this.best=Math.max(this.best,++this.streak)
       this.enjoy(36)
@@ -509,7 +569,7 @@ export class Octopus {
   private move(dt:number){
     const walking=!this.path.length || (!!this.jar && !!this.walk.length)
     const p=walking?this.walk[0].point:this.path[0]
-    const stealth=this.act==='stalk' && this.position.distanceTo(this.gus.position)<4
+    const stealth=this.act==='stalk' && this.position.distanceTo(this.prank?.position??this.gus.position)<4
     const escape=this.getaway>this.time
     const speed=walking?(escape || this.jar?1.6:.86):escape?4.5:this.jar?3.36:stealth?.88:this.act==='explore'?1.82:2.56
     const distance=this.position.distanceTo(p)
