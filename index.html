@@ -153,14 +153,21 @@
         </div>
         <div id="crab-actions" hidden>
           <div id="orders"><span id="crab-plan"></span><span id="crab-lane"></span></div>
-          <svg id="raid-map" viewBox="0 0 256 91" aria-label="Shell heist routes, bases and traps" role="img"></svg>
+          <svg id="raid-map" viewBox="0 0 256 91" aria-label="Routes, HQ and last known rival base" role="img"></svg>
           <div id="raid-key"><span>◆ Trap</span><span>◉ Shell</span><span id="crab-cargo"></span></div>
+          <div id="raid-intel">
+            <div><span id="hq-label">Home base</span><strong id="hq-site"></strong></div>
+            <div><span>Rival HQ · last seen</span><strong id="rival-site"></strong></div>
+          </div>
           <table id="raid-score">
-            <thead><tr><th>Shell heist</th><th>At base</th><th>Captures</th><th>Tags</th></tr></thead>
-            <tbody><tr><th>Vlad</th><td></td><td></td><td></td></tr>
-              <tr><th>Carmilla</th><td></td><td></td><td></td></tr></tbody>
+            <thead><tr><th>Heist</th><th>Shells</th><th>Captures</th><th>Tags</th><th>Moves</th></tr></thead>
+            <tbody><tr><th>Vlad</th><td></td><td></td><td></td><td></td></tr>
+              <tr><th>Carmilla</th><td></td><td></td><td></td><td></td></tr></tbody>
           </table>
-          <button id="switch-crab">Follow rival</button>
+          <div id="raid-views">
+            <button id="watch-hq" aria-pressed="false">View HQ</button>
+            <button id="switch-crab">Follow rival</button>
+          </div>
         </div>
         <div id="gandalf-actions" hidden>
           <div id="unseen"><span>Unseen <b id="unseen-time"></b></span><span>Best <b id="unseen-best"></b></span></div>

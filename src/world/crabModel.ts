@@ -126,6 +126,54 @@ function whelk(){
   return g
 }
 
+// The whole reed creel, including the pennant and its visible shells,
+// travels as one object. The two brass loops fit between the raised claws.
+function creel(side:number){
+  const g=new MeshData()
+  const brass=0xffbe5e,reed=0xca7739,band=side<0?0xad53ed:0xf13726
+  const hoop=(points:Vector3[],r:number,color:number)=>
+    sweep(g,points,points.map(()=>r),7,color,stripe,0)
+  bead(g,V(0,.045,0),V(.172,.062,.097),0x5a301e,stripe)
+  for(let course=0;course<6;course++){
+    const ring=[]
+    for(let j=0;j<=48;j++){
+      const a=j*PI/24,w=1+.026*cos(12*a+PI*course)
+      ring.push(V((.144+course*.008)*w*cos(a),.012+.018*course,(.082+.005*course)*w*sin(a)))
+    }
+    hoop(ring,course===5?.014:.011,[0x723a23,reed,0xf8b959,band,band,brass][course])
+  }
+  for(const s of [-1,1]){
+    hoop([V(s*.142,.04,.019),V(s*.209,.044,.02),V(s*.221,.016,.022),
+      V(s*.195,-.005,.024),V(s*.148,.004,.027)],.009,brass)
+    for(let j=0;j<4;j++){
+      const a=PI*(j+.5)/4
+      hoop([V(s*.148*cos(a),.009,s*.085*sin(a)),V(s*.188*cos(a),.098,s*.11*sin(a))],.006,0x804827)
+    }
+  }
+  bead(g,V(0,.068,.112),V(.034,.034,.013),brass,stripe)
+  bead(g,V(0,.068,.127),V(.022,.022,.008),band,stripe)
+  const staff=side*.146
+  hoop([V(staff,.05,-.056),V(staff,.367,-.056)],.009,0x67442c)
+  bead(g,V(staff,.371,-.056),V(.018,.018,.018),brass,stripe)
+  // Folded swallowtail. A cream diamond reads at low magnification.
+  const flag=(x:number,y:number,z:number,color:number)=>g.point(V(staff+x*side,y,z),color,stripe)
+  const a=flag(0,.347,-.056,band)
+  flag(.091,.356,-.03,band)
+  flag(.091,.247,-.03,band)
+  flag(0,.237,-.056,band)
+  g.quad(a,a+1,a+2,a+3)
+  flag(.207,.332,-.057,band)
+  flag(.153,.286,-.045,band)
+  flag(.207,.224,-.057,band)
+  g.indices.push(a+1,a+4,a+5,a+1,a+5,a+2,a+2,a+5,a+6)
+  const b=flag(.062,.333,-.029,ivory)
+  flag(.094,.301,-.023,ivory)
+  flag(.062,.269,-.029,ivory)
+  flag(.03,.301,-.036,ivory)
+  g.quad(b,b+1,b+2,b+3)
+  return g
+}
+
 function pincers(c:Palette,s:number){
   const palm=new MeshData(),thumb=new MeshData()
   bead(palm,V(0,0,0),V(.052,.048,.04),c.arm,shell,s*.32)
@@ -171,16 +219,31 @@ export function crabModels(game:ShellGame,uniforms:Uniforms){
     part(body,carapace(color))
     const carry=part(body),drop=part(group)
     carry.scale.setScalar(.87)
-    const base=game.paths.nodes[c.home]
+    const basket=new Group(),grip=new Vector3(),rest=new Vector3()
+    basket.name=c.name+' HQ'
+    group.add(basket)
+    part(basket,creel(c.side))
     const stash=Array.from({length:9},(_,i)=>{
-      const m=part(group)
-      const row=Math.floor(i/4),col=i%4
-      m.position.copy(base).add(V(c.side*(.51+col*.125+row*.055),.021+.102*row,-.075+.02*Math.sin(i*4)))
-      m.rotation.set(-.23,-c.side*.42,1.13*i)
+      const m=part(basket)
+      const col=[0,-1,1,-.5,.5,0,-1,1,0][i]
+      const row=[0,0,0,1,1,2,1,1,1][i]
+      m.scale.setScalar(.7)
+      m.position.set(col*.105,.13+.072*row,i>5?-.058:.022)
+      m.rotation.set(-.2,.24*col,1.13*i)
       return m
     })
+    function moveBasket(rock:number,lift:number){
+      const landing=c.moving && !c.route.length?c.destination:c.base
+      game.paths.dock(c.bases[landing],rest)
+      grip.set(0,.186,.092).applyQuaternion(c.facing).add(rig.position)
+      basket.position.lerpVectors(rest,grip,lift)
+      basket.position.y+=.13*sin(PI*lift)+.006*rock*lift
+      basket.quaternion.identity().slerp(c.facing,lift)
+      basket.rotateZ(.028*rock*lift)
+      uniforms.baskets.value[index].copy(basket.position)
+    }
     const supply=part(group)
-    supply.position.copy(game.paths.nodes[c.home+8]).add(V(-c.side*.23,.058,-.06))
+    supply.position.copy(game.paths.nodes[c.bases[0]+8]).add(V(-c.side*.23,.058,-.06))
     const trap=new Group()
     group.add(trap)
     const leaves=[-1,1].map(s=>{
@@ -220,15 +283,18 @@ export function crabModels(game:ShellGame,uniforms:Uniforms){
       const digit=part(hand,thumb)
       const upper=link(body,.026,.017,color.joint),fore=link(body,.019,.034,color.arm)
       const root=V(s*.092,-.018,.049),elbow=new Vector3()
-      return (t:number,lean:number)=>{
+      return (t:number,lean:number,lift:number)=>{
         const carrying=s===1 && c.loot!=='none'
         const wave=c.signal?sin(c.signal*PI/1.2):0
-        const reach=s===-1?wave:0
-        elbow.set(s*.177,-.017+.042*reach,.082)
+        const reach=s===-1?wave*(1-lift):0
+        elbow.set(s*(.177+.035*lift),-.017+.042*reach+.062*lift,.082)
         hand.position.set(s*(.19+.026*reach-.021*Number(carrying)),
           .021+.014*sin(t*2+s)+.134*reach+.057*Number(carrying),.153+.028*lean*s)
-        hand.rotation.z=-s*(.18+.33*reach)+.08*sin(4*t+s)
-        digit.rotation.z=s*(carrying?.4:.15+.26*sin(3*t+s)+.37*wave)
+        hand.position.x=MathUtils.lerp(hand.position.x,s*.193,lift)
+        hand.position.y=MathUtils.lerp(hand.position.y,.131,lift)
+        hand.position.z=MathUtils.lerp(hand.position.z,.11,lift)
+        hand.rotation.z=-s*(.18+.33*reach-.27*lift)+.08*sin(4*t+s)
+        digit.rotation.z=s*MathUtils.lerp(carrying?.4:.15+.26*sin(3*t+s)+.37*wave,.42,lift)
         upper(root,elbow)
         fore(elbow,hand.position)
         if(carrying)carry.position.copy(hand.position).add(V(.006,.081,.036))
@@ -298,12 +364,14 @@ export function crabModels(game:ShellGame,uniforms:Uniforms){
       const rock=sin(c.distance*30)*Math.min(c.speed,1)
       body.rotation.z=rock*.057+.22*sin(c.flinch*18)*c.flinch+direction*.16*vault
       body.rotation.x=c.dive?-.3*sin(Math.min(1,c.dive/c.flight)*PI):.025*sin(t*2.4)
-      body.rotation.y=.19*watch+.07*rock
+      const lift=c.lift
+      body.rotation.y=(.19*watch+.07*rock)*(1-lift)
       body.position.y=.007*sin(t*2)+.009*Math.abs(rock)+.013*c.signal
       body.scale.set(1-.24*c.cover,1-.27*c.cover,1-.56*c.cover)
       for(const leg of legs)leg(axis,direction)
       for(const look of eyes)look(t,watch)
-      for(const claw of claws)claw(t,rock)
+      for(const claw of claws)claw(t,rock,lift)
+      moveBasket(rock,lift)
       carry.visible=c.loot!=='none'
       supply.visible=c.job==='search'
       for(const [i,m] of stash.entries())m.visible=i<c.shells
@@ -324,7 +392,7 @@ export function crabModels(game:ShellGame,uniforms:Uniforms){
       leaves[1].rotation.z=-leaves[0].rotation.z
     }
     update()
-    return {update,anchor:(p:Vector3)=>p.copy(rig.position).addScaledVector(up,.31),
+    return {update,anchor:(p:Vector3)=>p.copy(rig.position).addScaledVector(up,.31+.32*c.lift),
       hit:(ray:Raycaster)=>{
         const t=ray.ray.closestPointToPoint(rig.position,delta)
         if(t.distanceTo(rig.position)>.36)return

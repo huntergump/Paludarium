@@ -3,6 +3,7 @@ import { bed, randomSource, type Limb, type XYZ } from './habitat.ts'
 import { BARK, MeshData, ROCK, V, sweep } from './mesh.ts'
 import { blade, frond, vine } from './plants.ts'
 import { boulder } from './terrain.ts'
+import { baseNodes, edgeCount } from './crabSites.ts'
 
 export type Station={edge:number,t:number}
 export type Leg=Station & {from:number}
@@ -25,8 +26,8 @@ class Crossing {
     this.lane=lane
     // Roll over the *outside* of ledges instead of crossing the solid
     // section below them. Approach the moss pocket from its open side.
-    const descending=b>=8
-    if(lane==='root'){
+    const descending=knots[knots.length-1].y<knots[0].y
+    if(lane==='root' && a<12){
       const top=descending?knots[0]:knots[knots.length-1]
       const offset=V(a===0?-.15:a===3?.15:a===1?.77:-.74,0,descending?1.25:.45)
       const rim=top.clone().add(offset),bend=rim.clone().add(V(0,-.27,.13))
@@ -44,7 +45,7 @@ class Crossing {
       curve.updateArcLengths()
     }
     this.length=curve.getLength()
-    this.points=curve.getSpacedPoints(Math.ceil(this.length/.064))
+    this.points=curve.getSpacedPoints(Math.ceil(this.length/(b>=12?.12:.064)))
     const basis=new Matrix4()
     this.points.forEach((_,i)=>{
       const x=this.points[Math.min(i+1,this.points.length-1)].clone().sub(this.points[Math.max(0,i-1)]).normalize()
@@ -76,8 +77,13 @@ export class CrabPaths {
     V(-15.1,.69,4.14),V(-5.9,.45,2.73),V(5.85,.58,2.21),V(15.15,.78,4.31),
     V(-15.4,5.91,4.16),V(-5.8,6.42,2.24),V(5.66,5.56,1.43),V(15.9,5.02,4.43),
     ...[[-14.11,6.82],[-6.33,6.94],[6.13,5.4],[15.75,6.84]].map(([x,z])=>V(x,bed(x,z)+.044,z)),
+    V(-23,10.2,4.6),V(23,11,4.5),
+    ...[-23.5,22.7].map(x=>V(x,bed(x,7.23)+.044,7.23)),
+    V(-31.2,.88,5.45),V(31.6,.76,5.51),
+    V(-51.1,3.25,5.23),V(51.1,3.6,4.96),
   ]
   readonly edges:Crossing[]=[]
+  private landings:Station[]=[]
   constructor(){
     const join=(a:number,b:number,lane:Lane,...points:XYZ[])=>{
       this.edges.push(new Crossing(a,b,lane,[this.nodes[a],...points.map(v=>V(...v)),this.nodes[b]]))
@@ -99,10 +105,40 @@ export class CrabPaths {
     join(1,9,'root',[-6.13,-1.62,4.04],[-6.71,-3.17,4.1],[-5.82,-5.58,5.05])
     join(2,10,'root',[5.37,-1.47,3.2],[6.28,-3.8,4.1],[6.32,-5.55,4.48],[6.17,-7.85,4.93])
     join(3,11,'root',[14.48,-1.7,4.53],[14.83,-4.4,5.07],[15.78,-6.82,5.71])
+
+    // The outer territories have two approaches to each bluff. Each
+    // underwater hollow also has a walkable exit on the far side.
+    for(const [bank,crown,hollow,island,bluff] of baseNodes){
+      const s=bank?1:-1
+      const top=this.nodes[crown].y,end=this.nodes[bluff]
+      join(bank+4,crown,'tree',[17*s,6.3,5.28],[19*s,8.9,5.39],[21*s,top-.37,4.83],[22.5*s,top,4.59])
+      join(bank,island,'bank',[16.75*s,.44,4.98],[19*s,.59,5.33],[22*s,.41,4.92],
+        [24*s,.7,5.1],[27*s,.35,5.95],[29.1*s,.52,5.51])
+      join(bank+8,hollow,'sand',[17.5*s,-8,7.45],[20.9*s,-8,7.37])
+      join(island,hollow,'root',[30.5*s,.8,6.41],[30.2*s,-.22,6.82],[29.83*s,-2,6.35],
+        [30.53*s,-4.8,6.34],[30.28*s,-6.13,5.01],[29.43*s,-6.84,4.83],
+        [27.33*s,-7.19,s>0?4.75:6.65],[25.33*s,-7.53,s>0?5.11:7.15],[24.12*s,-7.9,6.7])
+      join(crown,bluff,'tree',[25*s,10.42,4.18],[28*s,9.11,4.37],[30.6*s,8.98,4.7],
+        [33*s,10.4,4.37],[36*s,11.12,4.04],[39.4*s,10.1,4.21],[41.3*s,8.44,4.15],
+        [44.8*s,8.28,4.83],[47.11*s,7.75,4.96],[49.5*s,5.02,4.92],
+        [50.32*s,end.y+.16,end.z],[50.78*s,end.y,end.z])
+      // Leave a level shelf for the basket before the branch slopes up.
+      join(island,bluff,'tree',[this.nodes[island].x+.9*s,this.nodes[island].y,5.52],
+        [33.7*s,1.24,5.84],[36*s,2.91,5.99],[38.35*s,3.22,5.21],
+        [40.8*s,2.38,4.91],[42.19*s,2.47,5.28],[45.8*s,3.86,5.74],[48*s,3.25,5.54],[50.5*s,end.y-.05,end.z])
+      join(island,crown,'tree',[30*s,2.5,4.85],[28.55*s,5.96,5.64],[26.7*s,7.51,5.04],[25*s,9.56,4.53])
+    }
+    if(this.edges.length!==edgeCount)throw new Error('Crab route schema is out of sync')
+    for(const [edge,e] of this.edges.entries()){
+      this.landings[e.a]??={edge,t:0}
+      this.landings[e.b]??={edge,t:1}
+    }
   }
 
   station(node:number):Station{
-    return {edge:3*Math.floor(node/4)+Math.min(node%4,2),t:node%4===3?1:0}
+    // Preserve the forward-facing frame at the original junctions.
+    if(node<12)return {edge:3*Math.floor(node/4)+Math.min(node%4,2),t:node%4===3?1:0}
+    return {...this.landings[node]}
   }
   node({edge,t}:Station){
     const path=this.edges[edge]
@@ -110,6 +146,12 @@ export class CrabPaths {
   }
   point(p:Station,out=new Vector3(),q?:Quaternion){
     return this.edges[p.edge].sample(p.t,out,q)
+  }
+  dock(node:number,out:Vector3){
+    out.copy(this.nodes[node])
+    out.x+=Math.sign(out.x)*.55
+    out.y+=.009
+    return out
   }
   // Dijkstra from any point along a support, including a dropped shell.
   // A plan specifies the preferred crossing of the territorial boundary.
@@ -119,7 +161,7 @@ export class CrabPaths {
     const add=(state:Option,id:number,edge:number,start:number,t:number)=>{
       const p=this.edges[edge]
       const length=p.length*Math.abs(start-t)
-      const toll=prefer && p.a%4===1 && p.b===p.a+1 && p.lane!==prefer?70:0
+      const toll=prefer && this.nodes[p.a].x*this.nodes[p.b].x<0 && p.lane!==prefer?70:0
       const cost=state.cost+(length?length+toll+(edge===avoid?95:0):0)
       open.push({id,cost,legs:length?[...state.legs,{edge,from:start,t}]:state.legs})
     }
@@ -196,11 +238,33 @@ export function crabTerrain(paths:CrabPaths){
         }
       }
     }
-    if(e.lane==='bank' || e.b>=8)roots.push({points,radii,seed:index})
+    if(e.lane==='bank' || (e.lane==='root' && paths.nodes[e.b].y<0) || e.lane==='sand')roots.push({points,radii,seed:index})
     sections.push(g.build())
     g=new MeshData()
   }
   for(const [i,p] of paths.nodes.entries()){
+    if(i>=12){
+      const side=Math.sign(p.x)
+      const below=p.clone().add(V(.24*side,-.32,0))
+      if(p.y>2){
+        // A broad bark fork supports the little shell basket alongside
+        // the crab. Grow back into the island trees behind the landing.
+        const perch=p.clone().add(V(side*.55,-.25,0))
+        sweep(g,[p.clone().add(V(-side*.48,-.28,.04)),p.clone().add(V(0,-.32,0)),
+          below,perch,perch.clone().add(V(side*.21,-.034,0)),perch.clone().add(V(side*.53,-.25,-.07))],
+          [.18,.32,.317,.26,.22,.025],14,0xffffff,BARK,i)
+        const anchor=below.clone().add(V(side*1.2,-1.35,-.14))
+        sweep(g,[below,anchor,anchor.clone().add(V(side*1.86,-.47,-2.52))],[.21,.29,.2],11,0xffffff,BARK,i)
+        vine(leaves,below,1.86,sprout)
+      }else{
+        rock(below,1.14,.36,.73)
+        if(p.y>0)rock(below.clone().add(V(0,-.69,0)),1.85,.95,1.1)
+      }
+      for(let k=0;k<5;k++)frond(leaves,below.clone().add(V(0,.08,-.22)),3.3+sprout()*2.8,.57+sprout(),sprout)
+      sections.push(g.build())
+      g=new MeshData()
+      continue
+    }
     const fort=i===0 || i===3,water=i>=8
     if(fort)rock(p.clone().add(V(0,-.92,0)),1.56,1,1.08)
     // A pocket behind a mossy lip. Its low centre lets the eye stalks

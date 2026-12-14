@@ -1,15 +1,17 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import { CrabPaths, type Lane, type Leg, type Station } from './crabPaths.ts'
+import { baseNodes, sites } from './crabSites.ts'
 import type { Sight } from './sight.ts'
 import { Speech } from './speech.ts'
 import type { Snapshot } from '../save.ts'
 
-const {clamp,damp,lerp,smoothstep}=MathUtils
+const {clamp,damp,smoothstep}=MathUtils
 const plans=['High wire','Low profile','Silent running','Double bluff','Look alive','Fresh supply'] as const
 const jobs={
   brief:'Planning a raid',set:'Setting a trap',guard:'Lying in wait',raid:'Raiding the rival base',
   haul:'Escaping with a shell',retreat:'Tagged · heading home',recover:'Recovering the shell',
   search:'Combing the sand',return:'Restocking the base',intercept:'Closing in',patrol:'Checking the perimeter',
+  move:'Moving headquarters',scout:'Searching for the rival base',
 }
 type Job=keyof typeof jobs
 type Save=NonNullable<Snapshot['crabs']>[number]
@@ -20,7 +22,13 @@ const up=new Vector3(0,1,0)
 export class Sergeant {
   readonly side:number
   readonly name:string
-  readonly home:number
+  readonly bases:readonly number[]
+  base=0
+  moves=0
+  // Only sightings and visits change this crab's map of enemy territory.
+  // A remembered site can be wrong. A set bit means a site was checked.
+  known=0
+  checked=0
   readonly position=new Vector3()
   readonly facing=new Quaternion()
   readonly speech=new Speech()
@@ -58,14 +66,24 @@ export class Sergeant {
   private paths:CrabPaths
   constructor(paths:CrabPaths,id:number){
     this.paths=paths
-    this.home=id?3:0
+    this.bases=baseNodes[id]
     this.side=id?1:-1
     this.name=id?'Carmilla':'Vlad'
     this.site=paths.station(this.home)
     this.goal={...this.site}
     this.pose(0)
   }
+  get home(){return this.bases[this.base]}
+  get destination(){return this.bases.indexOf(this.paths.node(this.goal))}
+  get moving(){return this.job==='move'}
+  get lift(){
+    if(!this.moving)return 0
+    return this.route.length?1-smoothstep(this.wait,0,1.25):smoothstep(this.wait,0,1.25)
+  }
   get planName(){
+    if(this.moving)return 'Move HQ'
+    if(this.job==='scout')return 'Find their base'
+    if(this.job==='guard' || this.job==='patrol' || this.job==='set')return 'Defend the base'
     if(this.job==='brief')return 'New orders'
     if(this.job==='intercept')return 'Cut them off'
     if(this.job==='recover' || this.loot==='own')return 'Salvage'
@@ -76,6 +94,11 @@ export class Sergeant {
   get underwater(){return this.position.y<0}
   get hiding(){return this.pause>0 || this.job==='guard' && this.route.length===0}
   get status(){
+    if(this.moving){
+      if(!this.route.length)return 'Setting up camp'
+      if(this.wait)return 'Packing the shells'
+      return 'Moving to '+sites[this.destination]
+    }
     if(this.dive)return this.underwater?'Sinking to the sand':'Overboard!'
     if(this.hiding)return this.peek>.65?'Scouting':'Under cover'
     if(this.job==='guard')return this.wait?'Arming the trap':'Moving to cover'
@@ -88,7 +111,8 @@ export class Sergeant {
   get laneName(){
     if(this.dive)return 'Water'
     const node=this.paths.node(this.site)
-    if(node>=0)return node<4?'Shore':node<8?'Trees':'Seabed'
+    if(node>=0 && node<12)return node<4?'Shore':node<8?'Trees':'Seabed'
+    if(node>=12)return this.underwater?'Seabed':this.position.y<2?'Shore':'Trees'
     return {root:'Roots',tree:'Trees',bank:'Shore',sand:'Seabed'}[this.paths.edges[this.site.edge].lane]
   }
 
@@ -102,7 +126,7 @@ export class Sergeant {
     this.goal={...goal}
     this.lane=lane??this.paths.edges[goal.edge].lane
     this.pause=this.age=this.wait=0
-    this.route=this.paths.route(this.site,goal,lane,job==='raid'?this.lastTrap:-1)
+    this.route=this.paths.route(this.site,goal,lane,job==='raid'||job==='scout'?this.lastTrap:-1)
   }
   homeward(job:Job,lane?:Lane){this.go(job,this.paths.station(this.home),lane)}
   private pose(dt:number){
@@ -162,11 +186,14 @@ export class Sergeant {
     this.peek=damp(this.peek,hiding && Math.sin(this.age*3.45)>.04?1:0,14,dt)
     const leg=this.route[0]
     const moving=leg && !this.pause && this.wait<=0 && this.cover<.45
-    const pace=this.job==='intercept'?2.43:this.job==='retreat'?2.12:this.loot!=='none'?1.39:1.68
+    const pace=this.job==='intercept'?2.43:this.job==='retreat'?2.12:this.moving?1.33:this.loot!=='none'?1.39:1.68
     // Vlad is the quicker runner. Carmilla has the easier bank to defend.
-    const speed=pace*(this.side<0?1.075:1)*(this.underwater?.83:1)*(.92+.16*Math.sin(this.age*7))
+    const speed=pace*(this.side<0?1.02:1)*(this.underwater?.95:1)*(.92+.16*Math.sin(this.age*7))
     this.speed=damp(this.speed,moving?speed:0,13,dt)
     this.age+=dt
+    if(this.moving && this.route.length && this.wait>1.25 && this.wait-dt<=1.25){
+      this.say(this.side<0?'Leave no forwarding address.':'Pack light. Take everything.')
+    }
     this.wait=Math.max(0,this.wait-dt)
     let arrived=false
     if(moving){
@@ -189,12 +216,17 @@ export class Sergeant {
   snapshot():Save{
     const {site,goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap}=this
     return {site:{...site},goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap,
-      dive:this.dive}
+      dive:this.dive,base:this.base,known:this.known,checked:this.checked,moves:this.moves}
   }
   restore(save:Save){
     Object.assign(this.site,save.site)
     this.lastTrap=save.lastTrap
+    this.base=save.base??0
+    this.known=save.known??0
+    this.checked=save.checked??0
+    this.moves=save.moves??0
     this.go(save.job,save.goal,save.lane)
+    if(this.moving && this.destination<0)this.homeward('retreat')
     const {shells,captures,tags,sprung,trap,drop,loot,plan,wait,pause,balance}=save
     Object.assign(this,{shells,captures,tags,sprung,trap,drop,loot,plan,wait,pause,balance})
     this.cover=this.hiding?1:0
@@ -216,6 +248,7 @@ export class ShellGame {
   private sight:Sight
   private ripple:(p:Vector3)=>void
   private point=new Vector3()
+  private eye=new Vector3()
   private scan=0
   constructor(paths:CrabPaths,sight:Sight,ripple:(p:Vector3)=>void,random=Math.random){
     this.paths=paths
@@ -232,18 +265,62 @@ export class ShellGame {
   private draw(c:Sergeant):Lane{
     // A dry spell makes the next expedition a chance to re-wet gills.
     const r=this.random()
-    return c.balance>16?'sand':r<(c.balance< -5?.04:.2)?'sand':r<.57?'tree':'bank'
+    return c.balance>16?'sand':r<(c.balance<0?0:.14)?'sand':r<.57?'tree':'bank'
+  }
+  private relocate(c:Sergeant){
+    // A captured shell buys a single move. Keep the first move close
+    // enough to see the new tactic early in a fresh habitat.
+    // Budget for the longer submerged return trips before choosing the hollow.
+    const options=c.bases.map((_,slot)=>slot).filter(slot=>
+      slot!==c.base && (slot!==2 || c.balance>=10) && (c.moves>0 || slot<4))
+    const next=options[Math.floor(this.random()*options.length)]
+    c.go('move',this.paths.station(c.bases[next]))
+    c.wait=3.25
+  }
+  private scout(c:Sergeant,foe:Sergeant,lane?:Lane){
+    // Search nearby unchecked sites first, sometimes taking a longer bet.
+    // The actual location isn't consulted when picking a destination.
+    if(c.checked===(1<<sites.length)-1)c.checked=0
+    let best=Infinity,target=0
+    for(const [i,node] of foe.bases.entries()){
+      if(c.checked & (1<<i))continue
+      const score=c.position.distanceTo(this.paths.nodes[node])+this.random()*15
+      if(score<best){best=score;target=node}
+    }
+    c.go('scout',this.paths.station(target),lane)
+  }
+  private observe(c:Sergeant,foe:Sergeant){
+    if(c.dive || (c.hiding && c.peek<.5))return
+    const packed=foe.moving
+    if(packed?(c.known<0 || foe.lift<.2):c.known===foe.base)return
+    if(packed)this.point.copy(foe.position).addScaledVector(up,.31)
+    else this.paths.dock(foe.home,this.point).addScaledVector(up,.28)
+    this.eye.copy(c.position).addScaledVector(up,.1)
+    if(this.eye.distanceToSquared(this.point)>81 || this.sight.blocked(this.eye,this.point))return
+    // A loaded basket gives away the departure but not the destination.
+    // Nothing about an unseen move invalidates the old report.
+    c.known=packed?-1:foe.base
+    c.checked=0
+    if(c.job!=='scout' && c.job!=='raid')return
+    if(packed){
+      this.scout(c,foe)
+      c.say(c.side<0?'She’s moving!':'Follow that basket.')
+    }else{
+      c.go('raid',this.paths.station(foe.bases[c.known]),c.lane)
+      c.wait=.57
+      c.say(c.side<0?'Target acquired.':'Found you, Major.')
+    }
   }
   private raid(c:Sergeant,foe:Sergeant){
     if(c.drop){c.go('recover',c.drop);return}
     if(!c.shells && foe.loot!=='stolen'){
       c.plan=5
-      c.go('search',this.paths.station(c.home+8))
+      c.go('search',this.paths.station(c.bases[0]+8))
       c.say(c.side<0?'Requisition time.':'Procure. Improvise.')
       return
     }
     if(!foe.shells || foe.drop){
-      c.go('patrol',this.paths.station(c.home?2:1))
+      c.go('patrol',this.paths.station(c.side>0?2:1))
       c.wait=1
       return
     }
@@ -260,7 +337,12 @@ export class ShellGame {
       }
     }
     c.plan=this.random()<.28?3:lanes.indexOf(lane)
-    c.go('raid',this.paths.station(foe.home),lane)
+    if(c.known<0){
+      this.scout(c,foe,lane)
+      c.say(c.side<0?'Sweep the sector.':'Eyes open.')
+      return
+    }
+    c.go('raid',this.paths.station(foe.bases[c.known]),lane)
     if(!c.speech.text){
       const lines=c.side<0?['They never look up.','Silent. Deadly. Tiny.','Gills, don’t fail me.','Plan B. Or was it C?']
         :['Take the high ground.','No loose ends.','Below his pay grade.','Let him guess.']
@@ -273,7 +355,7 @@ export class ShellGame {
       const edge=bridge(this.draw(c))
       const t=.1+.17*this.random()
       c.plan=4
-      c.go('set',{edge,t:c.home?1-t:t})
+      c.go('set',{edge,t:c.side>0?1-t:t})
       c.say(c.side<0?'Beauty trap…':'Pure genius.')
       return
     }
@@ -283,11 +365,18 @@ export class ShellGame {
   private arrive(c:Sergeant,foe:Sergeant){
     switch(c.job){
       case 'brief':this.orders(c,foe);break
+      case 'move':
+        c.base=c.destination
+        c.moves++
+        c.say(c.side<0?'Home. Classified home.':'Try the old address.')
+        c.homeward('brief')
+        c.wait=2.4
+        break
       case 'set':{
         // Relocation replaces the previous trap atomically.
         c.trap={...c.site}
         const row=Math.floor(c.site.edge/3)
-        c.go('guard',this.paths.station(4*row+(c.home?2:1)))
+        c.go('guard',this.paths.station(4*row+(c.side>0?2:1)))
         c.wait=1.15
         c.signal=1.1
         c.say(c.side<0?'Your move, Major.':'After you, Vlad.')
@@ -297,12 +386,25 @@ export class ShellGame {
       case 'patrol':
         this.raid(c,foe)
         break
-      case 'raid':
+      case 'scout':
+      case 'raid':{
+        const node=this.paths.node(c.site)
+        if(foe.moving || node!==foe.home){
+          const missed=foe.bases.indexOf(node)
+          if(missed>=0)c.checked|=1<<missed
+          c.known=-1
+          this.scout(c,foe)
+          c.wait=.95
+          c.say(c.side<0?'Intel was… vintage.':'Empty. How quaint.')
+          break
+        }
+        c.known=foe.base
+        c.checked=0
         if(foe.shells && !foe.drop){
           foe.shells--
           c.loot='stolen'
           c.say(c.side<0?'Borrowing this.':'Mine now.')
-          const lane=c.plan===3?this.draw(c):c.lane
+          const lane=c.balance< -5 && c.lane==='sand'?'bank':c.plan===3?this.draw(c):c.lane
           c.homeward('haul',lane)
           c.wait=.67
         }else{
@@ -310,6 +412,7 @@ export class ShellGame {
           c.say('Empty?!')
         }
         break
+      }
       case 'recover':
         if(c.drop){c.loot='own';c.drop=undefined;c.say('Evidence secured.')}
         c.homeward('return')
@@ -327,12 +430,17 @@ export class ShellGame {
       case 'return':
       case 'retreat':
         if(c.loot!=='none'){
-          if(c.loot==='stolen'){
+          const won=c.loot==='stolen'
+          if(won){
             c.captures++
             c.say(c.side<0?'Another for Vlad.':'Read it and weep.')
           }else c.say('Base secure.')
           c.shells++
           c.loot='none'
+          if(won && !c.drop && (c.moves===0 || this.random()<.72)){
+            this.relocate(c)
+            break
+          }
         }
         c.go('brief',this.paths.station(c.home))
         c.wait=2+this.random()*4
@@ -363,7 +471,7 @@ export class ShellGame {
     defender.signal=.67
     raider.say(trapped?'I saw that.':'A technicality.',.42)
     defender.say(trapped?'Works every time.':defender.side<0?'Dismissed.':'Back in line!')
-    if(defender.loot==='none' && defender.job!=='retreat' && !defender.dive){
+    if(defender.loot==='none' && defender.job!=='retreat' && !defender.dive && !defender.moving){
       if(defender.drop)defender.go('recover',defender.drop)
       else if(defender.job==='intercept')defender.homeward('retreat')
     }
@@ -382,7 +490,7 @@ export class ShellGame {
       this.tag(d,r,false)
       return
     }
-    if(!scan || gap>4.35 || d.loot!=='none' || d.chase || r.hiding || d.drop)return
+    if(!scan || gap>4.35 || d.loot!=='none' || d.chase || r.hiding || d.drop || d.moving)return
     if(this.sight.blocked(d.position,r.position))return
     if(d.job==='intercept' || this.random()<(d.hiding?.78:.12)){
       if(d.job!=='intercept')d.say(d.hiding?'Surprise.':'Halt!')
@@ -393,16 +501,17 @@ export class ShellGame {
     const node=this.paths.node(c.site)
     if(node<0)return
     if(!c.route.length){
+      if(c.moving)c.wait=1.25
       if(c.job==='guard' || c.job==='patrol')c.wait=2+this.random()*4
       return
     }
-    if(c.job!=='raid' && c.job!=='haul')return
+    if(c.job!=='raid' && c.job!=='haul' && c.job!=='scout')return
     const danger=c.away && !foe.away && c.position.distanceTo(foe.position)<6
     if((node===5 || node===6) && c.away && (danger || c.plan===3 && this.random()<.32)){
       c.beginDive(node)
       return
     }
-    if(node%4===1 || node%4===2){
+    if(node<12 && (node%4===1 || node%4===2)){
       if(danger || this.random()<(c.away?.42:.24)){
         c.pause=1.6+this.random()*2.7
         if(!c.speech.text)c.say(c.side<0?'Just moss.':'Nobody here.')
@@ -420,7 +529,11 @@ export class ShellGame {
       const first=a.step(step,this.ripple),second=b.step(step,this.ripple)
       this.scan-=step
       const check=this.scan<=0
-      if(check)this.scan=.21
+      if(check){
+        this.scan=.21
+        this.observe(a,b)
+        this.observe(b,a)
+      }
       this.encounter(a,b,check)
       this.encounter(b,a,check)
       if(first && !a.dive)this.fork(a,b)

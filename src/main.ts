@@ -133,7 +133,7 @@ async function start() {
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i>=5?heist.pair[i-5].position:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
+  const view = viewpoint(canvas,ui,i=>i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
@@ -221,7 +221,7 @@ async function start() {
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
     heist.update(elapsed)
-    const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),watch.update())
+    const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),watch.update(width/height))
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
     const from = uniforms.sky.value
@@ -279,7 +279,7 @@ async function start() {
     spray.update(uniforms.time.value,lastBubbles)
     reflect(view.camera)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
-      ui.crab>=0?heist.pair[Number(ui.crab)].position:undefined)
+      ui.crab>=0?watch.focus:undefined)
   })
 }
 

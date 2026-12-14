@@ -414,19 +414,28 @@ test('slips get a bubble and a full hunger meter locks the skin through taps and
   assert.ok(!c.famished && !skin.uniforms.famished.value)
 })
 
-test('full hunger interrupts canopy travel and Gandalf feeds on the live shoreline population',()=>{
+for(const waitForShore of [false,true])test(waitForShore
+  ? 'without an early strike Gandalf finishes his descent and feeds by the water'
+  : 'full hunger interrupts canopy travel and Gandalf feeds on the live shoreline population',()=>{
   const {c,flies,gus,o}=family(42)
   c.restore({...c.snapshot(),hunger:100,trail:'lantern',perch:19.1},0)
   assert.ok(c.branch.go(perches[6]))
+  // A fly on a low frond can be within tongue reach from the climbing root.
+  // In the second run keep the feeding cooldown active until he gets down.
+  if(waitForShore)c.nextMeal=Infinity
   let nearWater=false
   for(let i=0;i<4800 && !c.meals;i++){
     flies.update(.05,0,false)
     gus.update(.05,1,false)
     o.update(.05,false)
     c.update(.05,1)
-    if(c.position.y<2.5)nearWater=true
+    if(!nearWater && c.position.y<2.5){
+      nearWater=true
+      if(waitForShore)c.nextMeal=0
+    }
   }
-  assert.ok(nearWater && c.meals===1)
+  assert.ok(nearWater || (!waitForShore && c.target.y<2.5))
+  assert.equal(c.meals,1)
   assert.equal(c.today,1)
   assert.ok(c.hunger.value<69)
 })

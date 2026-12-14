@@ -2,7 +2,7 @@
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him. Two tiny vampire crabs, Vlad and Carmilla, are quietly stealing each other's shells.
 
-[Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
+[Moving HQ](docs/moving-hq.jpg) · [A false lead](docs/scouting.jpg) · [Vlad sets a trap](docs/vlad.jpg) · [Carmilla makes off with a shell](docs/carmilla.jpg) · [Just moss](docs/lookout.jpg)
 
 [On Lily ledge](docs/lily-ledge.jpg) · [Climbing the falls](docs/rock-climb.jpg) · [Across the cove](docs/land.jpg) · [Gandalf](docs/gandalf.jpg) · [Colour slip](docs/ooops.jpg) · [Stuck on amber](docs/famished.jpg) · [Catching a fly](docs/fly-race.jpg) · [Perch challenge](docs/perch-challenge.jpg) · [Lantern top](docs/lantern.jpg) · [Just a leaf](docs/just-a-leaf.jpg) · [Octa gets away with it](docs/low-fork.jpg)
 
@@ -38,7 +38,8 @@ Consider letting several people care for the same habitat from separate accounts
 
 ## Explore
 
-- Press **4** for Vlad or **5** for Carmilla, use the Shell heist buttons in the camera settings, or right-click or long-press a crab. The inspection card follows the selected crab. Its gold line traces the current plan, diamonds mark traps and a gold dot marks a carried or dropped shell. Use the button below the score to switch sides. Tap a crab for a salute. **Esc** leaves inspection.
+- Press **4** for Vlad or **5** for Carmilla, use the Shell heist buttons in camera settings, or right-click or long-press a crab. Choose **View HQ** to watch the basket while its owner is away. Use the two follow buttons to return to the crab or switch sides. Tap a crab for a salute. **Esc** leaves inspection.
+- The map shows the selected crab's base with a solid pennant and the rival's last known base with an outlined pennant. Empty sites fade as the crab checks them. The gold line traces the plan, diamonds mark traps and a gold dot marks a carried or dropped shell.
 - Gandalf starts on the low branch beside the waterfall. Look for him on the stone walls, the mossy banks and the upper branches. Tap him to make him blush. Right-click or long-press him to check his hunger, embarrassment, unseen streak and fly race against Gus.
 - Tap a dot on his climbing map or use the arrows. Blue dots mark rock destinations, pale dots mark branches, and green marks Gandalf. The gold line leads to the selected perch. Select **Sneak to…** to start. The camera follows him along the route and shows the remaining distance on longer trips.
 - Watch for **Eyes on you!** and press **Freeze** to let his colours settle. Choose **Keep going** when the coast is clear. Tapping Gandalf during the challenge also toggles movement. A sighting ends the attempt. Closing the card or cancelling leaves the score alone.
@@ -74,11 +75,13 @@ The canvas fills the browser viewport. The camera and pointer controls use the s
 
 Sergeant Major Vlad wears purple and orange on the west bank. Sergeant Major Carmilla wears scarlet and black on the east bank. Their outstretched legs span about 6 cm. They start with one shell each.
 
-- **Capture** a shell by stealing it from the rival's base and getting it home. At base counts physical inventory. Captures counts completed thefts, even if the rival has since stolen those shells back. The piles show up to nine shells apiece.
+- **Capture** a shell by stealing it from the rival's basket and getting it home. Shells counts the current stash. Captures counts completed thefts, even when the rival steals a shell back. A basket displays up to nine shells and carries the entire stash.
+- **Move HQ.** The first successful theft with no outstanding recovery triggers a move. On later captures the winner may keep a good position. Watch for both claws raising a basket with a purple or scarlet pennant. Each side has five sites spanning Moss bank, Fern crown, the submerged Sand hollow, Reed island and the Outer bluff. The old site is empty while the basket travels. A raid can take a shell once the basket is set down.
+- **Scout.** Each crab remembers where it last saw the rival's basket. Seeing the basket in transit or finding an empty ledge prompts a search. Spotting the planted pennant through a clear line of sight can save a long detour. Switch sides to compare their reports.
 - **Defend** the home half of the cove by tagging an intruder or springing a leaf trap. Each defender has one trap slot. The intruder has to go home and leaves any stolen shell where the tag happened. The defender can retrieve it. Only an empty base with no shell left to recover sends its owner out to find a replacement.
 - **Watch** for stalk eyes peering over moss. The crabs scout from cover, use sightlines to chase intruders, remember sprung traps and sometimes take a different route back. Vlad's quicker stride helps him keep up with Carmilla's more defensible bank.
 - **Routes** follow the tops of the modeled boughs, shoreline ledges, roots and seabed. The crabs walk underwater. They can push off a branch, fall and sink to the bottom. Route choices favour about three quarters of their time on land.
-- **Saves** include both positions, orders, cargo, traps, dropped shells and scores. Older habitats start a fresh rivalry. The match runs while the habitat is active. Interactions with other species are reserved for a later phase.
+- **Saves** include moves in progress, each crab's last sighting and search progress, positions, orders, cargo, traps, dropped shells and scores. Existing rivals keep their scores and start on their original banks. The match runs while the habitat is active. Interactions with other species are reserved for a later phase.
 
 ## Gandalf
 

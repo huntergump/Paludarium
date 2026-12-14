@@ -60,6 +60,7 @@ export function painted(uniforms:Uniforms) {
       uniform vec4 frog;
       uniform vec4 climber;
       uniform vec3 sentries[2];
+      uniform vec3 baskets[2];
       uniform vec4 octa;
       uniform vec4 jar;
       uniform vec2 mudHoles[${uniforms.mudHoles.value.length}];
@@ -172,6 +173,9 @@ export function painted(uniforms:Uniforms) {
         if(kind<2.5){
           float nearCrab=min(distance(p,sentries[0]),distance(p,sentries[1]));
           c*=.39+.61*smoothstep(.12,.34,nearCrab);
+          vec3 scale=vec3(.7,1.45,1.1);
+          float basket=min(length((p-baskets[0])*scale),length((p-baskets[1])*scale));
+          c*=.35+.65*smoothstep(.072,.208,basket);
         }
         if(rock || (kind>1.5 && kind<2.5)){
           if(climber.w<1.5)c*=1.-.53*(1.-smoothstep(.38,.87,length(climber.xyz-p)));

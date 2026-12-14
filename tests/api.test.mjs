@@ -82,11 +82,13 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   assert.deepEqual(await (await put(cookie,3,{...state,gus,octa,gandalf:climb})).json(),{revision:4})
   assert.deepEqual((await (await get(cookie)).json()).state.gandalf,climb)
   const stone={...gandalf,trail:'slate-spray-208-lily-ledge',perch:2.37}
-    const scout={site:{edge:4,t:.82},goal:{edge:0,t:0},lane:'tree',job:'haul',loot:'stolen',
+    const scout={site:{edge:21,t:.32},goal:{edge:21,t:1},lane:'tree',job:'move',loot:'none',
+      base:1,moves:4,known:-1,checked:10,
       shells:4,captures:5,tags:3,sprung:1,plan:0,lastTrap:7,balance:-2.4,wait:0,pause:0,dive:0}
     const crabs=[scout,{...scout,site:{edge:2,t:.55},goal:{edge:4,t:.82},job:'intercept',
       loot:'none',trap:{edge:1,t:.73},shells:0}]
-    for(const invalid of [{site:{edge:17,t:0}},{shells:-1},{loot:'gold'},{trap:{edge:1,t:2}}]){
+    for(const invalid of [{site:{edge:31,t:0}},{shells:-1},{loot:'gold'},{trap:{edge:1,t:2}},
+      {known:-2},{base:5},{checked:32},{moves:-1}]){
       assert.equal((await put(cookie,4,{...state,crabs:[{...scout,...invalid},crabs[1]]})).status,400)
     }
     assert.deepEqual(await (await put(cookie,4,{...state,gus,octa,gandalf:stone,crabs})).json(),{revision:5})

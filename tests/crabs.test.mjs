@@ -3,6 +3,7 @@ import test from 'node:test'
 import { Raycaster, Texture, Vector3 } from 'three'
 import { randomSource } from '../src/world/habitat.ts'
 import { ShellGame } from '../src/world/shellGame.ts'
+import { sites } from '../src/world/crabSites.ts'
 import { crabModels } from '../src/world/crabModel.ts'
 import { makeUniforms } from '../src/world/space.ts'
 import { crabPaths as paths, sight } from './residents.mjs'
@@ -206,4 +207,190 @@ test('long matches conserve all shells, use every route and keep the rivalry com
   for(const lane of ['Shore','Trees','Seabed'])assert.ok(lanes.has(lane))
   const share=scores[0]/(scores[0]+scores[1])
   assert.ok(share>.35 && share<.65 && Math.min(...scores)>20)
+})
+
+test('both territories reach every basket site without crossing the border',()=>{
+  for(const c of game().pair){
+    const pads=c.bases.map(n=>paths.nodes[n])
+    assert.equal(pads.length,sites.length)
+    assert.ok(pads.some(p=>p.y<0) && pads.some(p=>p.y>=10) && pads.some(p=>Math.abs(p.x)>50))
+    for(const a of c.bases)for(const b of c.bases){
+      const start=paths.station(a),end=paths.station(b)
+      assert.equal(paths.node(start),a)
+      const legs=paths.route(start,end)
+      let last=paths.point(start)
+      for(const leg of legs){
+        const edge=paths.edges[leg.edge]
+        assert.ok(edge.sample(leg.from,new Vector3()).distanceTo(last)<.001)
+        assert.ok(edge.points.every(p=>p.x*c.side>0))
+        last=paths.point(leg)
+      }
+      assert.ok(last.distanceTo(paths.nodes[b])<.001)
+    }
+  }
+})
+
+test('a capture moves the one loaded basket, survives mid-trip reload and keeps the rival guessing',()=>{
+  const original=game(8)
+  const [owner,rival]=original.pair
+  at(owner,paths.station(owner.home),'haul')
+  owner.loot='stolen'
+  owner.shells=3
+  rival.wait=9
+  original.update(.05)
+  const old=owner.home,next=owner.destination
+  assert.equal(owner.captures,1)
+  assert.ok(owner.moving && next>0)
+  assert.equal(owner.lift,0)
+  original.update(4)
+  assert.equal(owner.lift,1)
+  const g=game(18)
+  g.restore(JSON.parse(JSON.stringify(original.snapshot())))
+  const [v,c]=g.pair
+  c.wait=100
+  assert.ok(v.position.distanceTo(owner.position)<.001)
+  assert.equal(v.destination,next)
+  assert.equal(v.shells,4)
+  const model=crabModels(g,makeUniforms(new Texture(),new Texture()))
+  const basket=model.group.getObjectByName('Vlad HQ')
+  assert.ok(basket.position.distanceTo(v.position)<.3)
+  assert.equal(basket.children.filter(m=>m.visible).length,5)
+  until(g,()=>v.moving && !v.route.length)
+  assert.equal(v.home,old)
+  g.update(.63)
+  assert.ok(v.lift>0 && v.lift<1)
+  until(g,()=>!v.moving)
+  model.update(.05)
+  assert.equal(v.moves,1)
+  assert.equal(v.home,v.bases[next])
+  assert.equal(paths.node(v.site),v.home)
+  assert.equal(v.shells,4)
+  assert.ok(basket.position.distanceTo(paths.nodes[v.home])<.6)
+  assert.equal(c.known,0)
+  assert.ok(basket.position.distanceTo(paths.nodes[old])>5)
+  assert.equal(v.captures,1)
+})
+
+test('a moving basket leaves no loot behind and its owner can still spring a trap',()=>{
+  const g=game(),[v,c]=g.pair
+  v.trap={edge:1,t:.18}
+  v.shells=2
+  v.go('move',paths.station(v.bases[4]))
+  c.wait=10
+  g.update(8)
+  assert.ok(v.lift===1 && v.moving)
+  at(c,paths.station(v.home),'raid')
+  g.update(.05)
+  assert.equal(c.job,'scout')
+  assert.equal(c.loot,'none')
+  assert.equal(v.shells,2)
+  at(c,v.trap,'scout')
+  g.update(.05)
+  assert.equal(c.job,'retreat')
+  assert.equal(v.sprung,1)
+  assert.equal(v.destination,4)
+  assert.ok(v.moving)
+  until(g,()=>v.moves===1)
+  assert.equal(v.base,4)
+  assert.equal(v.shells,2)
+})
+
+test('an empty ledge cannot yield loot, even when the real stash has shells',()=>{
+  const g=game(),[v,c]=g.pair
+  c.base=4
+  at(c,paths.station(c.home))
+  c.wait=100
+  at(v,paths.station(c.bases[0]),'raid')
+  g.update(.05)
+  assert.equal(v.job,'scout')
+  assert.equal(v.known,-1)
+  assert.equal(v.checked,1)
+  assert.notEqual(paths.node(v.goal),c.bases[0])
+  assert.equal(c.shells,1)
+  assert.equal(v.loot,'none')
+  const restore=game()
+  restore.restore(g.snapshot())
+  const [scout,defender]=restore.pair
+  assert.equal(scout.checked,1)
+  assert.equal(scout.known,-1)
+  assert.deepEqual(scout.goal,v.goal)
+  at(defender,paths.station(0))
+  defender.wait=500
+  until(restore,()=>scout.loot==='stolen',160)
+  assert.equal(scout.known,4)
+  assert.equal(scout.checked,0)
+  assert.equal(defender.shells,0)
+  assert.equal(paths.node(scout.site),defender.home)
+})
+
+test('seeing a packed HQ reveals the move, and only a sighting at rest reveals the address',()=>{
+  let blocked=true
+  const g=new ShellGame(paths,{blocked:()=>blocked},()=>{},randomSource(34))
+  const [v,c]=g.pair
+  at(v,{edge:2,t:.7},'raid')
+  v.wait=10
+  c.go('move',paths.station(c.bases[3]))
+  g.update(.28)
+  assert.equal(v.known,0)
+  blocked=false
+  g.update(.25)
+  assert.equal(v.known,-1)
+  assert.equal(v.job,'scout')
+  blocked=true
+  c.base=3
+  at(c,paths.station(c.home))
+  c.wait=10
+  at(v,{edge:25,t:.76},'scout')
+  v.wait=5
+  g.update(.3)
+  assert.equal(v.known,-1)
+  blocked=false
+  g.update(.25)
+  assert.equal(v.known,3)
+  assert.equal(v.job,'raid')
+  assert.equal(paths.node(v.goal),c.home)
+})
+
+test('tagged raiders return to the relocated HQ and recovery or resupply never buys a move',()=>{
+  const g=game(),[v,c]=g.pair
+  v.base=4
+  at(v,{edge:1,t:.72})
+  at(c,{edge:1,t:.73})
+  v.homeward('haul')
+  v.loot='stolen'
+  c.shells=0
+  g.update(.01)
+  assert.equal(v.job,'retreat')
+  assert.equal(paths.node(v.goal),v.home)
+  until(g,()=>c.shells===1)
+  assert.equal(c.moves,0)
+  assert.ok(!c.moving)
+  c.wait=100
+  until(g,()=>v.job==='brief')
+  assert.equal(paths.node(v.site),v.home)
+  v.shells=0
+  v.wait=0
+  g.update(.05)
+  assert.equal(v.job,'search')
+  until(g,()=>v.shells===1,100)
+  assert.equal(v.base,4)
+  assert.equal(v.moves,0)
+  assert.ok(!v.moving)
+})
+
+test('pre-relocation saves start at the original ledges with all their old scores',()=>{
+  const g=game(),saved=g.snapshot()
+  for(const c of saved){
+    for(const name of ['base','known','checked','moves'])delete c[name]
+    c.captures=7
+    c.shells=4
+  }
+  g.restore(saved)
+  assert.deepEqual(g.pair.map(c=>c.home),[0,3])
+  for(const c of g.pair){
+    assert.equal(c.shells,4)
+    assert.equal(c.captures,7)
+    assert.equal(c.moves,0)
+    assert.equal(c.known,0)
+  }
 })

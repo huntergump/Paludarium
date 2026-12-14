@@ -374,14 +374,22 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 #raid-score th { font-weight: 650 }
 #raid-score th:first-child { text-align: left }
 #raid-score thead { font-size: 11px; color: #cfdbcd }
-#switch-crab { width: 100%; background: #fdfbed; color: #132a1f; height: 38px; font-size: 13px; font-weight: 750 }
+#raid-intel, #raid-views { display: grid; grid-template-columns: 1fr 1.1fr; gap: 8px }
+#raid-intel { padding: 10px 0; margin-top: 10px; border-block: var(--fine-line); color: #bdd0c5; font-size: 11px }
+#raid-intel strong { display: block; margin-top: 3px; color: #fdfbed; font-size: 13px }
+#raid-intel > div:last-child { border-left: var(--fine-line); padding-left: 14px }
+#raid-views button { height: 38px; font-size: 12px; font-weight: 750 }
+#watch-hq { border: var(--fine-line); background: #ffffff0d }
+#watch-hq:hover, #watch-hq[aria-pressed=true] { background: #ffffff21 }
+#switch-crab { background: #fdfbed; color: #132a1f }
 #switch-crab:hover { background: #ffdfa4 }
 @media(max-width:700px) {
-  #inspection:has(#crab-actions:not([hidden])) { left: 50%; transform: translateX(-50%) }
+  #inspection:has(#crab-actions:not([hidden])) { left: 50%; transform: translateX(-50%); width: min(342px, 100vw - 2 * var(--x)) }
 }
 @media(max-width:700px),(max-height:610px){
   #inspection:has(#crab-actions:not([hidden])) { max-height: 45dvh; overflow: auto; bottom: var(--y) }
   main:has(#inspection:not([hidden]) #crab-actions:not([hidden])) .lighting { display:none }
   #raid-map { max-height: 65px }
+  #raid-intel { padding: 6px 0; margin-top: 6px }
   #raid-score { margin: 4px 0; border-spacing: 0 4px }
 }

@@ -1,14 +1,19 @@
 import * as z from 'zod/mini'
 import { trailIds } from './world/trails.ts'
+import { edgeCount, sites } from './world/crabSites.ts'
 
 const range=(from:number,to:number)=>z.number().check(z.gte(from),z.lte(to))
 const component=range(-1.001,1.001)
 const stone=z.tuple([range(-60,60),range(-16,8),component,component,component,component])
 const count=z.int().check(z.gte(0),z.lte(1e9))
-const station=z.strictObject({edge:z.int().check(z.gte(0),z.lte(16)),t:range(0,1)})
+const edge=z.int().check(z.gte(0),z.lt(edgeCount))
+const station=z.strictObject({edge,t:range(0,1)})
+const site=z.int().check(z.gte(0),z.lt(sites.length))
 const sergeant=z.strictObject({
   site:station,goal:station,trap:z.optional(station),drop:z.optional(station),
-  job:z.enum(['brief','set','guard','raid','haul','retreat','recover','search','return','intercept','patrol']),
+  base:z.optional(site),known:z.optional(z.union([site,z.literal(-1)])),moves:z.optional(count),
+  checked:z.optional(z.int().check(z.gte(0),z.lt(1<<sites.length))),
+  job:z.enum(['brief','set','guard','raid','haul','retreat','recover','search','return','intercept','patrol','move','scout']),
   lane:z.enum(['bank','tree','sand','root']),loot:z.enum(['none','stolen','own','new']),
   shells:count,captures:count,tags:count,sprung:count,plan:z.int().check(z.gte(0),z.lte(5)),
   balance:range(-60,60),wait:range(0,10),pause:range(0,6),dive:range(0,4),lastTrap:z.int().check(z.gte(-1),z.lte(16)),
