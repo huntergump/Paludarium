@@ -124,7 +124,7 @@ main button:focus-visible, main input:focus-visible { outline: 2px solid white; 
   gap: 2px;
   box-shadow: 0 6px 30px #020b0b44, inset 0 1px 1px #ffffff16;
 }
-.lighting button { height: 42px; padding: 0 20px; gap: 9px; font-weight: 650; letter-spacing: .005em }
+.lighting button { height: 42px; padding: 0 16px; gap: 8px; font-weight: 650; letter-spacing: .005em }
 .lighting [aria-pressed=true], #settings[aria-expanded=true] { background: #fffdf2; color: #162921 }
 #panel {
   position: absolute;
@@ -236,7 +236,10 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
   #sign-in span { display: none }
   main svg { width: 18px; height: 18px }
   .lighting { padding: 5px; font-size: 12px; gap: 0 }
-  .lighting button { padding: 0 clamp(8px, 2.5vw, 14px); gap: 5px; height: 38px }
+  .lighting button { padding: 0 clamp(6px, 2vw, 14px); gap: 4px; height: 38px }
+}
+@media (max-width: 389px) {
+  .lighting button { flex-direction: column; gap: 2px; height: 46px; min-width: 17vw; font-size: 11px }
 }
 @media (max-width: 359px) {
   main h1 { font-size: 19px }
@@ -255,6 +258,8 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
 #panel output { font-variant-numeric: tabular-nums; color: #c8edcd }
 #panel p { color: #c6d6ce; font-size: 12.5px; line-height: 1.6 }
 #panel p:empty { display: none }
+#world .segments { margin-bottom: 8px }
+#world p { margin: 8px 0 12px }
 .pause { margin-top: 16px; border-top: var(--fine-line); padding-top: 13px; height: 42px }
 .probe { border-top: var(--fine-line); padding: 15px 0 2px }
 .probe + .probe { margin-top: 14px }

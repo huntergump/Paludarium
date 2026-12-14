@@ -88,10 +88,14 @@
           </section>
           <section id="world" hidden>
             <div class="row"><span>Habitat clock</span><output id="time"></output></div>
-            <div role="group" aria-label="Time mode" class="segments">
-              <button data-clock="fixed">Fixed</button><button data-clock="cycle">Cycle</button><button data-clock="local">Local</button>
+            <div role="group" aria-label="Habitat clock" class="segments">
+              <button data-clock="cycle">12-minute cycle</button><button data-clock="local">Local time</button>
             </div>
-            <p id="clock-guide"></p>
+            <div class="row"><span>Lighting</span><output id="light-phase"></output></div>
+            <div role="group" aria-label="Lighting mode" class="segments">
+              <button data-lighting="auto">Follow clock</button><button data-lighting="fixed">Fixed</button>
+            </div>
+            <p id="clock-guide">Daily events follow the habitat clock, even when the lighting stays fixed.</p>
             <div class="row"><span>Weather</span><output id="conditions"></output></div>
             <div role="group" aria-label="Weather" class="segments">
               <button data-weather="auto">Auto</button><button data-weather="clear">Clear</button><button data-weather="mist">Mist</button><button data-weather="rain">Rain</button>
@@ -270,11 +274,14 @@
         <strong id="round" role="status"></strong><output id="remaining" aria-live="off"></output>
         <button id="cancel" aria-label="End hide and seek" title="End game (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
       </div>
-      <div class="lighting" role="group" aria-label="Time of day">
+      <div class="lighting" role="group" aria-label="Lighting">
+        <button data-light="auto" aria-pressed="true" title="Follow the habitat clock">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Auto
+        </button>
         <button data-light="dawn" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 8V2m-3 3 3-3 3 3M4 9l1.5 1.5M20 9l-1.5 1.5"/></svg>Dawn
         </button>
-        <button data-light="day" aria-pressed="true">
+        <button data-light="day" aria-pressed="false">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5"/></svg>Day
         </button>
         <button data-light="dusk" aria-pressed="false">

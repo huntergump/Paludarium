@@ -58,11 +58,11 @@ function signature(state:Snapshot){
   const fashion=f && [f.day,f.serial,f.hermits.map(h=>[h.shell,h.heard.length,h.meals,h.wants,h.wins,
     Math.floor(h.confidence/10),Math.floor(h.hunger/10)]),f.snails.map(s=>[s.shell,s.meals])]
   return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,fashion,clock.mode,clock.weather,
-    clock.mode==='fixed'?clock.hour:null,camera.mode==='manual'?camera:camera.mode])
+    clock.day,clock.fixedHour,camera.mode==='manual'?camera:camera.mode])
 }
 
 export function autosave(session:Session,read:()=>Snapshot){
-  let previous=signature(read())
+  let previous=session.state?.clock.mode==='fixed'?'':signature(read())
   let busy=false,queued=false,conflict=false,retryAt=0
   async function flush(leaving=false){
     if(conflict)return

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Texture, Vector3 } from 'three'
 import { randomSource } from '../src/world/habitat.ts'
+import { HabitatClock } from '../src/world/clock.ts'
 import { ShellGame } from '../src/world/shellGame.ts'
 import { Lagoon, pipe } from '../src/world/shrimp.ts'
 import { Fashion } from '../src/world/fashion.ts'
@@ -97,16 +98,22 @@ test('a rival bluffs, drops her old shell only at the end of a fitting, and the 
   assert.equal(new Set(allIds(f)).size,allIds(f).length)
 })
 
-test('day change judges confidence before the new draw, shares a tie and cannot double-award a save',()=>{
+test('midnight under fixed Day light judges confidence, redraws favourites and awards a tie only once',()=>{
   const {f}=family(),[a,b]=f.hermits
+  const clock=new HabitatClock()
+  clock.fix('day')
+  clock.update(359)
   const votes=()=>Array.from({length:45},(_,i)=>f.likes(i+1))
   const dayOne=votes()
   heard(f,a,[0,1,1])
   a.confidence=b.confidence=98
   const stored=f.snapshot()
-  f.update(0,1)
+  f.update(0,clock.day)
   assert.deepEqual(f.snapshot(),stored)
-  f.update(.05,2)
+  clock.update(2)
+  assert.equal(clock.phase,'night')
+  assert.equal(clock.lightPhase,'day')
+  f.update(.05,clock.day)
   assert.deepEqual(f.last,{day:1,score:98,winners:3})
   assert.equal(a.wins,1)
   assert.equal(b.wins,1)

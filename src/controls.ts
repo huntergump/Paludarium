@@ -182,22 +182,24 @@ export function controls(clock:HabitatClock) {
   let previous=''
   function readClock(force=false){
     const conditions=clock.rain>.05?'Rain':clock.mist>.05?'Mist':'Clear'
-    const key=[clock.time,clock.day,clock.mode,clock.phase,conditions,clock.weather].join('/')
+    const key=[clock.time,clock.day,clock.mode,clock.fixed,clock.lightPhase,conditions,clock.weather].join('/')
     if(!force && key===previous)return
     previous=key
-    active('light',clock.phase)
+    active('light',clock.fixed?clock.lightPhase:'auto')
+    active('lighting',clock.fixed?'fixed':'auto')
     active('clock',clock.mode)
     active('weather',clock.weather)
     get('#time').textContent='Day '+clock.day+' · '+clock.time
+    get('#light-phase').textContent=clock.lightPhase[0].toUpperCase()+clock.lightPhase.slice(1)
     get('#conditions').textContent=conditions
-    get('#clock-guide').textContent={
-      cycle:'One day lasts 12 minutes. Choose a light preset below to hold that time.',
-      fixed:'The light stays at this time. Select Cycle to resume the day.',
-      local:'Light follows the clock on this device, with dawn at 06:00 and dusk at 18:00.',
-    }[clock.mode]
   }
   all('clock').forEach(b=>b.onclick=()=>{clock.sync(b.dataset.clock as ClockMode);readClock()})
-  all('light').forEach(b=>b.onclick=()=>{clock.fix(b.dataset.light as Light);readClock()})
+  for(const b of [...all('light'),...all('lighting')])b.onclick=()=>{
+    const value=b.dataset.light??b.dataset.lighting
+    if(value==='auto')clock.follow()
+    else clock.fix(value==='fixed'?undefined:value as Light)
+    readClock()
+  }
   all('weather').forEach(b=>b.onclick=()=>{clock.weather=b.dataset.weather as Weather;clock.update(0);readClock()})
 
   function toggle(open:boolean) {

@@ -345,7 +345,7 @@ async function start() {
       ui.readMeters(octa.hunger.value,'Fun',octa.fun)
     }
     insects.update(clock.seconds)
-    ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies,gus,octa.jar)
+    ui.mix(view.camera,clock.daylight,uniforms.rain.value,population.flies,gus,octa.jar)
     spray.update(uniforms.time.value,lastBubbles)
     reflect(view.camera)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,

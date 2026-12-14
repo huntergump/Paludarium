@@ -48,6 +48,7 @@ const shoal=z.array(shrimp).check(z.maxLength(7),z.refine(group=>{
 }))
 const footing=(edges:number[])=>station.check(z.refine(p=>edges.includes(p.edge)))
 const positive=z.int().check(z.gte(1),z.lte(1e9))
+const hour=z.number().check(z.gte(0),z.lt(24))
 const hermit=z.strictObject({
   site:footing(ground),shell:positive,hunger:range(0,100),confidence:range(0,100),
   meals:count,changes:count,wins:count,wants:z.optional(positive),
@@ -89,8 +90,9 @@ export const snapshot=z.strictObject({
     x:range(-60,60),y:range(-9,22),turn:range(-48,48),zoom:range(1,5),tour:range(0,1e9),
   }),
   clock:z.strictObject({
+    // 'fixed' is accepted for saves from before lighting had its own setting.
     mode:z.enum(['cycle','local','fixed']),weather:z.enum(['auto','clear','rain','mist']),
-    hour:z.number().check(z.gte(0),z.lt(24)),day:z.int().check(z.gte(1),z.lte(1e9)),
+    hour,fixedHour:z.optional(hour),day:positive,
   }),
   settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
   stones:z.array(stone).check(z.length(6)),
