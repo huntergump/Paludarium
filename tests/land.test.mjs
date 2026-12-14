@@ -4,10 +4,25 @@ import { Quaternion, Vector3 } from 'three'
 import { Climber, LandMap, perches } from '../src/world/land.ts'
 import { habitat } from '../src/world/habitat.ts'
 import { Sight } from '../src/world/sight.ts'
+import { survey } from '../src/world/scramble.ts'
 
 const layout=habitat(),map=new LandMap(layout.trails)
 const agile={minRadius:.01,maxSlope:Math.PI/2}
 const find=name=>perches.find(p=>p.name===name)
+
+test('a new boulder connects at a mid-branch intersection but never across a depth gap',()=>{
+  const stone={center:new Vector3(4.32,1.19,2.23),radii:new Vector3(1.6,1.28,1.48),seed:842,moss:.9}
+  const scene={...layout,rocks:[stone],limbs:Object.values(layout.trails),supports:[]}
+  const paths=survey(scene)
+  assert.ok(paths.some(r=>r.start.trail==='cove' && r.start.at>7 && r.start.at<10))
+  const connected=new LandMap(scene.trails,paths,new Sight(scene).field)
+  const stop=connected.perches.at(-1)
+  assert.ok(stop.trail.startsWith('slate-'))
+  assert.ok(connected.plan(perches[0],stop,agile))
+  assert.ok(connected.plan(stop,perches[3],agile))
+  stone.center.z=-1
+  assert.deepEqual(survey(scene),[])
+})
 
 test('all perch pairs are connected by real, continuous lengths of bark',()=>{
   const p=new Vector3(),q=new Vector3(),before=new Quaternion(),after=new Quaternion()

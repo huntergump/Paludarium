@@ -1,13 +1,17 @@
-import { MathUtils, Vector3, type Quaternion } from 'three'
+import { MathUtils, Vector3, Quaternion } from 'three'
 import { Bough, type BranchFrame } from './bough.ts'
+import type { Route } from './scramble.ts'
+import type { ContactField } from './contactField.ts'
+import { Traverse } from './traverse.ts'
 import { trailIds, type TrailId, type Trails } from './trails.ts'
 
 // Locations use arc length on a named limb, independent of frame rate,
 // mesh density and the number of animals using the network.
-export type Foothold={trail:TrailId,at:number}
+export type PathId=TrailId|`slate-${string}`
+export type Foothold={trail:PathId,at:number}
 export type Perch=Foothold & {name:string}
-export type ClimbingLimits={minRadius:number,maxSlope:number} // dm, radians
-type Leg={trail:TrailId,from:number,to:number}
+export type ClimbingLimits={minRadius:number,maxSlope:number,rock?:boolean} // dm, radians
+type Leg={trail:PathId,from:number,to:number}
 type Journey={legs:Leg[],length:number}
 
 export const perches:Perch[]=[
@@ -35,15 +39,18 @@ export const perches:Perch[]=[
 ]
 
 export class LandMap {
-  readonly limbs=new Map<TrailId,Bough>()
-  private exits=new Map<TrailId,{start:Foothold[],end:Foothold[]}>()
-  constructor(trails:Trails){
+  readonly limbs=new Map<PathId,Bough|Traverse>()
+  readonly perches=[...perches]
+  readonly field?:ContactField
+  private junctions=new Map<PathId,Map<number,Foothold[]>>()
+  constructor(trails:Trails,routes:Route[]=[],field?:ContactField){
+    if(routes.length && !field)throw new Error('Stone routes need a surface contact field')
+    this.field=field
     const forks=new Map<string,Foothold[]>()
     for(const trail of trailIds){
       const wood=trails[trail]
       const b=new Bough(wood)
       this.limbs.set(trail,b)
-      this.exits.set(trail,{start:[],end:[]})
       for(const at of [0,b.length]){
         // Catmull-Rom evaluation can round the final knot by a few ulps.
         const key=(at?wood.points.at(-1)!:wood.points[0]).toArray().map(n=>Math.round(n*1e6)).join(',')
@@ -54,31 +61,70 @@ export class LandMap {
     for(const fork of forks.values()){
       const axis=new Vector3()
       for(const {trail,at} of fork){
-        const b=this.limbs.get(trail)!
+        const b=this.limbs.get(trail)! as Bough
         axis.add(at?b.end:b.start)
-        this.exits.get(trail)![at?'end':'start']=fork.filter(p=>p.trail!==trail)
       }
+      this.connect(fork)
       axis.normalize()
       for(const {trail,at} of fork){
-        const b=this.limbs.get(trail)!
+        const b=this.limbs.get(trail)! as Bough
         const tangent=at?b.end:b.start
         tangent.copy(axis)
       }
     }
+    // Interior exits have their own distance along the parent branch.
+    // Several entrances can also converge on one named rock.
+    const rockForks=new Map<string,Foothold[]>()
+    for(const route of routes){
+      const {start,end}=route
+      const entry=typeof start==='string'?start:start.trail+'-'+Math.round(start.at*100)
+      const trail:PathId=`slate-${(entry+'-'+end).replaceAll(' ','-').toLowerCase()}`
+      const path=new Traverse(route,typeof start==='string'?undefined:this.limbs.get(start.trail) as Bough,field!)
+      this.limbs.set(trail,path)
+      const add=(name:string,p:Foothold)=>{
+        if(!rockForks.has(name))rockForks.set(name,[])
+        rockForks.get(name)!.push(p)
+      }
+      const source={trail,at:path.reversed?path.length:0}
+      if(typeof start==='string')add(start,source)
+      else{
+        const b=this.limbs.get(start.trail)!
+        const others=start.at===0 || start.at===b.length ? this.neighbors(start.trail,start.at>0):[]
+        this.connect([start,...others,source])
+      }
+      add(end,{trail,at:path.reversed?0:path.length})
+    }
+    for(const [name,sites] of rockForks){
+      this.connect(sites)
+      this.perches.push({name,...sites[0]})
+    }
   }
 
-  neighbors(trail:TrailId,end:boolean){return this.exits.get(trail)![end?'end':'start']}
+  private connect(fork:Foothold[]){
+    for(const site of fork){
+      if(!this.junctions.has(site.trail))this.junctions.set(site.trail,new Map())
+      const links=this.junctions.get(site.trail)!
+      if(!links.has(site.at))links.set(site.at,[])
+      const adjacent=links.get(site.at)!
+      for(const other of fork){
+        if(other.trail!==site.trail && !adjacent.some(e=>e.trail===other.trail && e.at===other.at))adjacent.push(other)
+      }
+    }
+  }
+  neighbors(trail:PathId,end:boolean){
+    return this.junctions.get(trail)?.get(end?this.limbs.get(trail)!.length:0)??[]
+  }
 
   point(site:Foothold,out:Vector3){
     this.limbs.get(site.trail)!.frame(site.at,out)
     return out
   }
 
-  // Dijkstra over the two ends of each usable branch. Source and target
+  // Dijkstra over every reachable fork and surface contact. Source and target
   // can be anywhere along their respective limbs, including mid-climb.
   plan(from:Foothold,to:Foothold,limits:ClimbingLimits):Journey|undefined{
     for(const p of [from,to]){
-      if(!Number.isFinite(p.at) || p.at<0 || p.at>this.limbs.get(p.trail)!.length)return
+      if(!this.limbs.has(p.trail) || !Number.isFinite(p.at) || p.at<0 || p.at>this.limbs.get(p.trail)!.length)return
     }
     const queue=[{trail:from.trail,at:from.at,length:0,legs:[] as Leg[]}]
     const closed=new Set<string>()
@@ -87,7 +133,7 @@ export class LandMap {
       const {trail,at,length,legs}=queue.pop()!
       const b=this.limbs.get(trail)!
       const key=trail+':'+at
-      if(closed.has(key) || b.minRadius<limits.minRadius || b.maxSlope>limits.maxSlope)continue
+      if(closed.has(key) || (b instanceof Traverse && limits.rock===false) || b.minRadius<limits.minRadius || b.maxSlope>limits.maxSlope)continue
       closed.add(key)
       if(trail===to.trail){
         // Approach from the other end may still be cheaper.
@@ -99,11 +145,11 @@ export class LandMap {
         }
         queue.push({...to,length:length+Math.abs(at-to.at),legs:[...legs,{trail,from:at,to:to.at}]})
       }
-      for(const end of [0,b.length]){
+      for(const [end,connections] of this.junctions.get(trail)??[]){
         // All other exits at this fork were enqueued together. Entering
         // an unused limb for zero distance would move the planted feet.
         if(legs.length && at===end)continue
-        for(const next of this.neighbors(trail,!!end)){
+        for(const next of connections){
           if(closed.has(next.trail+':'+next.at))continue
           queue.push({...next,length:length+Math.abs(end-at),legs:[...legs,{trail,from:at,to:end}]})
         }
@@ -117,11 +163,15 @@ export class LandMap {
 export class Climber implements BranchFrame {
   readonly map:LandMap
   readonly limits:ClimbingLimits
-  trail:TrailId
+  trail:PathId
   at:number
   remaining=0
   private legs:Leg[]=[]
   private previous?:Leg
+  private up=new Vector3()
+  private normal=new Vector3()
+  private shift=new Vector3()
+  private aim=new Quaternion()
   constructor(map:LandMap,limits:ClimbingLimits,home:Foothold){
     this.map=map
     this.limits=limits
@@ -138,8 +188,8 @@ export class Climber implements BranchFrame {
   restore(where:Foothold){
     this.stop()
     this.previous=undefined
-    this.trail=where.trail
-    this.at=MathUtils.clamp(where.at,0,this.map.limbs.get(where.trail)!.length)
+    this.trail=this.map.limbs.has(where.trail)?where.trail:'cove'
+    this.at=MathUtils.clamp(where.at,0,this.map.limbs.get(this.trail)!.length)
   }
   go(where:Foothold){
     const trip=this.map.plan(this,where,this.limits)
@@ -187,12 +237,32 @@ export class Climber implements BranchFrame {
     return out
   }
 
+  get onTraverse(){return this.map.limbs.get(this.trail) instanceof Traverse}
+  plant(point:Vector3,rotation:Quaternion,r:number,side:number){
+    const field=this.map.field
+    if(!field || !this.onTraverse)return
+    // Mitten feet wrap a limb but straddle the centreline on broad slate.
+    // Sample separately under each wrist so a ledge can support one pair
+    // while the other pair is still on the climbing root.
+    const spread=1-MathUtils.smoothstep(r,0,.155)
+    this.up.set(0,1,0).applyQuaternion(rotation)
+    const offset=this.shift.set(0,.19,.235*spread*side).applyQuaternion(rotation)
+    point.add(offset)
+    const gap=field.distance(point,.65,this.normal)
+    if(gap>=.65 || this.normal.dot(this.up)<-.05){
+      point.sub(offset)
+      return
+    }
+    point.addScaledVector(this.normal,.025-gap)
+    rotation.premultiply(this.aim.setFromUnitVectors(this.up,this.normal))
+  }
+
   frame(at:number,center:Vector3,rotation?:Quaternion){
     const limb=this.map.limbs.get(this.trail)!
     // A hand or tail can cross a fork before or after the body does.
-    if(at<0 || at>limb.length){
+    if(!(limb instanceof Traverse) && (at<0 || at>limb.length)){
       const end=at>limb.length
-      const options=this.map.neighbors(this.trail,end).filter(p=>!!p.at!==end)
+      const options=this.map.neighbors(this.trail,end).filter(p=>!!p.at!==end && !(this.map.limbs.get(p.trail) instanceof Traverse))
       const other=options.find(p=>p.trail===this.legs[1]?.trail)
         ??options.find(p=>p.trail===this.previous?.trail)??options[0]
       if(other)return this.map.limbs.get(other.trail)!.frame(other.at+at-(end?limb.length:0),center,rotation)

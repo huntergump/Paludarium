@@ -1,6 +1,6 @@
 import {
   DepthTexture, DoubleSide, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry,
-  Scene, ShaderMaterial, Vector2, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer,
+  Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
 import { atmosphere, type Uniforms } from './space'
 
@@ -58,6 +58,7 @@ export function painted(uniforms:Uniforms) {
       uniform mat4 shadowView;
       uniform float mirrorSide;
       uniform vec4 frog;
+      uniform vec4 climber;
       uniform vec4 octa;
       uniform vec4 jar;
       uniform vec2 mudHoles[${uniforms.mudHoles.value.length}];
@@ -88,6 +89,13 @@ export function painted(uniforms:Uniforms) {
         float kind=info.x;
         bool leaf=kind>2.5 && kind<3.5;
         bool rock=kind>.5 && kind<1.5;
+        // Only the second inspection pass sees past foreground growth.
+        if(climber.w>0. && mirrorSide==0.){
+          vec3 line=climber.xyz-cameraPosition;
+          float t=dot(p-cameraPosition,line)/dot(line,line);
+          float ahead=(1.-t)*length(line);
+          if(ahead>(leaf?.12:(rock?1.65:.87)))discard;
+        }
         vec3 face=normalize(cross(dFdx(p),dFdy(p)));
         vec3 sm=normalize(n);
         if(dot(sm,face)<0.) sm=-sm;
@@ -160,6 +168,9 @@ export function painted(uniforms:Uniforms) {
         float ink=sin((p.x+p.y*.64+p.z*.33)*116.+mottling*7.);
         float mark=smoothstep(.64,.94,ink)*(1.-smoothstep(.38,.7,lit))*(1.-smoothstep(.29,.73,fwidth(p.x)*22.));
         c*=1.-.32*mark;
+        if(rock || (kind>1.5 && kind<2.5)){
+          c*=1.-.53*(1.-smoothstep(.38,.87,length(climber.xyz-p)));
+        }
         if(rock || kind<.5){
           vec3 delta=frog.xyz-p;
           vec2 d=delta.xz-(delta.y-.36)*sun.xz;
@@ -191,13 +202,16 @@ export function painted(uniforms:Uniforms) {
 
 // Perspective-correct depth differences outline overlapping surfaces. Sampling
 // both sides of a pixel avoids outlining a continuous sloped surface.
-export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera) {
+export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,uniforms:Uniforms) {
   const target=new WebGLRenderTarget(1,1,{depthTexture:new DepthTexture(1,1)})
   const pixel=new Vector2()
+  const focus=new Vector4(0,0,0,0),projected=new Vector3()
   const pass=new Scene()
   const flat=new OrthographicCamera(-1,1,1,-1,0,1)
   const material=new ShaderMaterial({
+    transparent:true,depthTest:false,depthWrite:false,
     uniforms:{
+      focus:{value:focus},
       ink:{value:target.texture}, depths:{value:target.depthTexture},
       pixel:{value:pixel}, clip:{value:new Vector2(camera.near,camera.far)},
     },
@@ -208,12 +222,19 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera) {
     fragmentShader:`
       uniform sampler2D ink,depths;
       uniform vec2 pixel,clip;
+      uniform vec4 focus;
       varying vec2 tex;
       float distanceAt(vec2 uv){
         float z=textureLod(depths,uv,0.).r;
         return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
       }
       void main(){
+        float opacity=1.;
+        if(focus.w>0.){
+          float r=length((tex-focus.xy)*focus.zw);
+          if(r>=2.4)discard;
+          opacity=.96*(1.-smoothstep(.85,2.4,r));
+        }
         float z=distanceAt(tex);
         vec3 c=texture2D(ink,tex).rgb;
         float edge=0., contact=0.;
@@ -229,7 +250,7 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera) {
         float line=smoothstep(.0032,.015,edge/z)*(1.-smoothstep(21.,37.,z));
         c=mix(c,vec3(.01,.025,.044),.87*line);
         c*=1.-contact*.068;
-        gl_FragColor=vec4(c,1.);
+        gl_FragColor=vec4(c,opacity);
       }
     `,
   })
@@ -239,11 +260,35 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera) {
     const stroke=Math.max(.87, h/895)
     pixel.set(stroke/w,stroke/h)
   }
-  function print(scene:Scene){
+  function print(scene:Scene,following=false){
+    focus.w=0
+    target.scissorTest=false
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.setRenderTarget(null)
     renderer.render(pass,flat)
+    if(!following)return
+
+    // Blend a small unobstructed view over the normal print. Ink the two
+    // passes separately so a faded branch never gains a cut edge. Reuse
+    // the same depth and colour buffers, limiting work to Gandalf's area.
+    const {width:w,height:h}=target
+    const c=uniforms.climber.value
+    projected.set(c.x,c.y,c.z).applyMatrix4(camera.matrixWorldInverse)
+    const scale=-.5*h*camera.projectionMatrix.elements[5]/projected.z
+    projected.applyMatrix4(camera.projectionMatrix)
+    const x=(1+projected.x)*.5,y=(1+projected.y)*.5,r=Math.ceil(scale*2.4)+10
+    focus.set(x,y,w/scale,h/scale)
+    target.scissor.set(Math.floor(x*w)-r,Math.floor(y*h)-r,2*r,2*r)
+    target.scissorTest=true
+    c.w=1
+    renderer.setRenderTarget(target)
+    renderer.render(scene,camera)
+    c.w=0
+    renderer.setRenderTarget(null)
+    renderer.autoClear=false
+    renderer.render(pass,flat)
+    renderer.autoClear=true
   }
   return {resize,print}
 }

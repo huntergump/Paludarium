@@ -26,6 +26,7 @@ import { frogModel } from './world/frogModel'
 import { Octopus, colors } from './world/octopus'
 import { octopusModel } from './world/octopusModel'
 import { LandMap } from './world/land'
+import type { Route } from './world/scramble'
 import { Chameleon } from './world/chameleon'
 import { chameleonModel } from './world/chameleonModel'
 import { perchChallenge } from './perchChallenge'
@@ -34,6 +35,7 @@ import { hideAndSeek } from './seek'
 import { jarPlacement } from './jarPlacement'
 import { autosave, openHabitat } from './persistence'
 
+declare const __HABITAT_ROUTES__:Route[]
 const canvas = document.querySelector('canvas')!
 const clock = new HabitatClock()
 const ui = controls(clock)
@@ -94,7 +96,7 @@ async function start() {
   })
   if(session?.state?.octa)octa.restore(session.state.octa,ui.paused?0:session.elapsed)
   const octopus=octopusModel(octa,uniforms)
-  const landMap=new LandMap(layout.trails)
+  const landMap=new LandMap(layout.trails,__HABITAT_ROUTES__,sight.field)
   const gandalf=new Chameleon(landMap,population,gus,octa)
   if(session?.state?.gandalf)gandalf.restore(session.state.gandalf,ui.paused?0:session.elapsed)
   const chameleon=chameleonModel(gandalf,uniforms)
@@ -121,8 +123,8 @@ async function start() {
     inspect(ray){
       if(ui.playing)return false
       const hit=frog.hit(ray),other=octopus.hit(ray),climber=chameleon.hit(ray)
-      if(climber && (!hit || climber.distance<hit.distance) && (!other || climber.distance<other.distance)
-        && !sight.blocked(ray.ray.origin,climber.point))return 'gandalf'
+        if(climber && (!hit || climber.distance<hit.distance) && (!other || climber.distance<other.distance)
+          && (ui.camera==='gandalf' || !sight.blocked(ray.ray.origin,climber.point)))return 'gandalf'
       if(other && (!hit || other.distance<hit.distance) && !sight.blocked(ray.ray.origin,other.point))return 'octa'
       return !!hit && !sight.blocked(ray.ray.origin,hit.point)
     },
@@ -148,7 +150,7 @@ async function start() {
   })
   const seek=hideAndSeek(octa,ui,view)
   const placement=jarPlacement(octa,ui,view.camera,canvas)
-  const art=printing(renderer,view.camera)
+  const art=printing(renderer,view.camera,uniforms)
 
   let dirty = true, width = 0, height = 0, ratio = 0
   function size() {
@@ -230,6 +232,8 @@ async function start() {
     gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
     octa.update(elapsed,clock.phase==='night'||clock.phase==='dusk')
     gandalf.update(elapsed,clock.day,clock.isNight)
+    const g=gandalf.position
+    uniforms.climber.value.set(g.x,g.y,g.z,0)
     frog.update()
     octopus.update()
     chameleon.update()
@@ -246,7 +250,7 @@ async function start() {
     ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies,gus,octa.jar)
     spray.update(uniforms.time.value,lastBubbles)
     reflect(view.camera)
-    art.print(scene)
+    art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor)
   })
 }
 

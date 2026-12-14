@@ -139,24 +139,28 @@ function coil(){
 
 function paint(uniforms:Uniforms){
   return new ShaderMaterial({
-    side:DoubleSide,uniforms:{...uniforms,mood:{value:new Vector3()},cover:{value:0}},
+    side:DoubleSide,uniforms:{...uniforms,mood:{value:new Vector3()},cover:{value:0},stoneBlend:{value:0}},
     vertexShader:`
       attribute vec3 tint;
       attribute vec4 detail;
       varying vec3 base,p,n,local;
       varying float kind;
+      #include <morphtarget_pars_vertex>
       void main(){
+        vec3 transformed=position,objectNormal=normal;
+        #include <morphtarget_vertex>
+        #include <morphnormal_vertex>
         base=tint;
         kind=detail.x;
-        local=position;
-        p=(modelMatrix*vec4(position,1.)).xyz;
-        n=normalMatrix*normal;
+        local=transformed;
+        p=(modelMatrix*vec4(transformed,1.)).xyz;
+        n=normalMatrix*objectNormal;
         n=vec3(vec4(n,0.)*viewMatrix);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:atmosphere+`
       uniform vec3 sun,mood;
-      uniform float mirrorSide,cover;
+      uniform float mirrorSide,cover,stoneBlend;
       varying vec3 base,p,n,local;
       varying float kind;
       void main(){
@@ -181,6 +185,8 @@ function paint(uniforms:Uniforms){
           }
           float pale=smoothstep(.5,.95,base.r);
           vec3 coverColor=mix(vec3(.51,.301,.156),vec3(.28,.485,.154),cover);
+          coverColor=mix(coverColor,mix(vec3(.22,.32,.34),vec3(.42,.55,.145),
+            smoothstep(.34,.7,grain)),stoneBlend);
           c=mix(c,coverColor*(.44+.6*grain+.59*c.g)+.08*pale,mood.x*.94);
           c=mix(c,vec3(.97,.17,.34)*(.64+.58*c.g)+.16*pale,mood.y*.81);
           c=mix(c,vec3(.77,.31,.09)*(.43+.79*c.g)+.18*pale,mood.z*.73);
@@ -199,7 +205,7 @@ function paint(uniforms:Uniforms){
   })
 }
 
-function mitten(front:number,side:number){
+function mitten(front:number,side:number,flat=false){
   const g=new MeshData()
   oval(g,V(0,.01,0),V(.094,.046,.07),green)
   for(const bank of [-1,1]){
@@ -207,12 +213,14 @@ function mitten(front:number,side:number){
     for(let i=0;i<count;i++){
       const s=i-(count-1)*.5
       const p=Array.from({length:11},(_,j)=>{
+        if(flat)return V(s*(.033+j*.004)+front*j*.009,.009*sin(j*.34)-.009,bank*j*.018)
         const angle=j*.197
         return V(s*(.033+j*.003),.191*(cos(angle)-1),bank*.191*sin(angle))
       })
       sweep(g,p,p.map((_,j)=>.024-j*.00078),8,i===1?green:lime,skin,0)
-      sweep(g,[p[10],p[10].clone().add(V(0,-.035,-bank*.025)),
-        p[10].clone().add(V(0,-.041,-bank*.061))],[.017,.012,.001],7,ivory,detail,0)
+      const nail=p[10]
+      sweep(g,[nail,nail.clone().add(flat?V(front*.012,0,bank*.024):V(0,-.035,-bank*.025)),
+        nail.clone().add(flat?V(front*.022,-.015,bank*.051):V(0,-.041,-bank*.061))],[.017,.012,.001],7,ivory,detail,0)
     }
   }
   return g
@@ -256,6 +264,10 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
   const legs=c.feet.map(foot=>{
     const {side,front}=foot
     const fingers=part(mitten(front,side))
+    const open=mitten(front,side,true).build()
+    fingers.geometry.morphAttributes.position=[open.attributes.position]
+    fingers.geometry.morphAttributes.normal=[open.attributes.normal]
+    fingers.updateMorphTargets()
     const upper=link(.087,green),lower=link(.065,lime)
     const start=new Vector3(),elbow=new Vector3(),wrist=new Vector3(),end=new Vector3()
     const q=new Quaternion()
@@ -274,7 +286,9 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
       lower(elbow,end)
       fingers.position.copy(end)
       fingers.quaternion.copy(foot.rotation).slerp(q.copy(c.gaze).multiply(qTurn),fold)
-      const spread=(foot.radius*1.045+.025)/.191
+      const flat=1-Math.min(1,foot.radius/.155)
+      fingers.morphTargetInfluences![0]=flat*(1-fold)
+      const spread=(foot.radius*1.045+.025)/.191+.87*flat
       fingers.scale.set(1,spread,spread).lerp(wrist.setScalar(.78),fold)
     }
   })
@@ -297,6 +311,7 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
     tail.position.x-=.46
     material.uniforms.mood.value.set(c.camo,c.blush,c.embarrassment/155)
     material.uniforms.cover.value=c.cover
+    material.uniforms.stoneBlend.value=c.stoneBlend
     inverse.copy(c.gaze).invert()
     for(const [i,eye] of eyes.entries()){
       const side=i?1:-1

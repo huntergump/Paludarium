@@ -5,6 +5,8 @@ const range=(from:number,to:number)=>z.number().check(z.gte(from),z.lte(to))
 const component=range(-1.001,1.001)
 const stone=z.tuple([range(-60,60),range(-16,8),component,component,component,component])
 const count=z.int().check(z.gte(0),z.lte(1e9))
+const climb=z.union([z.enum(trailIds),z.custom<`slate-${string}`>(s=>
+  typeof s==='string' && /^slate-[a-z0-9-]{3,64}$/.test(s))])
 
 // Shared by the browser and Node. Only durable habitat state crosses the wire.
 export const snapshot=z.strictObject({
@@ -20,7 +22,7 @@ export const snapshot=z.strictObject({
   settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
   stones:z.array(stone).check(z.length(6)),
   gandalf:z.optional(z.strictObject({
-    trail:z.optional(z.enum(trailIds)),perch:range(0,37),left:z.boolean(),hunger:range(0,100),embarrassment:range(0,100),
+    trail:z.optional(climb),perch:range(0,37),left:z.boolean(),hunger:range(0,100),embarrassment:range(0,100),
     unseen:range(0,1e9),best:range(0,1e9),leaf:range(0,20),
     day:z.int().check(z.gte(1)),today:count,meals:count,record:count,gusRecord:count,
     wins:count,gusWins:count,clears:count,attempts:count,

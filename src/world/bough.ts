@@ -3,6 +3,8 @@ import type { Limb } from './habitat.ts'
 
 export interface BranchFrame {
   frame(distance:number,center:Vector3,rotation?:Quaternion):number
+  readonly onTraverse?:boolean
+  plant?(point:Vector3,rotation:Quaternion,r:number,side:number):void
 }
 export class Bough {
   private wood:Limb
@@ -73,6 +75,12 @@ export class Grip {
   private transfer=1
   private planted=new Vector3()
   private wrist=new Quaternion()
+  private takeoff=new Vector3()
+  private hinge=new Quaternion()
+  private lastPoint=new Vector3()
+  private lastRotation=new Quaternion()
+  private lateral=0
+  private lastRadius=0
   distance=0
   radius=0
   lift=0
@@ -96,31 +104,56 @@ export class Grip {
     }
   }
   update(wood:BranchFrame,at:number,turn:number,stride:number,dt:number){
+    this.lastPoint.copy(this.point)
+    this.lastRotation.copy(this.rotation)
     const phase=Math.floor(stride+(this.side===this.front?0:.5))
     const goal=at+(this.front*.51+this.side*.091)*Math.cos(turn)+this.side*.12*Math.sin(turn)
     if(this.last<0 || !dt){
       this.distance=this.from=this.to=goal
       this.last=phase
       this.phase=this.transfer=1
+      this.lateral=this.side*Math.cos(turn)
     }
     if(this.phase===1 && (phase!==this.last || Math.abs(goal-this.to)>.36)){
       this.last=phase
       this.from=this.distance
       this.to=goal
       this.phase=0
+      this.lateral=this.side*Math.cos(turn)
+      this.takeoff.copy(this.point)
+      this.hinge.copy(this.rotation)
+      this.lastRadius=this.radius
     }
     this.phase=Math.min(1,this.phase+dt*4.7)
     this.distance=MathUtils.lerp(this.from,this.to,MathUtils.smoothstep(this.phase,0,1))
     this.lift=.133*Math.sin(Math.PI*this.phase)
-    this.radius=wood.frame(this.distance,this.point,this.rotation)
-    this.normal.set(0,this.radius+.022+this.lift,0).applyQuaternion(this.rotation)
+    // On irregular stone interpolate between planted world positions.
+    // Sampling the nearest triangle mid-step can snap a wrist over a lip.
+    const walking=wood.onTraverse
+    this.radius=wood.frame(walking?this.to:this.distance,this.point,this.rotation)
+    this.normal.set(0,this.radius+.022+(walking?0:this.lift),0).applyQuaternion(this.rotation)
     this.point.add(this.normal)
+    if(walking){
+      wood.plant?.(this.point,this.rotation,this.radius,this.lateral)
+      if(this.phase<1){
+        const t=MathUtils.smoothstep(this.phase,0,1)
+        this.point.lerp(this.takeoff,1-t)
+        this.rotation.slerp(this.hinge,1-t)
+        this.radius=MathUtils.lerp(this.lastRadius,this.radius,t)
+        this.point.add(this.normal.set(0,this.lift,0).applyQuaternion(this.rotation))
+      }
+    }
     if(this.transfer<1){
       this.transfer=Math.min(1,this.transfer+dt*4.7)
       const t=MathUtils.smoothstep(this.transfer,0,1)
       this.point.lerp(this.planted,1-t)
       this.rotation.slerp(this.wrist,1-t)
       this.point.add(this.normal.set(0,.07*Math.sin(Math.PI*t),0).applyQuaternion(this.rotation))
+    }
+    if(dt){
+      const distance=this.lastPoint.distanceTo(this.point)
+      if(distance>4.9*dt)this.point.lerp(this.lastPoint,1-4.9*dt/distance)
+      this.rotation.copy(this.lastRotation.rotateTowards(this.rotation,dt*9))
     }
   }
 }

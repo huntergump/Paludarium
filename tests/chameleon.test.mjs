@@ -6,11 +6,14 @@ import { Chameleon } from '../src/world/chameleon.ts'
 import { chameleonModel } from '../src/world/chameleonModel.ts'
 import { randomSource } from '../src/world/habitat.ts'
 import { makeUniforms } from '../src/world/space.ts'
-import { layout, make } from './residents.mjs'
+import { survey } from '../src/world/scramble.ts'
+import { layout, make, sight } from './residents.mjs'
+
+const land=new LandMap(layout.trails,survey(layout),sight.field)
 
 function family(seed=7){
   const all=make(seed)
-  const c=new Chameleon(new LandMap(layout.trails),all.flies,all.gus,all.o,randomSource(seed+777))
+  const c=new Chameleon(land,all.flies,all.gus,all.o,randomSource(seed+777))
   return {...all,c}
 }
 
@@ -80,17 +83,19 @@ test('Gandalf can cross both ways and climb the four crowns without snapping bet
   assert.equal(c.clears,stops.length)
 })
 
-test('without a challenge Gandalf ventures away from the cove and returns to hunt',()=>{
+test('without a challenge Gandalf visits stone, explores the wider habitat and returns to hunt',()=>{
   const {c,gus,o}=family(22)
   o.act='sleep'
   gus.position.y=-3
-  let explored=false
-  for(let i=0;i<6600;i++){
+  let explored=false,climbed=false
+  // Allow both a rock outing and the following canopy or long-distance trip.
+  for(let i=0;i<10000;i++){
     c.update(.05,1)
+    if(c.stoneBlend>.95)climbed=true
     if(c.position.y>14 || Math.abs(c.position.x)>22)explored=true
-    if(explored && c.branch.trail==='cove')break
+    if(climbed && explored && c.branch.trail==='cove')break
   }
-  assert.ok(explored)
+  assert.ok(climbed && explored)
   assert.equal(c.branch.trail,'cove')
   assert.equal(c.attempts,0)
 })
@@ -108,6 +113,87 @@ test('saved climbs resume on the same limb and old saves still use the cove',()=
   twin.restore(legacy,0)
   assert.equal(twin.branch.trail,'cove')
   assert.equal(twin.distance,legacy.perch)
+})
+
+test('Gandalf can leave the branches, climb the falls and rejoin the canopy in both directions',()=>{
+  const {c,gus,o}=family()
+  gus.position.y=-3
+  o.act='sleep'
+  const feet=c.feet.map(f=>f.point.clone()),head=c.position.clone()
+  const names=['Lily ledge','Falls wall','Mist shelf','Falls crown','Mist shelf','Falls wall','Lily ledge','Fern bend']
+  let riding=false,planted=0
+  for(const name of names){
+    const index=land.perches.findIndex(p=>p.name===name)
+    assert.ok(c.start(index),name)
+    for(let i=0;i<1800 && c.challenge>=0;i++){
+      c.update(.05,1)
+      assert.ok(c.position.distanceTo(head)<.18,c.branch.trail)
+      head.copy(c.position)
+      c.feet.forEach((f,j)=>{
+        assert.ok(f.point.distanceTo(feet[j])<.26,c.branch.trail)
+        if(c.stoneBlend>.95 && f.point.distanceTo(feet[j])<1e-6)planted++
+        feet[j].copy(f.point)
+      })
+      if(!riding && c.branch.onTraverse && c.stoneBlend>.9){
+        const snap=c.snapshot()
+        const twin=family().c
+        twin.restore(snap,0)
+        assert.equal(twin.branch.trail,c.branch.trail)
+        assert.equal(twin.distance,c.distance)
+        assert.ok(twin.position.distanceTo(c.position)<.08)
+        riding=true
+      }
+    }
+    assert.equal(c.branch.trail,land.perches[index].trail)
+    assert.equal(c.distance,land.perches[index].at)
+  }
+  assert.equal(c.clears,names.length)
+  assert.ok(riding && planted>160)
+})
+
+test('rock perches support all four feet in either direction and respect climbing limits',()=>{
+  const {c}=family(),before=c.snapshot()
+  const stops=land.perches.slice(perches.length)
+  assert.ok(stops.length>=15)
+  for(const stop of stops){
+    assert.equal(land.plan(perches[1],stop,{...c.branch.limits,rock:false}),undefined)
+    for(const left of [true,false]){
+      c.restore({...before,trail:stop.trail,perch:stop.at,left},0)
+      assert.equal(c.stoneBlend,1)
+      for(const f of c.feet){
+        const gap=sight.field.distance(f.point)
+        assert.ok(gap>.01 && gap<.05,stop.name)
+      }
+    }
+  }
+  for(const a of land.perches)for(const b of land.perches){
+    const trip=land.plan(a,b,c.branch.limits)
+    assert.ok(trip,a.name+' to '+b.name)
+    let prev=land.point(a,new Vector3())
+    for(const leg of trip.legs){
+      const path=land.limbs.get(leg.trail),p=new Vector3()
+      path.frame(leg.from,p)
+      assert.ok(prev.distanceTo(p)<1e-4,leg.trail)
+      path.frame(leg.to,prev)
+    }
+    assert.ok(prev.distanceTo(land.point(b,new Vector3()))<1e-4)
+  }
+})
+
+test('all sampled rock approaches give the head and torso clearance above water',()=>{
+  const {c}=family(),pose=c.rotation.clone(),p=new Vector3(),v=new Vector3()
+  for(const [id,limb] of land.limbs){
+    if(!id.startsWith('slate-'))continue
+    for(let at=0;at<limb.length;at+=.06){
+      const r=limb.frame(at,p,pose)
+      p.add(v.set(0,r+.44,0).applyQuaternion(pose))
+      assert.ok(p.y>.4 && sight.field.distance(p)>.37,id)
+      for(const side of [-1,1]){
+        v.set(.64*side,0,0).applyQuaternion(pose).add(p)
+        assert.ok(v.y>.31 && sight.field.distance(v,.42)>.20,id)
+      }
+    }
+  }
 })
 
 test('Gus needs a sustained view to spot Gandalf and end a challenge',()=>{

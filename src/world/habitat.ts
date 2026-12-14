@@ -290,12 +290,12 @@ export function habitat() {
   rock(-9.68,-6.73,.34,1.54,2.83,2.16,.33)
   // Feet, flies, sight and rendering use the same wood, including the
   // dip just above the pool where Octa can reach the lower fork.
-  const trails=climbingWood(wood,plant)
+  const {trails,supports}=climbingWood(wood,plant)
   wood([-1.57,.91,3.3,.11],[-2.18,1.08,3.02,.068],[-2.89,1.18,3.09,.018])
   wood([4.43,2.21,3.12,.16],[4.24,2.57,2.52,.12],[3.55,3.12,1.77,.03])
   plant('lotus',-2.3,1.07,3.02,.54)
   plant('fern',4.16,2.53,2.4,.85)
   plant('vine',5.78,2.45,2.92,1.55)
-  return {rocks,limbs,plants,trails}
+  return {rocks,limbs,plants,trails,supports}
 }
 export type Habitat = ReturnType<typeof habitat>

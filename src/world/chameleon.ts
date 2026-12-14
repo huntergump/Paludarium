@@ -66,6 +66,7 @@ export class Chameleon {
   private drift=0
   private outcomeUntil=0
   get distance(){return this.branch.at}
+  stoneBlend=0
   get facingAlongBranch(){return Math.cos(this.turn)}
   time=0
   speed=0
@@ -113,7 +114,8 @@ export class Chameleon {
     if(this.challenge>=0)return this.frozen?'Holding still':this.risk?'Being watched':'Sneaking along'
     if(this.outcome)return this.outcome
     if(this.blush>.38)return 'Blushing'
-    if(this.speed>.04)return 'Swaying along'
+    if(this.speed>.04)return this.stoneBlend>.5?'Climbing slate':'Swaying along'
+    if(this.stoneBlend>.5)return this.camo>.74?'Blending into stone':'Resting on slate'
     if(this.camo>.74)return 'Blending in'
     return 'Watching for flies'
   }
@@ -184,10 +186,11 @@ export class Chameleon {
     this.blushFor(23,this.embarrassment>45?'Oh, dear.':'Who, me?')
   }
   nearby(p:Foothold){
-    return p.trail===this.branch.trail && Math.abs(p.at-this.distance)<1.8
+    return p.trail===this.branch.trail ? Math.abs(p.at-this.distance)<1.8
+      :this.branch.map.point(p,this.offset).distanceTo(this.position)<.8
   }
   start(index:number){
-    const p=perches[index]
+    const p=this.branch.map.perches[index]
     if(!p || this.leaf || this.hunting || this.beingTeased || this.challenge>=0 || this.nearby(p))return false
     if(!this.branch.go(p))return false
     this.challenge=index
@@ -281,15 +284,17 @@ export class Chameleon {
 
   private plan(){
     if(this.branch.moving || this.hunting || this.leaf || this.octa.teasing || this.time<this.nextWalk)return
-    const map=this.branch.map
+    const map=this.branch.map,perches=map.perches
     const pick=<T>(items:T[])=>items[Math.floor(this.random()*items.length)]
     if(this.time>=this.nextExcursion){
       // Excursions alternate between exploring and coming back to hunt
       // over the pool. A sighting can still cut a trip short.
       const home=this.excursion++%2===1
+      const rock=this.excursion%4===1 && perches.some(p=>p.trail.startsWith('slate-'))
       const tall=this.embarrassment>44 || this.random()<.5
       const choices=perches.filter(p=>{
         if(home)return p.trail==='cove'
+        if(rock)return p.trail.startsWith('slate-') && !this.nearby(p)
         const point=map.point(p,this.offset)
         return !this.nearby(p) && (tall?point.y>14:Math.abs(point.x)>22)
       })
@@ -338,7 +343,8 @@ export class Chameleon {
       const trail=this.branch.trail
       const shift=this.branch.advance(dt*effort)
       if(this.branch.trail!==trail){
-        for(const foot of this.feet)foot.rebase(shift,Math.sign(this.branch.gap)!==this.sign)
+        const changing=trail.startsWith('slate-') || this.branch.trail.startsWith('slate-')
+        for(const foot of this.feet)foot.rebase(shift,changing || Math.sign(this.branch.gap)!==this.sign)
       }
     }
     this.stride+=Math.abs(step)*2.48+Math.abs(pivot)*1.34
@@ -387,6 +393,8 @@ export class Chameleon {
 
   private pose(dt:number){
     const r=this.branch.frame(this.distance,this.position,this.rotation)
+    const stone=this.branch.onTraverse?1-smooth(r,0,.155):0
+    this.stoneBlend=dt?damp(this.stoneBlend,stone,3.5,dt):stone
     this.rotation.multiply(this.aim.setFromAxisAngle(up,this.turn))
     this.drift=.042*Math.sin(this.time*6.3)*this.speed
     this.offset.set(this.drift,r+.44+.012*Math.sin(this.time*2.7)-this.tuck*.14,.016*Math.sin(this.time*1.3))

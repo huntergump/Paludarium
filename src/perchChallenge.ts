@@ -1,6 +1,6 @@
 import { MathUtils, Vector3, type Camera } from 'three'
 import type { controls } from './controls'
-import { perches, type Foothold } from './world/land'
+import type { Foothold } from './world/land'
 import type { Chameleon } from './world/chameleon'
 
 function duration(t:number){
@@ -18,23 +18,49 @@ export function perchChallenge(c:Chameleon,ui:ReturnType<typeof controls>){
   const focus=new Vector3(),target=new Vector3(),screen=new Vector3()
   let selected=1
   const map=c.branch.map,chart=document.querySelector<SVGSVGElement>('#climb-map')!
-  const xy=(v:Vector3)=>[130+v.x*2.21,49-v.y*2.34]
+  const perches=map.perches
+  const xy=(v:Vector3)=>[130+v.x*2.21,71-v.y*3.48+(v.z-2)*.54]
   const dots=perches.map(p=>xy(map.point(p,target)))
+  // Keep neighbouring shelf and branch stops individually selectable
+  // when a deep route projects almost directly behind a front one.
+  const sites=dots.map(p=>[...p])
+  for(let pass=0;pass<6;pass++)for(const [i,a] of dots.entries()){
+    if(!perches[i].trail.startsWith('slate-'))continue
+    for(const b of dots){
+      const dx=a[0]-b[0],dy=a[1]-b[1],d=Math.hypot(dx,dy)
+      if(d>0 && d<7.5){
+        a[0]+=dx*(7.5-d)/d
+        a[1]=MathUtils.clamp(a[1]+dy*(7.5-d)/d,5,73)
+      }
+    }
+  }
   const order=perches.map((_,i)=>i).sort((a,b)=>dots[a][0]-dots[b][0])
-  for(const limb of map.limbs.values()){
+  for(const [id,limb] of map.limbs){
     const line=document.createElementNS(chart.namespaceURI,'polyline'),points=[]
     for(let at=0;at<limb.length+.25;at+=.25){
-      limb.frame(at,target)
+      limb.frame(Math.min(at,limb.length),target)
       points.push(xy(target).join(','))
     }
     line.setAttribute('points',points.join(' '))
+    if(id.startsWith('slate-'))line.classList.add('stone')
     get('climb-branches').append(line)
   }
-  for(const [x,y] of dots){
+  for(const [i,[x,y]] of dots.entries()){
+    const stone=perches[i].trail.startsWith('slate-')
+    if(x!==sites[i][0] || y!==sites[i][1]){
+      const stem=document.createElementNS(chart.namespaceURI,'polyline')
+      stem.setAttribute('points',[sites[i],dots[i]].join(' '))
+      stem.classList.add('stone')
+      get('climb-branches').append(stem)
+    }
     const dot=document.createElementNS(chart.namespaceURI,'circle')
     dot.setAttribute('cx',String(x))
     dot.setAttribute('cy',String(y))
-    dot.setAttribute('r','1.95')
+    dot.setAttribute('r',stone?'2.8':'1.95')
+    const title=document.createElementNS(chart.namespaceURI,'title')
+    title.textContent=perches[i].name
+    dot.append(title)
+    if(stone)dot.classList.add('stone')
     get('climb-stops').append(dot)
   }
   const here=get('climb-location'),there=get('climb-target'),route=get('climb-route')
@@ -53,6 +79,7 @@ export function perchChallenge(c:Chameleon,ui:ReturnType<typeof controls>){
         points.push(xy(target).join(','))
       }
     }
+    points.push(dots[index].join(','))
     route.setAttribute('points',points.join(' '))
   }
   chart.onclick=event=>{
@@ -79,7 +106,7 @@ export function perchChallenge(c:Chameleon,ui:ReturnType<typeof controls>){
   stop.onclick=()=>c.cancel()
 
   // A long trip may span several screens. Follow the next stretch of
-  // real wood, converging on the destination as it comes into view.
+  // the route, converging on the destination as it comes into view.
   function frame(w:number,h:number){
     if(ui.camera!=='gandalf')return 5
     focus.copy(c.position)
@@ -113,7 +140,8 @@ export function perchChallenge(c:Chameleon,ui:ReturnType<typeof controls>){
     scores.forEach((cell,i)=>label(cell,String(values[i])))
     if(!active && c.nearby(perches[selected]))cycle(1)
     drawRoute(active?c.challenge:selected)
-    const [x,y]=xy(map.point(c.branch,target))
+    const perch=perches.findIndex(p=>p.trail===c.branch.trail && Math.abs(p.at-c.distance)<.01)
+    const [x,y]=perch<0?xy(map.point(c.branch,target)):dots[perch]
     here.setAttribute('transform','translate('+x+' '+y+')')
     there.setAttribute('transform','translate('+dots[active?c.challenge:selected].join(' ')+')')
     chart.classList.toggle('travelling',active)

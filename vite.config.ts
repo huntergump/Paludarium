@@ -1,5 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import type { PGlite } from '@electric-sql/pglite'
+import { habitat } from './src/world/habitat.ts'
+import { survey } from './src/world/scramble.ts'
 
 // Vite can configure a replacement server before closing the old one.
 // Share a single writer across hot restarts and await the final checkpoint.
@@ -9,6 +11,7 @@ let store:DevelopmentStore|undefined
 
 // Keep the engine cached when the habitat and its shaders change.
 export default defineConfig({
+  define:{__HABITAT_ROUTES__:JSON.stringify(survey(habitat()))},
   server:{
     fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/tmp/**']},
     watch:{ignored:['**/tmp/**']},

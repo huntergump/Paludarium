@@ -81,6 +81,9 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   const climb={...gandalf,trail:'orchid',perch:17.1}
   assert.deepEqual(await (await put(cookie,3,{...state,gus,octa,gandalf:climb})).json(),{revision:4})
   assert.deepEqual((await (await get(cookie)).json()).state.gandalf,climb)
+  const stone={...gandalf,trail:'slate-spray-208-lily-ledge',perch:2.37}
+  assert.deepEqual(await (await put(cookie,4,{...state,gus,octa,gandalf:stone})).json(),{revision:5})
+  assert.deepEqual((await (await get(cookie)).json()).state.gandalf,stone)
   assert.equal((await (await get('')).json()).state,null)
   const { rows } = await db.query("SELECT to_regclass('public.habitats') AS wrong, owner_hash FROM paludarium.habitats")
   assert.equal(rows.length,1)
