@@ -1,0 +1,157 @@
+import { ambience } from './sound'
+
+import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
+import type { Snapshot } from './save'
+
+export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'
+
+export function controls(clock:HabitatClock) {
+  const get = <T extends HTMLElement>(selector:string) => document.querySelector<T>(selector)!
+  const panel = get('#panel')
+  const settings = get('#settings')
+  const expand = get('#expand')
+  const motion = get<HTMLInputElement>('#motion')
+  const bubbles = get<HTMLInputElement>('#bubbles')
+  const paths = get<HTMLInputElement>('#paths')
+  const pause = get<HTMLInputElement>('#pause')
+  const sound = get<HTMLButtonElement>('#sound')
+  const mix=ambience(sound,pause)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    motion.checked = false
+    pause.checked = true
+  }
+  const all=(attr:string)=>document.querySelectorAll<HTMLButtonElement>('[data-'+attr+']')
+  const following=()=>camera==='amber'||camera==='coral'
+  let camera:CameraMode='habitat', revision=0, idle:number
+  const state = {
+    get camera(){return camera},
+    get revision(){return revision},
+    get motion() { return motion.checked },
+    get paused() { return pause.checked },
+    get bubbles() { return bubbles.checked },
+    get paths() { return paths.checked },
+    snapshot():Snapshot['settings']{
+      return {motion:motion.checked,bubbles:bubbles.checked,paused:pause.checked}
+    },
+    restore(saved:Snapshot['settings']){
+      motion.checked=saved.motion
+      pause.checked=saved.paused
+      bubbles.checked=saved.bubbles
+      readClock(true)
+    },
+    select,readClock,mix,
+    seekCover: (_index:number)=>false,
+  }
+
+  function active(attr:string,value:string){
+    all(attr).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===value)))
+  }
+  function select(value:CameraMode){
+    camera=value
+    revision++
+    active('view',camera)
+    for(const button of all('view')){
+      if(button.dataset.view==='amber'||button.dataset.view==='coral')
+        button.textContent=button.dataset.view===camera?'Stop following':'Follow'
+    }
+    if(camera==='ambient')toggle(false)
+    wake()
+  }
+  all('view').forEach(button=>button.onclick=()=>{
+    const view=button.dataset.view as CameraMode
+    select(following() && view===camera?'manual':view)
+  })
+  get('#reset').onclick=()=>select('habitat')
+  all('section').forEach(button=>button.onclick=()=>{
+    const section=button.dataset.section!
+    active('section',section)
+    for(const name of ['camera','world','swim'])get('#'+name).hidden=section!==name
+    panel.scrollTop=0
+  })
+  paths.onchange=()=>{
+    get('#probes').hidden=!paths.checked
+    get('#feedback').textContent=''
+    if(!paths.checked && following())select('aquarium')
+  }
+  all('hide').forEach(button=>button.onclick=()=>{
+    const ok=state.seekCover(Number(button.dataset.hide))
+    get('#feedback').textContent=ok?'':'No reachable cover right now. Try again when the other swimmer moves.'
+  })
+  let previous=''
+  function readClock(force=false){
+    const conditions=clock.rain>.05?'Rain':clock.mist>.05?'Mist':'Clear'
+    const key=[clock.time,clock.day,clock.mode,clock.phase,conditions,clock.weather].join('/')
+    if(!force && key===previous)return
+    previous=key
+    active('light',clock.phase)
+    active('clock',clock.mode)
+    active('weather',clock.weather)
+    get('#time').textContent='Day '+clock.day+' · '+clock.time
+    get('#conditions').textContent=conditions
+    get('#clock-guide').textContent={
+      cycle:'One day lasts 12 minutes. Choose a light preset below to hold that time.',
+      fixed:'The light stays at this time. Select Cycle to resume the day.',
+      local:'Light follows the clock on this device, with dawn at 06:00 and dusk at 18:00.',
+    }[clock.mode]
+  }
+  all('clock').forEach(b=>b.onclick=()=>{clock.sync(b.dataset.clock as ClockMode);readClock()})
+  all('light').forEach(b=>b.onclick=()=>{clock.fix(b.dataset.light as Light);readClock()})
+  all('weather').forEach(b=>b.onclick=()=>{clock.weather=b.dataset.weather as Weather;clock.update(0);readClock()})
+
+  function toggle(open:boolean) {
+    panel.hidden = !open
+    wake()
+    settings.setAttribute('aria-expanded',String(open))
+  }
+  settings.onclick = () => toggle(panel.hidden)
+  get('#close').onclick = () => { toggle(false); settings.focus() }
+  document.addEventListener('pointerdown', e=>{
+    if (!panel.contains(e.target as Node) && !settings.contains(e.target as Node)) toggle(false)
+  })
+  function wake() {
+    document.body.classList.remove('quiet')
+    clearTimeout(idle)
+    if (document.fullscreenElement || camera==='ambient') {
+      idle = window.setTimeout(()=>{
+        if (panel.hidden) document.body.classList.add('quiet')
+      },2700)
+    }
+  }
+  document.addEventListener('fullscreenchange',()=>{
+    const full = !!document.fullscreenElement
+    const label = full ? 'Exit fullscreen' : 'Enter fullscreen'
+    expand.setAttribute('aria-label',label)
+    expand.title = label+' (F)'
+    expand.setAttribute('aria-pressed',String(full))
+    wake()
+  })
+  if (!document.fullscreenEnabled) expand.hidden = true
+  expand.onclick = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void document.documentElement.requestFullscreen()
+  }
+  document.addEventListener('pointermove',wake)
+  document.addEventListener('pointerdown',wake)
+  document.addEventListener('focusin',wake)
+  document.addEventListener('keydown', e=>{
+    wake()
+    if (e.key==='Escape' && !panel.hidden) {
+      toggle(false)
+      settings.focus()
+    }else if(e.key==='Escape' && (camera==='ambient'||following()))select('habitat')
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+    if (e.key.toLowerCase()==='f' && document.fullscreenEnabled) expand.click()
+    if (e.key.toLowerCase()==='m') sound.click()
+    if (e.key.toLowerCase()==='p') paths.click()
+    if (e.key==='1')select('habitat')
+    if (e.key==='2')select('aquarium')
+    if (e.key==='3')select('ambient')
+    if (e.code==='Space' && !document.activeElement?.matches('button, input')) {
+      e.preventDefault()
+      pause.click()
+    }
+  })
+  select('habitat')
+  readClock(true)
+  return state
+}

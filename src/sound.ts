@@ -1,0 +1,181 @@
+import type { PerspectiveCamera, Vector4 } from 'three'
+import { ListenerView, type FlyingSource } from './world/acoustics.ts'
+
+// Local stereo water ambience. A broad, soft wash sits behind the more
+// directional splash of drops hitting the pool at the left bank.
+function waterfall(context: BaseAudioContext) {
+  const rate = 24000
+  const buffer = context.createBuffer(2, 19*rate, rate)
+  for (let channel=0;channel<2;channel++) {
+    const data = buffer.getChannelData(channel)
+    let deep = 0, spray = 0, bass = 0
+    for (let i = 0;i<data.length;i++) {
+      const white = Math.random()*2-1
+      deep += .035*(white-deep)
+      bass += .012*(deep-bass)
+      spray += .32*(white-spray)
+      data[i] = (deep-bass)*.32 + (spray-deep)*.047
+    }
+    for (let t=0; t<buffer.duration; t+=.003+Math.random()*.032) {
+      const start = Math.floor(t*rate)
+      const pitch = 360 + 1650*Math.random()**2
+      const volume = (.004+.046*Math.random()**6)*(channel===0?1:.75)
+      const decay = 60+Math.random()*92
+      for (let i=0;i<rate*.09;i++) {
+        const s = i/rate
+        const envelope = Math.min(1,s*900)*Math.exp(-s*decay)
+        data[(i+start)%data.length] += volume*envelope*Math.sin(pitch*2*Math.PI*s*(1+2.9*s))
+      }
+    }
+  }
+  return buffer
+}
+
+// Independent stereo noise beds. Filtered gusts sit below the higher,
+// grainier patter on the canopy. Playback speeds drift independently.
+function texture(context:BaseAudioContext,seconds:number,rain:boolean){
+  const rate=24000
+  const buffer=context.createBuffer(2,seconds*rate,rate)
+  for(let c=0;c<2;c++){
+    const samples=buffer.getChannelData(c)
+    let low=0,mid=0,drop=0
+    for(let i=0;i<samples.length;i++){
+      const noise=Math.random()*2-1
+      low+=.012*(noise-low)
+      mid+=(rain?.64:.069)*(noise-mid)
+      if(rain && Math.random()<.006)drop=Math.random()**3
+      drop*=.974
+      samples[i]=(mid-low)*(rain?.058+drop*.29:.069)
+    }
+  }
+  return buffer
+}
+
+export function soundscape(ctx:BaseAudioContext){
+  const master=ctx.createGain()
+  master.gain.value=0
+  master.connect(ctx.destination)
+  const filter=ctx.createBiquadFilter()
+  filter.type='lowpass'
+  filter.frequency.value=16000
+  filter.Q.value=-3
+  filter.connect(master)
+  const ear=new ListenerView()
+  function channel(){
+    const volume=ctx.createGain(),stereo=ctx.createStereoPanner()
+    volume.gain.value=0
+    volume.connect(stereo).connect(filter)
+    return {volume,pan:stereo.pan}
+  }
+  function loop(buffer:AudioBuffer,offset=0){
+    const bus=channel()
+    const source=ctx.createBufferSource()
+    source.buffer=buffer
+    source.loop=true
+    source.connect(bus.volume)
+    source.start(0,offset)
+    return {...bus,speed:source.playbackRate}
+  }
+  // Share one buffer, with staggered offsets so each drop has its own spray.
+  const water=waterfall(ctx)
+  const drops=ear.drops.map((drop,i)=>({
+    drop, ...loop(water,i*water.duration/ear.drops.length),
+  }))
+  const forest=loop(texture(ctx,13,false))
+  const shower=loop(texture(ctx,11,true))
+  const wings=channel()
+  const tone=ctx.createOscillator()
+  tone.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(8),
+    new Float32Array([0,.42,.58,.29,.15,.085,.044,.02])))
+  tone.connect(wings.volume)
+  tone.start()
+
+  // A short phrase at a random bearing, followed by a stretch of quiet.
+  // Sparse descending whistles give way to quick cricket pulses at night.
+  function call(night:boolean,level:number){
+    const voice=ctx.createOscillator(),env=ctx.createGain(),pan=ctx.createStereoPanner()
+    pan.pan.value=Math.random()*1.68-.84
+    voice.connect(env).connect(pan).connect(filter)
+    const pitch=night?3100+Math.random()*930:1280+Math.random()*1030
+    const notes=night?5+Math.floor(Math.random()*7):2+Math.floor(Math.random()*3)
+    let at=ctx.currentTime+.03
+    env.gain.value=0
+    voice.start(at)
+    for(let n=0;n<notes;n++){
+      const length=night?.028+Math.random()*.012:.09+Math.random()*.093
+      const freq=pitch*(night?1:.87+.25*Math.random())
+      voice.frequency.setValueAtTime(freq,at)
+      voice.frequency.exponentialRampToValueAtTime(freq*(night?1.03:1.17),at+length*.31)
+      voice.frequency.exponentialRampToValueAtTime(freq*(night?.98:.86),at+length)
+      env.gain.setValueAtTime(0,at)
+      env.gain.linearRampToValueAtTime(level*(night?.0016:.0036)*(.67+Math.random()*.33),at+length*.26)
+      env.gain.linearRampToValueAtTime(0,at+length)
+      at+=length+(night?.035:.084+Math.random()*.095)
+    }
+    voice.stop(at)
+    voice.onended=()=>{voice.disconnect();env.disconnect();pan.disconnect()}
+  }
+  let nextCall=ctx.currentTime+3+Math.random()*8, nextMix=-1
+  function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[]){
+    const t=ctx.currentTime
+    if(t<nextMix)return
+    nextMix=t+.03
+    ear.update(camera,flies)
+    const set=(param:AudioParam,value:number,lag=.11)=>param.setTargetAtTime(value,t,lag)
+    const depth=ear.underwater
+    set(filter.frequency,16000*(1-depth)**3+540)
+    for(const {drop,volume,pan,speed} of drops){
+      set(volume.gain,drop.gain*(1-depth*.44))
+      set(pan,drop.pan*.84)
+      set(speed,1+(1-drop.strength)*.24+.015*Math.sin(t*.28)+.009*Math.sin(t*.69),.3)
+    }
+    const wind=.43+.12*Math.sin(t*.191)+.08*Math.sin(t*.413+.93)
+    set(forest.volume.gain,wind*(1-.33*sky.w)*(1-.7*depth))
+    set(forest.pan,.31*Math.sin(.094*t))
+    set(forest.speed,.9+wind*.19)
+    set(shower.volume.gain,rain*(.78+.24*wind)*(1-depth*.67))
+    set(shower.speed,1+.031*Math.sin(t*.41))
+    set(wings.volume.gain,ear.buzz*.006,.044)
+    set(wings.pan,ear.buzzPan,.055)
+    set(tone.frequency,ear.pitch+4.8*Math.sin(t*34)+2.7*Math.sin(t*63),.025)
+    if(t>=nextCall){
+      const night=sky.w>.45
+      const level=(1-rain*.88)*(1-depth)
+      if(level>.12)call(night,level)
+      nextCall=t+(night?1.4+Math.random()**2*9:5+Math.random()**2*21)
+    }
+  }
+  return {master,update}
+}
+
+export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
+  let audio: AudioContext | undefined
+  let mixer:ReturnType<typeof soundscape> | undefined
+  let enabled = false
+  let stopTimer: number
+  function sync() {
+    if (!audio || !mixer) return
+    clearTimeout(stopTimer)
+    const play = enabled && !document.hidden && !pause.checked
+    if (play) void audio.resume()
+    mixer.master.gain.setTargetAtTime(play ? .62 : 0,audio.currentTime,play ? .24 : .08)
+    if (!play) stopTimer = window.setTimeout(()=>void audio?.suspend(),480)
+  }
+  button.onclick = () => {
+    if (!audio) {
+      audio = new AudioContext()
+      mixer = soundscape(audio)
+    }
+    enabled = !enabled
+    const label = enabled ? 'Mute sound' : 'Turn on sound'
+    button.setAttribute('aria-label',label)
+    button.setAttribute('aria-pressed',String(enabled))
+    button.title = label+' (M)'
+    sync()
+  }
+  document.addEventListener('visibilitychange',sync)
+  pause.addEventListener('change',sync)
+  return (camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[])=>{
+    if(enabled && !document.hidden && !pause.checked)mixer?.update(camera,sky,rain,flies)
+  }
+}

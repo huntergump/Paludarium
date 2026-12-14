@@ -1,0 +1,88 @@
+import { snapshot, type Snapshot } from './save'
+
+const path='/api/habitat'
+const key='paludarium.v1'
+type Session={local:boolean,revision:number,state:Snapshot|null,elapsed:number}
+
+function status(message:string){
+  document.querySelector('#save-status')!.textContent=message
+}
+
+function localSession():Session{
+  const raw=localStorage.getItem(key)
+  if(!raw)return {local:true,revision:0,state:null,elapsed:0}
+  const {state,revision,savedAt}=JSON.parse(raw)
+  return {local:true,revision,state:snapshot.parse(state),elapsed:Math.max(0,(Date.now()-savedAt)/1000)}
+}
+
+export async function openHabitat():Promise<Session|undefined>{
+  try{
+    if(import.meta.env.DEV)return localSession()
+    const response=await fetch(path,{signal:AbortSignal.timeout(6000),cache:'no-store'})
+    if(!response.ok)throw new Error()
+    // Vite's static preview serves index.html for unknown routes.
+    if(response.headers.get('Content-Type')?.includes('text/html'))return localSession()
+    const {state,revision,elapsed}=await response.json()
+    return {local:false,revision,elapsed,state:state===null?null:snapshot.parse(state)}
+  }catch{
+    // A failed load must never result in overwriting a good save with defaults.
+    status('Your habitat could not be loaded. Saving is off until you reload.')
+  }
+}
+
+// Ignore normal clock progression and the automatic camera tour when
+// checking for edits. Include their precise values whenever we do save.
+function signature(state:Snapshot){
+  const {clock,camera,settings,stones}=state
+  return JSON.stringify([settings,stones,clock.mode,clock.weather,
+    clock.mode==='fixed'?clock.hour:null,camera.mode==='manual'?camera:camera.mode])
+}
+
+export function autosave(session:Session,read:()=>Snapshot){
+  let previous=signature(read())
+  let busy=false,queued=false,conflict=false,retryAt=0
+  async function flush(leaving=false){
+    if(conflict)return
+    if(busy){queued ||= leaving;return}
+    const state=read(), next=signature(state)
+    if(!leaving && (Date.now()<retryAt || (previous===next && session.revision)))return
+    busy=true
+    try{
+      const revision=session.revision
+      if(session.local){
+        const current=JSON.parse(localStorage.getItem(key)??'null')
+        conflict=(current?.revision??0)!==revision
+        if(!conflict){
+          localStorage.setItem(key,JSON.stringify({revision:revision+1,state,savedAt:Date.now()}))
+          session.revision++
+        }
+      }else{
+        const response=await fetch(path,{
+          method:'PUT',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({revision,state}),keepalive:true,signal:AbortSignal.timeout(10000),
+        })
+        conflict=response.status===409
+        if(!conflict){
+          if(!response.ok)throw new Error()
+          session.revision=(await response.json()).revision
+        }
+      }
+      if(conflict){
+        status('Another tab has a newer save. Reload to continue from it.')
+        return
+      }
+      previous=next
+      status('')
+    }catch{
+      status('Unable to save changes. Retrying shortly.')
+      retryAt=Date.now()+15000
+      previous=''
+    }finally{
+      busy=false
+      if(queued){queued=false;void flush(true)}
+    }
+  }
+  window.setInterval(()=>{if(!document.hidden)void flush()},1500)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush(true)})
+  window.addEventListener('pagehide',()=>{if(!document.hidden)void flush(true)})
+}

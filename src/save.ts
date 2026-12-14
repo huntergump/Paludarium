@@ -1,0 +1,25 @@
+import * as z from 'zod/mini'
+
+const range=(from:number,to:number)=>z.number().check(z.gte(from),z.lte(to))
+const component=range(-1.001,1.001)
+const stone=z.tuple([range(-60,60),range(-16,8),component,component,component,component])
+
+// Shared by the browser and Node. Only durable habitat state crosses the wire.
+export const snapshot=z.strictObject({
+  format:z.literal(1),
+  camera:z.strictObject({
+    mode:z.enum(['habitat','aquarium','ambient','manual']),
+    x:range(-60,60),y:range(-9,22),turn:range(-48,48),zoom:range(1,5),tour:range(0,1e9),
+  }),
+  clock:z.strictObject({
+    mode:z.enum(['cycle','local','fixed']),weather:z.enum(['auto','clear','rain','mist']),
+    hour:z.number().check(z.gte(0),z.lt(24)),day:z.int().check(z.gte(1),z.lte(1e9)),
+  }),
+  settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
+  stones:z.array(stone).check(z.length(6)),
+})
+export type Snapshot=z.infer<typeof snapshot>
+
+export const saveRequest=z.strictObject({
+  revision:z.int().check(z.gte(0),z.lt(2147483647)),state:snapshot,
+})

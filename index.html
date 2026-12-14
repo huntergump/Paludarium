@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#092724" />
+    <title>Paludarium</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main>
+      <canvas aria-label="A forest pool with a waterfall, ferns and submerged driftwood" aria-describedby="guide" tabindex="0"></canvas>
+      <div class="shade"></div>
+      <header>
+        <h1><img src="/mark.svg" width="42" height="42" alt="" />Paludarium</h1>
+        <div class="tools">
+          <button type="button" class="round" id="sound" aria-label="Turn on sound" aria-pressed="false" title="Turn on sound (M)">
+            <svg viewBox="0 0 24 24">
+              <path d="M11 4 5.7 8.6H2.8v6.8h2.9L11 20z"/>
+              <path class="off" d="m16 9.5 5 5m0-5-5 5"/>
+              <path class="on" d="M15 8.6a5 5 0 0 1 0 6.8M18 5.6a9 9 0 0 1 0 12.8"/>
+            </svg>
+          </button>
+          <button type="button" class="round" id="settings" aria-label="Habitat settings" aria-controls="panel" aria-expanded="false" title="Habitat settings">
+            <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          </button>
+          <button type="button" class="round" id="expand" aria-label="Enter fullscreen" title="Enter fullscreen (F)" aria-pressed="false">
+            <svg viewBox="0 0 24 24">
+              <path class="off" d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4"/>
+              <path class="on" d="M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5"/>
+            </svg>
+          </button>
+        </div>
+        <section id="panel" hidden aria-label="Habitat settings">
+          <div class="row"><h2>Habitat settings</h2>
+            <button id="close" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+          </div>
+          <nav aria-label="Settings sections" class="segments sections">
+            <button aria-pressed="true" data-section="camera">Camera</button>
+            <button aria-pressed="false" data-section="world">World</button>
+            <button aria-pressed="false" data-section="swim">Swim lab</button>
+          </nav>
+          <section id="camera">
+            <div class="views" role="group" aria-label="Camera presets">
+              <button data-view="habitat" aria-pressed="true" title="Habitat (1)">
+                <svg viewBox="0 0 24 24"><path d="m2 17 7-11 5 8 3-5 5 8M3 20h18"/><circle cx="15" cy="5" r="2"/></svg>Habitat
+              </button>
+              <button data-view="aquarium" aria-pressed="false" title="Aquarium (2)">
+                <svg viewBox="0 0 24 24"><path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M5 11v8h14v-8"/><circle cx="10" cy="14" r="1.6"/><circle cx="14" cy="10" r="1"/></svg>Aquarium
+              </button>
+              <button data-view="ambient" aria-pressed="false" title="Ambient tour (3)">
+                <svg viewBox="0 0 24 24"><path d="M5 5a10 10 0 1 0 14 0M5 2v4h4M9 9l7 4-7 4z"/></svg>Ambient
+              </button>
+            </div>
+            <label class="row" for="zoom">Zoom <output for="zoom" id="level">1.0×</output></label>
+            <input type="range" id="zoom" min="1" max="5" step=".01" value="1" />
+            <label class="row" for="angle">Viewing angle <output for="angle" id="degrees">0°</output></label>
+            <input type="range" id="angle" min="-48" max="48" step="1" value="0" />
+            <label class="row">Pointer motion<input type="checkbox" role="switch" id="motion" checked /></label>
+            <p id="guide">Drag to pan, scroll to zoom or Shift-drag to turn. Press 1 for the full habitat, 2 to dive or 3 for a quiet tour.</p>
+            <button id="reset">Reset view</button>
+          </section>
+          <section id="world" hidden>
+            <div class="row"><span>Habitat clock</span><output id="time"></output></div>
+            <div role="group" aria-label="Time mode" class="segments">
+              <button data-clock="fixed">Fixed</button><button data-clock="cycle">Cycle</button><button data-clock="local">Local</button>
+            </div>
+            <p id="clock-guide"></p>
+            <div class="row"><span>Weather</span><output id="conditions"></output></div>
+            <div role="group" aria-label="Weather" class="segments">
+              <button data-weather="auto">Auto</button><button data-weather="clear">Clear</button><button data-weather="mist">Mist</button><button data-weather="rain">Rain</button>
+            </div>
+            <label class="row">Bubbles<input type="checkbox" role="switch" id="bubbles" checked /></label>
+            <p>Tap underwater to release bubbles. In Aquarium view, tap a loose pebble on the sand to roll it.</p>
+              <p id="save-status" role="status"></p>
+          </section>
+          <section id="swim" hidden>
+            <label class="row">Show swim paths<input type="checkbox" role="switch" id="paths" aria-describedby="paths-guide" /></label>
+            <p id="paths-guide">Press P to show two autonomous swimmers. Visibility is measured from the other swimmer.</p>
+            <div id="probes" hidden>
+              <div class="probe">
+                <strong>Amber <small>5.2 cm</small></strong>
+                <p id="route-0"></p>
+                <div><button data-view="amber">Follow</button><button data-hide="0">Seek cover</button></div>
+              </div>
+              <div class="probe">
+                <strong>Coral <small>8 cm</small></strong>
+                <p id="route-1"></p>
+                <div><button data-view="coral">Follow</button><button data-hide="1">Seek cover</button></div>
+              </div>
+            </div>
+            <p id="feedback" role="status"></p>
+          </section>
+          <label class="row pause">Pause scene<input type="checkbox" role="switch" id="pause" /></label>
+        </section>
+      </header>
+      <div class="lighting" role="group" aria-label="Time of day">
+        <button data-light="dawn" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 8V2m-3 3 3-3 3 3M4 9l1.5 1.5M20 9l-1.5 1.5"/></svg>Dawn
+        </button>
+        <button data-light="day" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5"/></svg>Day
+        </button>
+        <button data-light="dusk" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 2v6m-3-3 3 3 3-3M4 9l1.5 1.5M20 9l-1.5 1.5"/></svg>Dusk
+        </button>
+        <button data-light="night" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/><path d="M17.5 3.2v5m-2.5-2.5h5"/></svg>Night
+        </button>
+      </div>
+      <div id="notice" role="status" hidden></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

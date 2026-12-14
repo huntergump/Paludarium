@@ -1,0 +1,29 @@
+projects:
+  - name: Fun Stuff
+    environments:
+      - name: Production
+        databases:
+          - name: shared-habitats
+            databaseName: habitats
+            region: virginia
+            plan: 0.1c-256mb
+            diskSizeGB: 1
+            ipAllowList: []
+        services:
+          - type: web
+            name: paludarium
+            runtime: node
+            region: virginia
+            plan: starter
+            buildCommand: npm ci --include=dev && npm run build
+            startCommand: npm start
+            healthCheckPath: /healthz
+            envVars:
+              - key: NODE_VERSION
+                value: "24"
+              - key: NODE_ENV
+                value: production
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: shared-habitats
+                  property: connectionString

@@ -1,0 +1,223 @@
+import { MathUtils, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
+import type { controls } from '../controls'
+import type { Snapshot } from '../save.ts'
+
+const clamp = MathUtils.clamp
+const radius = 23
+// Decimetres at z=0. Preserve the pool down to the gravel and open the
+// upper part of the frame to the canopy, keeping the eye near the water.
+const height = 26.6
+const homeY = height/2 - 9.4
+const fov = MathUtils.radToDeg(2*Math.atan(height/(2*radius)))
+
+export function frameCamera(camera:PerspectiveCamera, width:number, pixelsHigh:number,
+    x=0, y=homeY, swing=0, zoom=1, lift=0) {
+  const eye = 1.06 + lift + (y-homeY)*.55
+  camera.position.set(x+radius*Math.sin(swing),eye,radius*Math.cos(swing))
+  camera.lookAt(x,eye,0)
+  camera.fov=fov
+  camera.zoom=zoom
+  // Off-axis perspective keeps the trunks vertical and the waterline level.
+  const shift=(eye-y)*pixelsHigh*zoom/height
+  camera.setViewOffset(width,pixelsHigh,0,shift,width,pixelsHigh)
+  camera.updateMatrixWorld()
+}
+
+// Intersect the two outer sightlines with the near end of the rocky banks.
+// Keep the vertical lens fixed. Very wide views allow less turn at 1x.
+export function cameraBounds(aspect:number, zoom:number, angle:number) {
+  const w = 1.08*aspect*height/(2*radius*zoom)
+  function reach(deg:number) {
+    const a=MathUtils.degToRad(deg), c=Math.cos(a), s=Math.sin(a)
+    if (c<=w*s) return Infinity
+    return Math.max(5, (radius*w-6*(s+w*c))/(c-w*s))
+  }
+  let maxTurn=48
+  while(maxTurn>0 && reach(maxTurn)>52)maxTurn--
+  const bounded=clamp(angle,-maxTurn,maxTurn)
+  return {maxTurn,left:Math.min(0,-57+reach(bounded)),right:Math.max(0,57-reach(-bounded))}
+}
+
+export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
+    follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean},
+    splash: (p: Vector3) => void) {
+  const camera = new PerspectiveCamera(fov,1,.35,115)
+  const pointer = new Vector2(), gaze = new Vector2()
+  const focus = new Vector2(0,homeY), pan = focus.clone()
+  const ray = new Raycaster()
+  const fingers = new Map<number,Vector2>()
+  const range = document.querySelector<HTMLInputElement>('#zoom')!
+  const label = document.querySelector<HTMLOutputElement>('#level')!
+  const angle = document.querySelector<HTMLInputElement>('#angle')!
+  const degrees = document.querySelector<HTMLOutputElement>('#degrees')!
+  let zoom=1,target=1,yaw=0,turn=0
+  let drag=false, orbit=false, startX=0,startY=0
+  let width=1, pixelsHigh=1, revision=-1, tour=0
+  function resize(w:number,h:number) {
+    width=w
+    pixelsHigh=h
+  }
+
+  function pick(x:number,y:number) {
+    ray.setFromCamera(new Vector2(x/width*2-1,1-y/pixelsHigh*2),camera)
+    if(!ui.paused && objects.interact(ray))return
+    const {origin,direction} = ray.ray
+    if(direction.z>=-.02)return
+    const p = ray.ray.at((4.9-origin.z)/direction.z,new Vector3())
+    const water = -origin.y/direction.y
+    if(water>0 && origin.z+water*direction.z<=8 && origin.z+water*direction.z>=-16) {
+      ray.ray.at(water,p)
+      p.y=0
+    } else if(p.y>0) p.y=0
+    splash(p)
+  }
+
+  function adjust(z:number,x=width*.5,y=pixelsHigh*.5) {
+    const next=clamp(z,1,5)
+    const delta=(1/target-1/next)*height/pixelsHigh
+    focus.x+=(x-width*.5)*delta/Math.cos(yaw)
+    focus.y-=(y-pixelsHigh*.5)*delta
+    target=next
+    range.value=String(target)
+    label.value=target.toFixed(1)+'×'
+  }
+  function rotate(value:number) {
+    const maxTurn=cameraBounds(width/pixelsHigh,target,0).maxTurn
+    turn=clamp(value,-maxTurn,maxTurn)
+    angle.value=String(turn)
+    degrees.value=Math.round(turn)+'°'
+  }
+  function manual(){
+    if(ui.camera!=='manual')ui.select('manual')
+  }
+  angle.oninput=()=>{manual();rotate(angle.valueAsNumber)}
+  range.oninput=()=>{manual();adjust(range.valueAsNumber)}
+  canvas.addEventListener('wheel',event=>{
+    event.preventDefault()
+    manual()
+    adjust(target*Math.exp(-event.deltaY*(event.deltaMode===1?.035:.001)),event.clientX,event.clientY)
+  },{passive:false})
+  canvas.oncontextmenu=e=>e.preventDefault()
+  canvas.onpointerdown=event=>{
+    if(event.button!==0 && event.button!==2)return
+    canvas.setPointerCapture(event.pointerId)
+    fingers.set(event.pointerId,new Vector2(event.clientX,event.clientY))
+    drag=fingers.size>1
+    orbit=event.shiftKey || event.button===2
+    startX=event.clientX
+    startY=event.clientY
+  }
+  canvas.onpointermove=event=>{
+    const {clientX:x,clientY:y,pointerId:id}=event
+    pointer.set(x/width*2-1,1-y/pixelsHigh*2)
+    const last=fingers.get(id)
+    if(!last){
+      ray.setFromCamera(pointer,camera)
+      canvas.classList.toggle('interactive',!ui.paused && !!objects.pick(ray))
+      return
+    }
+    if(!drag && Math.hypot(x-startX,y-startY)<4)return
+    manual()
+    drag=true
+    canvas.classList.add('dragging')
+    if(fingers.size===2){
+      const other=Array.from(fingers.values()).find(p=>p!==last)!
+      const ratio=Math.hypot(other.x-x,other.y-y)/Math.max(last.distanceTo(other),1)
+      adjust(target*ratio,(other.x+x)/2,(other.y+y)/2)
+    } else if(orbit) {
+      rotate(turn-(x-last.x)*.16)
+    } else {
+      focus.x-=(x-last.x)*height/(pixelsHigh*zoom*Math.cos(yaw))
+      focus.y+=(y-last.y)*height/(pixelsHigh*zoom)
+    }
+    last.set(x,y)
+  }
+  canvas.onpointerleave=()=>pointer.set(0,0)
+  canvas.onpointerup=ev=>{
+    if(fingers.has(ev.pointerId) && !drag && !orbit)pick(ev.clientX,ev.clientY)
+    fingers.delete(ev.pointerId)
+    canvas.classList.remove('dragging')
+  }
+  canvas.onpointercancel=ev=>{
+    fingers.delete(ev.pointerId)
+    canvas.classList.remove('dragging')
+  }
+  canvas.onkeydown=event=>{
+    if(['+','=','-','q','e'].includes(event.key.toLowerCase()) || event.key.startsWith('Arrow'))manual()
+    if(event.key==='+' || event.key==='=')adjust(target+.25)
+    if(event.key==='-')adjust(target-.25)
+    if(event.key==='0')ui.select('habitat')
+    if(event.key==='ArrowLeft')focus.x-=2/target
+    if(event.key==='ArrowRight')focus.x+=2/target
+    if(event.key==='ArrowDown')focus.y-=1/target
+    if(event.key==='ArrowUp')focus.y+=1/target
+    if(event.key.toLowerCase()==='q')rotate(turn-5)
+    if(event.key.toLowerCase()==='e')rotate(turn+5)
+    if(event.key==='Enter')pick(width*.5,pixelsHigh*.6)
+  }
+
+  function update(dt:number) {
+    const mode=ui.camera
+    const following=mode==='amber'||mode==='coral'
+    if(revision!==ui.revision){
+      revision=ui.revision
+      if(mode!=='manual'){
+        pointer.set(0,0)
+        adjust(following?3.3:mode==='aquarium'?2.32:mode==='ambient'?1.62:1)
+        rotate(0)
+        if(mode==='ambient')tour=0
+        if(!following)focus.set(0,mode==='aquarium'?-3.45:homeY)
+      }
+    }
+    if(mode==='ambient'){
+      if(!ui.paused)tour+=dt
+      const x=35*Math.sin(tour*.027), y=.5+5.3*Math.cos(tour*.057)
+      focus.set(x,y)
+      rotate(6*Math.sin(tour*.049))
+    }else if(following){
+      // Compensate for the target's depth in the shifted perspective lens.
+      const p=follow(mode==='amber'?0:1), z=p.z/radius
+      focus.set(p.x,(p.y-z*(1.06-.55*homeY))/(1-z*.45))
+    }
+    const motion=ui.motion && !ui.paused && !following && mode!=='ambient'
+    zoom=MathUtils.damp(zoom,target,13,dt)
+    const aspect=width/pixelsHigh
+    const limit=cameraBounds(aspect,target,turn)
+    if(Number(angle.max)!==limit.maxTurn) {
+      angle.min=String(-limit.maxTurn)
+      angle.max=String(limit.maxTurn)
+      rotate(turn)
+    }
+    yaw=MathUtils.damp(yaw,MathUtils.degToRad(turn),13,dt)
+    const frame=cameraBounds(aspect,zoom,MathUtils.radToDeg(yaw))
+    const maxYaw=MathUtils.degToRad(frame.maxTurn)
+    yaw=clamp(yaw,-maxYaw,maxYaw)
+    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,-9+8/target,22-12/target))
+    const pace=drag?32:following?4.5:mode==='ambient'?1.6:13
+    pan.lerp(focus,1-Math.exp(-dt*pace))
+    pan.x=clamp(pan.x,frame.left,frame.right)
+    if(motion)gaze.lerp(pointer,1-Math.exp(-dt*3.1))
+    else gaze.multiplyScalar(Math.exp(-dt*8))
+    const swing=clamp(yaw+gaze.x*.025,-maxYaw,maxYaw)
+    frameCamera(camera,width,pixelsHigh,pan.x,pan.y,swing,zoom,gaze.y*.18)
+    return camera.projectionMatrix.elements[5]*.5
+  }
+  function snapshot():Snapshot['camera']{
+    const mode=ui.camera==='amber'||ui.camera==='coral'?'manual':ui.camera
+    return {mode,x:focus.x,y:focus.y,zoom:target,turn,tour}
+  }
+  function restore(saved:Snapshot['camera']){
+    ui.select(saved.mode)
+    revision=ui.revision
+    adjust(saved.zoom)
+    rotate(saved.turn)
+    tour=saved.tour
+    focus.set(saved.x,saved.y)
+    zoom=target
+    yaw=MathUtils.degToRad(turn)
+    update(0)
+    pan.copy(focus)
+    update(0)
+  }
+  return {camera,resize,update,snapshot,restore}
+}

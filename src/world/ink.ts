@@ -1,0 +1,227 @@
+import {
+  DepthTexture, DoubleSide, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry,
+  Scene, ShaderMaterial, Vector2, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer,
+} from 'three'
+import { atmosphere, type Uniforms } from './space'
+
+// Cache the solar depth pass. The leaves sway only a few centimetres,
+// so the shadows can be baked at their neutral pose.
+export function sunlight(scene:Scene, u:Uniforms, renderer:WebGLRenderer) {
+  const width=4096,height=1536
+  const map=new WebGLRenderTarget(width,height,{depthTexture:new DepthTexture(width,height)})
+  const sun=new OrthographicCamera(-76,76,28,-28,1,200)
+  const material = new MeshBasicMaterial({side:DoubleSide,colorWrite:false})
+  const lastDirection=u.sun.value.clone()
+  function bake() {
+    lastDirection.copy(u.sun.value)
+    sun.position.copy(lastDirection).multiplyScalar(98)
+    sun.lookAt(0,0,0)
+    sun.updateMatrixWorld()
+    u.shadowView.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
+    scene.overrideMaterial=material
+    renderer.setRenderTarget(map)
+    renderer.render(scene,sun)
+    renderer.setRenderTarget(null)
+    scene.overrideMaterial=null
+    u.sunDepth.value=map.depthTexture
+  }
+  bake()
+  return (force=false)=>{
+    if(force || lastDirection.distanceToSquared(u.sun.value)>.000025)bake()
+  }
+}
+
+export function painted(uniforms:Uniforms) {
+  return new ShaderMaterial({
+    uniforms,side:DoubleSide,
+    vertexShader:`
+      attribute vec3 tint;
+      attribute vec4 detail;
+      uniform float time;
+      varying vec4 info;
+      varying vec3 point, n, base;
+      void main(){
+        point=(modelMatrix*vec4(position,1.)).xyz;
+        if(detail.y>0.) {
+          float phase=time*(point.y>0.?1.26:.84)+point.x*.91+point.y*.77;
+          point.xz+=detail.y*vec2(sin(phase)+.44*sin(time+point.z*2.),.76*cos(phase*.85));
+        }
+        base=tint;
+        info=detail;
+        n=mat3(modelMatrix)*normal;
+        gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+      }
+    `,
+    fragmentShader:atmosphere+`
+      uniform sampler2D stone,bark,sunDepth;
+      uniform vec3 sun;
+      uniform mat4 shadowView;
+      uniform float mirrorSide;
+      varying vec4 info;
+      varying vec3 point,n,base;
+      float visibility(vec3 norm) {
+        vec3 s=(shadowView*vec4(point+.043*norm,1.)).xyz*.5+.5;
+        if(max(abs(s.x-.5),abs(s.y-.5))>.498)return 1.;
+        float vis=0.;
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++) {
+          float z=textureLod(sunDepth,s.xy+vec2(float(i)/4096.,float(j)/1536.),0.).r;
+          vis+=step(s.z-.00031,z);
+        }
+        return vis/9.;
+      }
+
+      float sunPool(vec2 p) {
+        p*=.89;
+        vec2 k=p+vec2(sin(p.y*2.-time*.52)+sin(p.x+p.y+time*.75),
+                     cos(p.x*1.75+time*.37)+sin(p.y-p.x-time*.58))*.29;
+        float filaments=abs(cos(2.91*k.y+.4*time)+sin(3.13*k.x+time*.46)+.29*sin(6.9*k.x+3.44*k.y));
+        return 1.-smoothstep(.011,.132,filaments);
+      }
+
+      void main() {
+        vec3 p=point;
+        if(mirrorSide*p.y<0.)discard;
+        float kind=info.x;
+        bool leaf=kind>2.5 && kind<3.5;
+        bool rock=kind>.5 && kind<1.5;
+        vec3 face=normalize(cross(dFdx(p),dFdy(p)));
+        vec3 sm=normalize(n);
+        if(dot(sm,face)<0.) sm=-sm;
+        vec3 normal=normalize(mix(sm,face,rock?.83:(leaf?.4:.22)));
+        vec3 view=normalize(cameraPosition-p);
+        vec2 uv=info.zw;
+        float wet=1.-smoothstep(-.035,.031,p.y);
+        float vis=visibility(normal);
+        float d=dot(normal,sun);
+        if(leaf)d=.17+.82*abs(d);
+        float bands=.39+.21*smoothstep(-.03,.012,d)+.2*smoothstep(.32,.36,d)+.28*smoothstep(.69,.723,d);
+        float lit=bands*(.67+.33*vis);
+        vec2 stoneUV=p.xz+vec2(.32,.81)*p.y;
+        float mottling=noise(stoneUV*1.96);
+        vec3 c=base;
+        if(kind<.5){
+          float grain=noise(p.xz*121.);
+          c*=.87+.15*mottling+.23*noise(p.xz*8.)+.17*(grain-.5);
+          c*=1.-.49*smoothstep(.85,.92,grain);
+          lit+=.24;
+          c*=1.-.09*smoothstep(.55,.63,noise(p.xz*vec2(1.,5.)));
+        } else if(rock) {
+          vec3 blend=pow(abs(sm),vec3(4.));
+          blend/=dot(blend,vec3(1.));
+          vec3 q=p*vec3(.259,.351,.259);
+          vec3 stonePaint=texture2D(stone,q.zy).rgb*blend.x+texture2D(stone,q.xz).rgb*blend.y+
+            texture2D(stone,q.xy).rgb*blend.z;
+          c*=max(vec3(.046),stonePaint*1.69-.34)*vec3(.91,.95,1.04);
+          vec2 clump=p.xy+p.z*vec2(.59,.81);
+          float grit=noise(clump*36.);
+          float moss=uv.x*(.43+.58*mottling+.34*noise(clump*11.)+.16*grit)+.53*sm.y+.23*uv.y;
+          float carpet=smoothstep(1.01,1.052,moss);
+          vec3 green=mix(vec3(.055,.21,.081),vec3(.74,.94,.129),.22*mottling+.5*grit+.24*vis);
+          green*=.71+.35*step(.49,grit);
+          c=mix(c,green,carpet);
+          c*=1.-.49*(1.-smoothstep(.016,.062,abs(moss-1.01)));
+          float crack=noise(vec2(stoneUV.x*2.7,stoneUV.y*1.3+p.y*16.+mottling*1.4));
+          c*=1.-.54*smoothstep(.86,.9,crack)*(1.-carpet);
+        } else if(kind<2.5){
+          vec3 wood=texture2D(bark,uv).rgb;
+          c*=wood*vec3(1.06,.99,.90)+vec3(.015,.034,.057);
+          c*=.76+.33*noise(uv*vec2(20.,2.));
+        } else if(leaf) {
+          float w=abs(uv.x);
+          float veins=abs(fract(uv.y*8.5-w*1.17-w*w*.4)-.5);
+          float line=1.-smoothstep(.008,.078+fwidth(veins)*.48,veins);
+          float spine=1.-smoothstep(.017,.048+fwidth(w)*.5,w);
+          float edge=smoothstep(.88,.976,w);
+          lit=max(lit,.68)+.081;
+          c*=.83+.2*step(0.,uv.x)+.16*mottling;
+          c+=vec3(.28,.23,.046)*spine + vec3(.102,.138,.031)*line;
+          c*=1.-.14*step(.87,noise(uv*vec2(7.,28.)));
+          c*=1.-edge*.43;
+          c+=vec3(.13,.14,.07)*step(.79,d)*vis;
+        } else if(kind<4.5) {
+          float r=length(uv);
+          c*=.7+.3*smoothstep(.033,.095,abs(fract(8.*r+noise(uv*3.)*.5)-.5));
+        }
+        vec3 shade=mix(vec3(.47,.59,.83),vec3(1.09,1.01,.89),smoothstep(.25,1.,lit));
+        c=c*shade*lit+vec3(.016,.026,.045)*(1.-lit);
+        float rim=pow(1.-abs(dot(normal,view)),3.);
+        c+=vis*rim*max(d,0.)*vec3(.52,.46,.23);
+        float ink=sin((p.x+p.y*.64+p.z*.33)*116.+mottling*7.);
+        float mark=smoothstep(.64,.94,ink)*(1.-smoothstep(.38,.7,lit))*(1.-smoothstep(.29,.73,fwidth(p.x)*22.));
+        c*=1.-.32*mark;
+        vec3 aqua=c*vec3(.88,.99,1.02)+vec3(.005,.034,.057);
+        if(kind<.5) aqua=mix(aqua,c*vec3(1.02,1.,.9),.79);
+        float caustic=sunPool(p.xz+p.y*.45);
+        float windowLight=.54+.46*smoothstep(-.63,.76,sin(p.x*.58-p.z*.39+.9)+.29*sin(p.z+time*.19));
+        float splash=1.-smoothstep(.5,4.,distance(p.xz,vec2(-6.25,-.4)));
+        float patchLight=(windowLight+.54*splash)*(1.-.65*rain);
+        aqua+=(.34+vis*.66)*max(0.,normal.y)*vec3(.41,.465,.355)*caustic*patchLight;
+        float shelter=length((p-vec3(-7.,-5.45,0.))*vec3(.42,.47,.31));
+        aqua*=.48+.52*smoothstep(.35,1.31,shelter);
+        c=mix(c,aqua,wet);
+        c+=vec3(.27,.49,.53)*(1.-smoothstep(.025,.096,abs(p.y)))*(.5+.5*vis);
+        float distanceToEye=-(viewMatrix*vec4(p,1.)).z;
+        gl_FragColor=vec4(mist(c,p,distanceToEye),1.);
+      }
+    `,
+  })
+}
+
+// Perspective-correct depth differences outline overlapping surfaces. Sampling
+// both sides of a pixel avoids outlining a continuous sloped surface.
+export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera) {
+  const target=new WebGLRenderTarget(1,1,{depthTexture:new DepthTexture(1,1)})
+  const pixel=new Vector2()
+  const pass=new Scene()
+  const flat=new OrthographicCamera(-1,1,1,-1,0,1)
+  const material=new ShaderMaterial({
+    uniforms:{
+      ink:{value:target.texture}, depths:{value:target.depthTexture},
+      pixel:{value:pixel}, clip:{value:new Vector2(camera.near,camera.far)},
+    },
+    vertexShader:`
+      varying vec2 tex;
+      void main(){ tex=uv; gl_Position=vec4(position.xy,0.,1.); }
+    `,
+    fragmentShader:`
+      uniform sampler2D ink,depths;
+      uniform vec2 pixel,clip;
+      varying vec2 tex;
+      float distanceAt(vec2 uv){
+        float z=textureLod(depths,uv,0.).r;
+        return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
+      }
+      void main(){
+        float z=distanceAt(tex);
+        vec3 c=texture2D(ink,tex).rgb;
+        float edge=0., contact=0.;
+        for(int i=0;i<4;i++) {
+          float angle=float(i)*.785398;
+          vec2 stepUV=vec2(cos(angle),sin(angle))*pixel;
+          float a=distanceAt(tex+stepUV)-z;
+          float b=distanceAt(tex-stepUV)-z;
+          edge=max(edge,abs(a+b));
+          float delta=z-distanceAt(tex+stepUV*4.);
+          contact+=smoothstep(.035,.32,delta)*(1.-smoothstep(.4,1.5,delta));
+        }
+        float line=smoothstep(.0032,.015,edge/z)*(1.-smoothstep(21.,37.,z));
+        c=mix(c,vec3(.01,.025,.044),.87*line);
+        c*=1.-contact*.068;
+        gl_FragColor=vec4(c,1.);
+      }
+    `,
+  })
+  pass.add(new Mesh(new PlaneGeometry(2,2),material))
+  function resize(w:number,h:number){
+    target.setSize(w,h)
+    const stroke=Math.max(.87, h/895)
+    pixel.set(stroke/w,stroke/h)
+  }
+  function print(scene:Scene){
+    renderer.setRenderTarget(target)
+    renderer.render(scene,camera)
+    renderer.setRenderTarget(null)
+    renderer.render(pass,flat)
+  }
+  return {resize,print}
+}

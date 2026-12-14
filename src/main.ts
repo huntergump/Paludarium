@@ -1,0 +1,169 @@
+import './style.css'
+import { Group, Matrix4, Mesh, Scene, TextureLoader, WebGLRenderer } from 'three'
+import { makeUniforms } from './world/space'
+import { hardscape } from './world/terrain'
+import { habitat } from './world/habitat'
+import { painted, printing, sunlight } from './world/ink'
+import { distantSky, reflections, surface, waterfalls } from './world/water'
+import { garden } from './world/plants'
+import { particles } from './world/particles'
+import { viewpoint } from './world/view'
+import { controls } from './controls'
+import { guides } from './world/guides'
+import { HabitatClock } from './world/clock'
+import { places } from './world/places'
+import { SwimSpace } from './world/swim'
+import { Sight } from './world/sight'
+import { pebbles } from './world/pebbles'
+import { weather } from './world/weather'
+import { FlightSurfaces } from './world/perches'
+import { FlyPopulation } from './world/flies'
+import { flyModel } from './world/flyModel'
+import { autosave, openHabitat } from './persistence'
+
+const canvas = document.querySelector('canvas')!
+const clock = new HabitatClock()
+const ui = controls(clock)
+
+async function start() {
+  const renderer = new WebGLRenderer({canvas, alpha:true, powerPreference:'high-performance'})
+  const loader = new TextureLoader()
+  const [stone,bark,session] = await Promise.all([
+    loader.loadAsync('/slate.png'), loader.loadAsync('/bark.png'), openHabitat(),
+  ])
+  const uniforms = makeUniforms(stone,bark)
+  if(session?.state){
+    const {settings,clock:saved}=session.state
+    clock.restore(saved,session.elapsed,settings.paused)
+    ui.restore(settings)
+    uniforms.sun.value.copy(clock.sun)
+    uniforms.sky.value.copy(clock.sky)
+    uniforms.rain.value=clock.rain
+    uniforms.mistLevel.value=clock.mist
+  }
+  const layout = habitat()
+  const material = painted(uniforms)
+  const scene = new Scene()
+  const land = new Scene()
+  const surfaces=new FlightSurfaces()
+  for(let i=-80;i<80;i+=10){
+    const section=new Group()
+    for(const build of [hardscape,garden]){
+      const geometry=build(layout,i,i+10)
+      surfaces.add(geometry)
+      section.add(new Mesh(geometry,material))
+    }
+    land.add(section)
+  }
+  const population=new FlyPopulation(layout,surfaces)
+  const insects=flyModel(population.flies,uniforms)
+  const bake = sunlight(land,uniforms,renderer)
+  const reflect = reflections(renderer,land,uniforms)
+  const spray = particles(uniforms)
+  const water = surface(uniforms)
+  const space=new SwimSpace(layout)
+  const sight=new Sight(layout)
+  const paths=guides(sight,space,places(layout))
+  ui.seekCover=paths.hide
+  const stones=pebbles(space,sight,material)
+  const rings=uniforms.ripples.value
+  let ripple=0, small=0
+  const climate=weather(layout,uniforms,material,space,p=>{
+    rings[5+small++%3].set(p.x,p.z,clock.seconds,.048)
+  })
+  scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
+    stones.group,climate.group,insects.group)
+  const view = viewpoint(canvas,ui,paths.position,stones,p => {
+    if (ui.paused) return
+    if (p.y<0 && ui.bubbles) spray.emit(p)
+    const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
+    rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
+  })
+  const art=printing(renderer,view.camera)
+
+  let dirty = true, width = 0, height = 0, ratio = 0
+  function size() {
+    const w = canvas.clientWidth, h = canvas.clientHeight
+    if (!w || !h) return
+    // The pixel budget limits GPU work only. Layout, projection and input
+    // always use the entire visible canvas, including across monitor changes.
+    const dpr = Math.min(Math.max(1.35,devicePixelRatio), 2, Math.sqrt(4000000/(w*h)))
+    if (width===w && height===h && ratio===dpr) return
+    width=w
+    height=h
+    ratio=dpr
+    renderer.setDrawingBufferSize(w,h,dpr)
+    view.resize(w,h)
+    art.resize(canvas.width,canvas.height)
+    dirty = true
+  }
+  size()
+  if(session?.state){
+    stones.restore(session.state.stones)
+    view.restore(session.state.camera)
+  }
+  if(session)autosave(session,()=>({
+    format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:view.snapshot(),
+  }))
+  new ResizeObserver(size).observe(canvas)
+  window.addEventListener('resize',size)
+  canvas.addEventListener('webglcontextrestored',()=>{ratio=0; bake(true); size()})
+  let last = performance.now()
+  const lastView = new Matrix4()
+  const projection = new Matrix4()
+  let lastBubbles = ui.bubbles
+  renderer.setAnimationLoop(now => {
+    const dt = Math.max(0,Math.min((now-last)*.001,.075))
+    last = now
+    const elapsed=ui.paused?0:dt
+    clock.update(elapsed)
+    ui.readClock()
+    uniforms.time.value=clock.seconds
+    const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
+    const zoom = view.update(dt)
+    uniforms.pixels.value = canvas.height*zoom
+    const from = uniforms.sky.value
+    const to = clock.sky
+    let changing = !from.equals(to)
+    if (changing) {
+      from.lerp(to,1-Math.exp(-dt*3.3))
+      if (Math.abs(from.x-to.x)+Math.abs(from.y-to.y)+
+          Math.abs(from.z-to.z)+Math.abs(from.w-to.w)<.0005)from.copy(to)
+    }
+    const sun=uniforms.sun.value
+    if(!sun.equals(clock.sun)){
+      sun.lerp(clock.sun,1-Math.exp(-dt*2.7)).normalize()
+      if(sun.distanceToSquared(clock.sun)<1e-7)sun.copy(clock.sun)
+      bake()
+      changing=true
+    }
+    for(const [setting,target] of [[uniforms.rain,clock.rain],[uniforms.mistLevel,clock.mist]] as const){
+      if(setting.value===target)continue
+      setting.value+=(target-setting.value)*(1-Math.exp(-dt*1.95))
+      if(Math.abs(setting.value-target)<.001)setting.value=target
+      changing=true
+    }
+    // Pausing should idle the GPU but still allow deliberate camera and light changes.
+    projection.multiplyMatrices(view.camera.projectionMatrix,view.camera.matrixWorldInverse)
+    const still = projection.elements.every((n,i)=>Math.abs(lastView.elements[i]-n)<1e-6)
+    if (ui.paused && !dirty && !changing && lastBubbles===ui.bubbles && !markersChanged && still) return
+    dirty = false
+    lastView.copy(projection)
+    lastBubbles = ui.bubbles
+    stones.update(elapsed)
+    climate.update(clock.seconds)
+    population.update(elapsed,uniforms.rain.value,clock.isNight)
+    insects.update(clock.seconds)
+    ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies)
+    spray.update(uniforms.time.value,lastBubbles)
+    reflect(view.camera)
+    art.print(scene)
+  })
+}
+
+start().catch(error => {
+  console.error(error)
+  const notice = document.querySelector<HTMLElement>('#notice')!
+  notice.textContent = 'The live scene could not start. Check that WebGL 2 is enabled and reload.'
+  notice.hidden = false
+})

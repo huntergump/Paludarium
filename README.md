@@ -1,0 +1,58 @@
+# Paludarium
+
+An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Tiny flies are the first food source. The habitat has no personality or quest logic yet.
+
+[Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
+
+## Run
+
+Use Node.js 24, npm and a WebGL 2 browser. Install with `npm ci`, then start with `npm run dev` and open the local URL. All runtime assets are local.
+
+- `npm test` checks body clearance, occlusion, navigation, stuck recovery, habitat time, weather, object interactions, flight, perching, feeding, spatial audio and camera bounds. It includes a five-minute simulated swim.
+- `npm run build` type-checks and builds into `dist/`.
+- `npm run preview` serves the build locally. This static preview and the Vite dev server save in local storage.
+
+## Hosting and saves
+
+The Render Blueprint in [render.yaml](render.yaml) defines one Node web service for the app and API and a private PostgreSQL database in Virginia. Render injects the internal `DATABASE_URL` into the web service. The Render management key stays on the developer machine. Keep credentials out of Git and out of variables prefixed with `VITE_`.
+
+For a local server with Postgres, set `DATABASE_URL` in the server environment, run `npm run build`, then `npm start`. The default port is 3000. Startup creates the `paludarium` schema and `paludarium.habitats` table if missing. The database user needs permission to create the schema on first run. The health check at `/healthz` verifies access to that table. The API tests use a disposable PGlite database.
+
+Each browser gets a private guest save. A random HttpOnly cookie identifies it, and only a hash of the identifier goes into Postgres. Clearing cookies loses access to that save. There is no cross-device login. `GET /api/habitat` returns the snapshot, revision and elapsed seconds. `PUT /api/habitat` accepts a validated snapshot and the last known revision. A stale write gets HTTP 409. Check **Settings → World** for save errors.
+
+## Explore
+
+- Drag horizontally to travel along the glass. Drag vertically to look up into the canopy or down toward the sand.
+- Scroll or pinch to zoom from 1× to 5×. Shift-drag or right-drag to turn the view. The settings panel also has angle and zoom sliders.
+- Press **1** for Habitat, **2** for Aquarium or **3** for Ambient. The tour hides the controls after a few seconds. Move the pointer to reveal them, drag to take control or press **Esc** to return home.
+- Press **P** or enable **Show swim paths** in **Settings → Swim lab**. Amber (5.2 cm) and Coral (8 cm) are diagnostic markers. **Follow** tracks a marker and **Seek cover** asks it to find a reachable hiding spot. The dotted line shows the remaining route. The visibility label describes the view from the other marker. The camera can still see a hidden marker.
+- Tap underwater to release bubbles or touch the surface to generate waves. In Aquarium view, click one of the three loose stones on the central sandy patch to roll it. Three more are scattered along the banks.
+- Press **F** for fullscreen, **M** for sound or **Space** with the scene focused to pause. Audio starts muted. Pan past the falls to hear the stereo position change, dive for a muffled mix or zoom toward a flying insect to hear a faint buzz.
+- With the scene focused, use the arrow keys to pan, **Q** or **E** to turn, **+** or **−** to zoom and **0** to reset.
+- **Settings → World** offers a 12-minute day (default), a fixed lighting time or the device clock. Dawn and dusk are centred at 06:00 and 18:00. Choosing any bottom lighting preset locks that time. Select Cycle or Local to resume changing light.
+- Auto weather alternates 90–320 seconds of clear skies with mist, occasional showers of varying intensity and a gradual clearing. Choose Clear, Mist or Rain to override it. Across the whole canopy, one leaf falls every 45–105 seconds of unpaused time, sometimes outside the current view. Water applies no directional force to swimmers.
+- Lighting presets work while paused. Reduced-motion preferences start a new habitat paused with pointer motion off. The camera, lighting, weather mode, pause, pointer motion, bubbles and loose stones persist. The day cycle advances while away unless paused. Fixed lighting stays fixed. Local time follows the device. Audio starts muted and diagnostic swimmers reset on each visit.
+
+## Scale and camera
+
+One world unit is 10 cm. Water rests at y = 0, positive z points toward the front and positive x points east. The swim volume spans x = −60 to 60 and z = −16 to 8, or 12 m × 2.4 m. The pool floor undulates near y = −8.3, with shallower banks.
+
+At 1×, the home view spans 2.66 m vertically at the central plane. It shows 1.72 m above the surface and 94 cm below, putting the waterline about 65% of the way down the screen. The lens shifts upward while the eye stays close to the water. The view spans about 4.3 m horizontally on a 16:10 display and 9.5 m on a 32:9 display. The turn limit is up to 48° either side and narrows at wide fields of view to keep the banks in frame.
+
+The canvas fills the browser viewport. The camera and pointer controls use the same measured canvas size, while rendering is capped at four million pixels. When testing window sizes with Playwright, use a temporary page for fixed viewports and close it afterward. Leave the main preview on the native window size so it follows the window between monitors.
+
+## Habitat and future residents
+
+- `src/world/habitat.ts` defines the bed, boulders, tapered trunk paths and planting positions. `canopy.ts` adds the high rock terraces, branching crowns, ferns and hanging vines. `terrain.ts`, `mesh.ts` and `plants.ts` generate solid rock and wood meshes and curved, two-sided leaf surfaces in spatial batches.
+- `ink.ts` shades the geometry with inked grain, light bands, contact shadows and depth contours. `water.ts` handles the moving wave mesh, reflected view of the banks and four cascading sheets. `particles.ts` simulates spray, suspended particles, bubbles and drifting lights.
+- `src/world/swim.ts` exposes `new SwimSpace(layout)`. Call `obstacle(position, radius)` to check a position and `clear(from, to, radius)` before moving. Both accept decimetres. The spatial index conservatively encloses stone in boxes and root segments in capsules. The floor check reserves clearance for gravel. Leaves are soft cover that residents can pass through.
+- `places.ts` assigns stable IDs to 20 water destinations and four exposed rock perches. Only water destinations participate in swim planning. A resident can use the IDs for preferences or memory.
+- `navigation.ts` uses A* on a 3D grid supplemented with samples from `passages()` in the narrow tunnels. Create a navigation graph per collision radius and reuse it. `plan(start, goal, avoid)` sweeps each edge against solid obstacles and can account for one nearby swimmer. An unreachable goal returns `null`.
+- `roaming.ts` handles travel, visit counts, random destination selection, slowing to turn, yielding and replanning. Nighttime favours shelter and longer rests. The first two destinations introduce the main passages. Subsequent destinations vary. The simulation currently models a spherical body. Future species can provide their own steering and animation.
+- `sight.ts` tests the centre and six extremities against the modeled stone and wood and samples the bed along each sightline. Soft plants do not guarantee concealment. It checks visibility when choosing shelter and again on arrival.
+- `clock.ts` exposes elapsed simulation seconds, day count, hour, light weights and weather. Time presets do not advance the day counter. `weather.ts` animates droplets, rain and leaf settling. `pebbles.ts` exposes `push(id, direction, power)` for residents to use the same loose objects as the pointer.
+- `flies.ts` maintains 14 flies across the 12 m bank. They dart above the water and land on leaves, wood and rocks, resting longer during rain and at night. `perches.ts` indexes the habitat triangles and follows swaying leaves. `flyModel.ts` draws the bodies, wings and contact shadows in three instanced batches.
+- For a future feeding action, use `FlyPopulation.nearest(point, range)` to find live prey. Save the fly's numeric ID and call `consume(id, mouth, reach)` at the strike. All distances use decimetres. The caller supplies any species-specific visibility and attack rules. A successful catch removes the fly for 60–180 seconds before the slot receives a fresh ID.
+- `src/sound.ts` synthesizes the waterfall, wind, rainfall, distant whistles, night chirps and wing tone locally. `acoustics.ts` pans and attenuates the four waterfall ledges and the louder pool splash independently as the camera moves. It also tracks the strongest audible flyer. Perched flies are silent.
+
+[Surface textures and prompts](docs/artwork.md) · [Archived first-pass artwork](docs/relief/docs/artwork.md)
