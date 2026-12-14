@@ -58,6 +58,7 @@ export function painted(uniforms:Uniforms) {
       uniform mat4 shadowView;
       uniform float mirrorSide;
       uniform vec4 frog;
+      uniform vec2 mudHoles[${uniforms.mudHoles.value.length}];
       varying vec4 info;
       varying vec3 point,n,base;
       float visibility(vec3 norm) {
@@ -102,7 +103,11 @@ export function painted(uniforms:Uniforms) {
         vec3 c=base;
         if(kind<.5){
           float grain=noise(p.xz*121.);
-          float loam=length((p.xz-vec2(.88,4.95))*vec2(.54,.72))+.24*noise(p.xz*5.)+.14*grain;
+          float loam=10.;
+          for(int i=0;i<${uniforms.mudHoles.value.length};i++){
+            loam=min(loam,length((p.xz-mudHoles[i])*vec2(.54,.72)));
+          }
+          loam+=.24*noise(p.xz*5.)+.14*grain;
           float mud=1.-smoothstep(.94,1.18,loam);
           c=mix(c,vec3(.29,.195,.111)*(.62+.57*noise(p.xz*15.)+.4*grain),mud);
           c*=.87+.15*mottling+.23*noise(p.xz*8.)+.17*(grain-.5);

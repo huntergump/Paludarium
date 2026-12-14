@@ -329,11 +329,14 @@ function silt(parent:Group,uniforms:Uniforms){
       }`,
   })
   const cloud=new Mesh(geometry,haze)
-  cloud.position.set(.88,bed(.88,4.95)+.41,5.88)
   cloud.scale.set(3.9,2.45,1)
   cloud.renderOrder=8
   parent.add(cloud)
-  return (dust:number)=>{cloud.visible=dust>0;strength.value=dust}
+  return (dust:number,p:Vector3)=>{
+    cloud.visible=dust>0
+    if(cloud.visible)cloud.position.set(p.x,bed(p.x,p.z)+.41,p.z+.93)
+    strength.value=dust
+  }
 }
 
 export function frogModel(frog:Bullfrog,uniforms:Uniforms){
@@ -400,11 +403,11 @@ export function frogModel(frog:Bullfrog,uniforms:Uniforms){
       pupil.position.z=-.094*closed
       pupil.scale.y=1-.66*closed
       pupil.visible=closed<.95
-      hood.rotation.x=-.258+.041*frog.temper+1.02*closed
+      hood.rotation.x=-.258+.00123*frog.crankiness+1.02*closed
     }
     for(const leg of legs)leg(frog.kick,frog.squat,frog.site==='pool'||!!frog.motion)
     stretch(frog)
-    cloud(frog.dust)
+    cloud(frog.dust,frog.position)
     uniforms.frog.value.set(frog.position.x,frog.position.y,frog.position.z,frog.yaw)
   }
   update()

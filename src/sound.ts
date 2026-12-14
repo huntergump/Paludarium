@@ -165,7 +165,7 @@ export function soundscape(ctx:BaseAudioContext){
       const note=a<.32?94:a<.55?81:72
       set(croak.pan,pan)
       set(croak.volume.gain,level*voice*(.245+.027*Math.sin(t*78)),.024)
-      set(reed.frequency,note+voice*14-3*frog.temper+1.3*Math.sin(t*41),.027)
+      set(reed.frequency,note+voice*14-.09*frog.crankiness+1.3*Math.sin(t*41),.027)
       set(snap.pan,pan)
       const smack=Math.exp(-(((s-.52)/.042)**2))+.56*Math.exp(-(((s-.75)/.04)**2))
       set(snap.volume.gain,smack*.041*level,.011)

@@ -18,7 +18,10 @@ export const snapshot=z.strictObject({
   settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
   stones:z.array(stone).check(z.length(6)),
   gus:z.optional(z.strictObject({
-    site:z.enum(['shelf','pool','mud']),temper:z.int().check(z.gte(0),z.lte(3)),
+    site:z.enum(['shelf','pool','mud']),
+    temper:z.optional(z.int().check(z.gte(0),z.lte(3))), // First-generation saves
+    hunger:z.optional(range(0,100)),crankiness:z.optional(range(0,100)),quiet:z.optional(range(0,20)),
+    spot:z.optional(z.tuple([range(-49,49),range(-7,7),range(-Math.PI,Math.PI)])),
     day:z.int().check(z.gte(1)),today:z.int().check(z.gte(0)),meals:z.int().check(z.gte(0)),
   })),
 })

@@ -20,6 +20,7 @@ import { FlightSurfaces } from './world/perches'
 import { FlyPopulation } from './world/flies'
 import { flyModel } from './world/flyModel'
 import { Bullfrog } from './world/bullfrog'
+import { Shore } from './world/shore'
 import { frogModel } from './world/frogModel'
 import { autosave, openHabitat } from './persistence'
 
@@ -57,20 +58,21 @@ async function start() {
     }
     land.add(section)
   }
-  const population=new FlyPopulation(layout,surfaces)
+  const space=new SwimSpace(layout)
+  const shore=new Shore(layout,space,surfaces)
+  const population=new FlyPopulation(layout,surfaces,Math.random,shore.banks)
   const insects=flyModel(population.flies,uniforms)
   const bake = sunlight(land,uniforms,renderer)
   const reflect = reflections(renderer,land,uniforms)
   const spray = particles(uniforms)
   const water = surface(uniforms)
-  const space=new SwimSpace(layout)
   const sight=new Sight(layout)
   const paths=guides(sight,space,places(layout))
   ui.seekCover=paths.hide
   const stones=pebbles(space,sight,material)
   const rings=uniforms.ripples.value
   let ripple=0, small=0
-  const gus=new Bullfrog(population,surfaces,(p,power)=>{
+  const gus=new Bullfrog(population,shore,(p,power)=>{
     rings[ripple++%5].set(p.x,p.z,clock.seconds,power)
     if(power>.1 && ui.bubbles)spray.emit(p)
   })
@@ -89,17 +91,18 @@ async function start() {
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
   const view = viewpoint(canvas,ui,i=>i===2?gus.position:paths.position(i),{
-    pick:ray=>frog.hit(ray) || stones.pick(ray),
-    interact(ray){
+    pick(ray){return this.inspect(ray) || stones.pick(ray)},
+    inspect(ray){
       const hit=frog.hit(ray)
-      if(!hit || sight.blocked(ray.ray.origin,hit.point))return stones.interact(ray)
-      if(ui.camera!=='gus')ui.select('gus')
-      else gus.disturb('tap')
+      return !!hit && !sight.blocked(ray.ray.origin,hit.point)
+    },
+    interact(ray){
+      if(!this.inspect(ray))return stones.interact(ray)
+      gus.disturb('tap')
       return true
     },
   },p => {
     if (ui.paused) return
-    if(p.distanceToSquared(gus.position)<3.6)gus.disturb('splash')
     if (p.y<0 && ui.bubbles) spray.emit(p)
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
@@ -180,7 +183,10 @@ async function start() {
     population.update(elapsed,uniforms.rain.value,clock.isNight)
     gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
     frog.update()
-    ui.readGus(gus.status,gus.today)
+    if(ui.camera==='gus'){
+      ui.readGus(gus.status,gus.today)
+      ui.readMeters(gus.hunger.value,'Crankiness',gus.crankiness)
+    }
     insects.update(clock.seconds)
     ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies,gus)
     spray.update(uniforms.time.value,lastBubbles)

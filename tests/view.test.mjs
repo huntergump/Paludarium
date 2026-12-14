@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Vector3 } from 'three'
+import { viewpoint } from '../src/world/view.ts'
+
+test('inspection is transient, left-click only interacts, and gestures never poke',t=>{
+  const fields=new Map()
+  globalThis.document={querySelector(id){
+    if(!fields.has(id))fields.set(id,{})
+    return fields.get(id)
+  }}
+  t.after(()=>{delete globalThis.document})
+  const canvas={addEventListener(){},setPointerCapture(){},classList:{add(){},remove(){}}}
+  const ui={camera:'habitat',revision:0,paused:false,select(mode){this.camera=mode;this.revision++}}
+  let pokes=0,splashes=0,hit=true
+  const view=viewpoint(canvas,ui,()=>new Vector3(8,1,1),{
+    interact(){if(hit)pokes++;return hit},inspect:()=>hit,
+  },()=>splashes++)
+  view.resize(1440,900)
+  view.update(1)
+  const pointer=(button,delta=0,touch=false)=>{
+    const down={pointerId:1,pointerType:touch?'touch':'mouse',button,clientX:720,clientY:450,timeStamp:10}
+    const up={...down,clientX:720+delta,timeStamp:touch?620:80}
+    canvas.onpointerdown(down)
+    if(delta)canvas.onpointermove(up)
+    canvas.onpointerup(up)
+    view.update(1)
+  }
+  const home=view.snapshot()
+  view.restore({...home,mode:'gus',zoom:5})
+  assert.equal(ui.camera,'habitat')
+  pointer(0)
+  assert.equal(pokes,1)
+  assert.deepEqual(view.snapshot(),home)
+  pointer(2,40)
+  assert.equal(ui.camera,'manual')
+  assert.ok(view.snapshot().turn<0)
+  const previous=view.snapshot()
+  pointer(2)
+  assert.equal(ui.camera,'gus')
+  assert.ok(Math.abs(view.camera.zoom-5)<.001)
+  assert.deepEqual(view.snapshot(),previous)
+  pointer(0)
+  assert.equal(pokes,2)
+  assert.equal(ui.camera,'gus')
+  hit=false
+  pointer(2)
+  assert.deepEqual(view.snapshot(),previous)
+  assert.equal(ui.camera,'manual')
+  assert.equal(splashes,0)
+  hit=true
+  pointer(0,0,true)
+  assert.equal(ui.camera,'gus')
+  ui.dismiss()
+  view.update(1)
+  pointer(0,40)
+  assert.equal(ui.camera,'manual')
+  assert.equal(pokes,2)
+  ui.paused=true
+  pointer(0)
+  assert.equal(pokes,2)
+  assert.equal(splashes,0)
+  pointer(2)
+  assert.equal(ui.camera,'gus')
+})

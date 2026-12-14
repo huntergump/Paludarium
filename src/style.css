@@ -76,7 +76,7 @@ h1 img { width: 1.4em; height: 1.4em; filter: drop-shadow(0 1px 7px #061b18a0) }
   stroke-width: 1.75;
   fill: none;
 }
-.round, .lighting, #panel, #notice {
+.round, .lighting, #panel, #inspection, #notice {
   background: var(--glass);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
@@ -136,12 +136,36 @@ main input:checked { background: #b7e2bb }
 main input:checked::after { transform: translateX(15px); background: #12332d }
 main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; margin: 12px 0 16px }
 #reset { border: var(--fine-line); width: 100%; height: 38px }
-#gus { width: 100%; gap: 11px; padding: 10px 12px; text-align: left; margin-top: 16px; border-radius: 14px; background: #aacb8719; border: var(--fine-line) }
-#gus svg { flex: none; width: 32px; height: 29px; color: #d5eba1 }
-#gus small { display: block; font-size: 11px; font-weight: 500; margin-top: 3px; opacity: .83 }
-#gus-action { margin-left: auto; font-size: 12px }
-#gus[aria-pressed=true] svg { color: #345a31 }
-#gus + p { margin-bottom: 0 }
+#inspection {
+  position: fixed; bottom: var(--y); left: var(--x); width: min(302px, 100vw - 2 * var(--x));
+  padding: 17px 19px 20px; border-radius: 22px; background-color: #081f1bdd;
+}
+.identity { display: flex; align-items: center; gap: 11px }
+.identity > svg { flex: none; width: 36px; height: 32px; color: #d5eba1 }
+.identity small { display: block; font-size: 11px; font-weight: 500; margin-top: 3px; color: #c6d6ce }
+#dismiss { margin: -8px -8px 0 auto; align-self: flex-start; flex: none; width: 34px; height: 34px }
+#dismiss svg { width: 18px }
+.vitals { margin-top: 16px; display: grid; gap: 12px }
+.need { display: grid; grid-template-columns: 1fr auto; font-size: 13px; row-gap: 6px; --color: #f9d375 }
+#personality { --color: #ff987c }
+.need output { font-variant-numeric: tabular-nums; color: var(--color) }
+[role=meter] { grid-column: 1/-1; height: 6px; border-radius: 6px; background: #ffffff25 }
+[role=meter]::before {
+  display: block; content: ""; width: var(--value); height: 100%; border-radius: inherit;
+  background: var(--color); transition: width .25s ease-out;
+}
+@media (max-width: 1170px) {
+  #inspection { bottom: calc(var(--y) + 70px) }
+}
+@media (max-width: 640px), (max-height: 560px) {
+  #inspection { padding: 11px 15px 14px; border-radius: 18px; bottom: calc(var(--y) + 58px) }
+  .vitals { grid-template-columns: 1fr 1fr; margin-top: 10px; gap: 16px }
+  .need { font-size: 12px }
+}
+@media (max-height: 560px) {
+  #inspection { bottom: var(--y) }
+  main:has(#inspection:not([hidden])) .lighting { display: none }
+}
 #notice {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
   border-radius: 20px; padding: 16px 22px; text-align: center;

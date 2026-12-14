@@ -66,15 +66,7 @@
             <label class="row">Pointer motion<input type="checkbox" role="switch" id="motion" checked /></label>
             <p id="guide">Drag to pan, scroll to zoom or Shift-drag to turn. Press 1 for the full habitat, 2 to dive or 3 for a quiet tour.</p>
             <button id="reset">Reset view</button>
-            <button id="gus" data-view="gus" aria-pressed="false" title="Follow Grandpa Gus (G)">
-              <svg viewBox="0 0 32 28" aria-hidden="true">
-                <path d="M5 13Q2 5 9 5Q12 5 13 8H19Q20 5 23 5Q30 5 27 13C35 20 23 24 16 24S-3 20 5 13Z"/>
-                <path d="M7 10L11 11M25 10L21 11M7 19Q16 15 25 19M14 14h.2M18 14h.2"/>
-              </svg>
-              <span>Grandpa Gus<small id="gus-status"></small></span>
-              <span id="gus-action">Follow</span>
-            </button>
-            <p>Press G to watch Gus. Tap him to test his patience, or listen for his call at dusk.</p>
+            <p>Click a resident to interact. Right-click or touch and hold to inspect. Press Esc to return.</p>
           </section>
           <section id="world" hidden>
             <div class="row"><span>Habitat clock</span><output id="time"></output></div>
@@ -110,6 +102,28 @@
           <label class="row pause">Pause scene<input type="checkbox" role="switch" id="pause" /></label>
         </section>
       </header>
+      <aside id="inspection" hidden aria-labelledby="resident-name">
+        <div class="identity">
+          <svg viewBox="0 0 32 28" aria-hidden="true">
+                <path d="M5 13Q2 5 9 5Q12 5 13 8H19Q20 5 23 5Q30 5 27 13C35 20 23 24 16 24S-3 20 5 13Z"/>
+                <path d="M7 10L11 11M25 10L21 11M7 19Q16 15 25 19M14 14h.2M18 14h.2"/>
+              </svg>
+          <div><h2 id="resident-name">Grandpa Gus</h2><small id="gus-status"></small></div>
+          <button id="dismiss" aria-label="Close inspection" title="Return to previous view (Esc)">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="vitals">
+          <div class="need" id="hunger">
+            <span>Hunger</span><output></output>
+            <div role="meter" aria-label="Hunger" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+          <div class="need" id="personality">
+            <span id="trait"></span><output></output>
+            <div role="meter" aria-labelledby="trait" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+        </div>
+      </aside>
       <div class="lighting" role="group" aria-label="Time of day">
         <button data-light="dawn" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 8V2m-3 3 3-3 3 3M4 9l1.5 1.5M20 9l-1.5 1.5"/></svg>Dawn

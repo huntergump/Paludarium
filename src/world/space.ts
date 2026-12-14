@@ -1,7 +1,7 @@
 import {
-  DataTexture, LinearFilter, Matrix4, MirroredRepeatWrapping, RepeatWrapping, Texture, Vector3, Vector4,
+  DataTexture, LinearFilter, Matrix4, MirroredRepeatWrapping, RepeatWrapping, Texture, Vector2, Vector3, Vector4,
 } from 'three'
-import { randomSource } from './habitat.ts'
+import { mudHoles, randomSource } from './habitat.ts'
 
 function makeNoise() {
   const random = randomSource(751)
@@ -25,6 +25,7 @@ export function makeUniforms(stone: Texture, bark: Texture) {
     time: {value: 0},
     rain: {value: 0},
     frog: {value: new Vector4(0,100,0,0)},
+    mudHoles: {value: mudHoles.map(([x,z])=>new Vector2(x,z))},
     mistLevel: {value: 0},
     sky: {value: new Vector4(0, 1, 0, 0)},
     pixels: {value: 1},

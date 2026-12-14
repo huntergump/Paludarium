@@ -16,6 +16,19 @@ export function controls(clock:HabitatClock) {
   const pause = get<HTMLInputElement>('#pause')
   const sound = get<HTMLButtonElement>('#sound')
   const gusStatus=get('#gus-status')
+  const inspection=get('#inspection')
+  function meter(id:string){
+    const output=get(id+' output'),bar=get(id+' [role=meter]')
+    return (level:number)=>{
+      const value=String(Math.round(level))
+      if(bar.getAttribute('aria-valuenow')===value)return
+      bar.setAttribute('aria-valuenow',value)
+      bar.style.setProperty('--value',value+'%')
+      output.textContent=value+'%'
+    }
+  }
+  const hunger=meter('#hunger'),personality=meter('#personality')
+  const trait=get('#trait')
   const mix=ambience(sound,pause)
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     motion.checked = false
@@ -41,6 +54,12 @@ export function controls(clock:HabitatClock) {
       readClock(true)
     },
     select,readClock,mix,
+    dismiss:()=>{},
+    readMeters(appetite:number,traitName:string,mood:number){
+      hunger(appetite)
+      if(trait.textContent!==traitName)trait.textContent=traitName
+      personality(mood)
+    },
     readGus(action:string,meals:number){
       const text=action+' · '+meals+(meals===1?' fly':' flies')+' today'
       if(gusStatus.textContent!==text)gusStatus.textContent=text
@@ -55,7 +74,7 @@ export function controls(clock:HabitatClock) {
     camera=value
     revision++
     active('view',camera)
-    get('#gus-action').textContent=camera==='gus'?'Stop':'Follow'
+    inspection.hidden=camera!=='gus'
     for(const button of all('view')){
       if(button.dataset.view==='amber'||button.dataset.view==='coral')
         button.textContent=button.dataset.view===camera?'Stop following':'Follow'
@@ -65,9 +84,10 @@ export function controls(clock:HabitatClock) {
   }
   all('view').forEach(button=>button.onclick=()=>{
     const view=button.dataset.view as CameraMode
-    select(view==='gus' && camera==='gus'?'habitat':following() && view===camera?'manual':view)
+    select(following() && view===camera?'manual':view)
   })
   get('#reset').onclick=()=>select('habitat')
+  get('#dismiss').onclick=()=>state.dismiss()
   all('section').forEach(button=>button.onclick=()=>{
     const section=button.dataset.section!
     active('section',section)
@@ -147,12 +167,12 @@ export function controls(clock:HabitatClock) {
     if (e.key==='Escape' && !panel.hidden) {
       toggle(false)
       settings.focus()
-      }else if(e.key==='Escape' && (camera==='ambient'||camera==='gus'||following()))select('habitat')
+    }else if(e.key==='Escape' && camera==='gus')state.dismiss()
+    else if(e.key==='Escape' && (camera==='ambient'||following()))select('habitat')
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     if (e.key.toLowerCase()==='f' && document.fullscreenEnabled) expand.click()
     if (e.key.toLowerCase()==='m') sound.click()
     if (e.key.toLowerCase()==='p') paths.click()
-    if (e.key.toLowerCase()==='g')select(camera==='gus'?'habitat':'gus')
     if (e.key==='1')select('habitat')
     if (e.key==='2')select('aquarium')
     if (e.key==='3')select('ambient')

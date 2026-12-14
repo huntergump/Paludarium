@@ -1,22 +1,17 @@
 import { Euler, MathUtils, Vector3 } from 'three'
-import { bed, ledge } from './habitat.ts'
-import { V } from './mesh.ts'
+import { leap, type Rest, type Shore } from './shore.ts'
+import { Hunger } from './hunger.ts'
 import type { Fly, FlyPopulation } from './flies.ts'
-import type { FlightSurfaces } from './perches.ts'
 import type { Snapshot } from '../save.ts'
 
-const shelf=V(ledge.x,ledge.y+ledge.height*.93+.374,ledge.z)
-const pool=V(1.68,-.313,4.23)
-const mud=V(.88,bed(.88,4.95)-.275,4.95)
-const up=V(0,1,0)
+const up=new Vector3(0,1,0)
 const smooth=MathUtils.smoothstep
 const pulse=(t:number,a:number,b:number,c:number,d:number)=>smooth(t,a,b)*(1-smooth(t,c,d))
-const restingYaw=-.58
 const reach=1.38
-type Site='shelf'|'pool'|'mud'
-type Motion='jump'|'return'|'dive'|'rise'
-const duration={jump:1.18,return:1.94,dive:2.65,rise:2.35}
-const endSite:Record<Motion,Site>={jump:'pool',return:'shelf',dive:'mud',rise:'pool'}
+const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+type Motion='jump'|'return'|'dive'|'rise'|'glide'|'bury'|'emerge'
+type Leg={kind:Motion,from:Vector3,to:Vector3,duration:number}
+type Save=NonNullable<Snapshot['gus']>
 
 // The sound and inflatable throat use the same three syllables.
 export function bellow(t:number){
@@ -24,14 +19,15 @@ export function bellow(t:number){
 }
 
 export class Bullfrog {
-  readonly position=shelf.clone()
+  readonly position=new Vector3()
   readonly mouth=new Vector3()
   readonly tongue=new Vector3()
+  readonly hunger=new Hunger(480)
   private target=new Vector3()
   private direction=new Vector3()
   private rotation=new Euler(0,0,0,'YXZ')
   private random:()=>number
-  private surfaces:FlightSurfaces
+  private shore:Shore
   private flies:FlyPopulation
   private ripple:(p:Vector3,power:number)=>void
   private time=0
@@ -41,19 +37,22 @@ export class Bullfrog {
   private glance=0
   private nextCall=Infinity
   private nextMeal=3
-  private calmAt=0
+  private quiet=0
   private wasEvening=false
   private motionTime=0
   private hitTested=false
   private preyId=0
   private caught?:Fly
-  site:Site='shelf'
-  motion?:Motion
-  temper=0
+  private rest:Rest
+  private destination:Rest
+  private restingYaw:number
+  private legs:Leg[]=[]
+  private startled=false
+  crankiness=0
   meals=0
   today=0
   day=1
-  yaw=restingYaw
+  yaw=0
   pitch=0
   turn=0
   kick=0
@@ -67,91 +66,230 @@ export class Bullfrog {
   dust=0
   callTime=Infinity
   strikeTime=Infinity
+  get motion():Motion|undefined{return this.legs[0]?.kind}
+  get site(){return this.rest.site}
   get calling(){return this.callTime<1.29}
   get hunting(){return this.strikeTime<1.65}
   get status(){
-    if(this.motion)return {jump:'Taking the plunge',return:'Climbing ashore',dive:'Had enough',rise:'Coming up for air'}[this.motion]
+    if(this.motion)return {jump:'Taking the plunge',return:'Climbing ashore',dive:'Diving',
+      glide:'Gliding',rise:'Coming up for air',bury:'Had enough',emerge:'Waking up'}[this.motion]
     if(this.site==='mud')return 'Sulking in the mud'
     if(this.hunting)return this.caught?'Swallowing':this.hitTested?'Missed it':'Eyeing a fly'
-    if(this.calling)return this.temper?'Grumbling':'Calling'
-    if(this.temper>=2)return 'Losing patience'
-    if(this.temper)return 'Giving you the side-eye'
-    return this.site==='shelf'?'Guarding his rock':'Lying in wait'
+    if(this.calling)return this.crankiness>20?'Grumbling':'Calling'
+    if(this.crankiness>=70)return 'Losing patience'
+    if(this.crankiness>=30)return 'Giving you the side-eye'
+    return this.site==='shelf'?'Basking':'Lying in wait'
   }
 
-  constructor(flies:FlyPopulation,surfaces:FlightSurfaces,ripple:(p:Vector3,power:number)=>void,random=Math.random){
+  constructor(flies:FlyPopulation,shore:Shore,ripple:(p:Vector3,power:number)=>void,random=Math.random){
     this.random=random
-    this.surfaces=surfaces
+    this.shore=shore
     this.flies=flies
     this.ripple=ripple
-    this.nextMove=56+random()*55
+    this.destination=this.rest=this.startingPlace()
+    this.restingYaw=this.yaw=this.heading(this.rest)
+    this.nextMove=43+random()*49
     this.pose(0)
   }
 
-  snapshot():NonNullable<Snapshot['gus']>{
-    return {site:this.motion?endSite[this.motion]:this.site,temper:this.temper,
-      day:this.day,today:this.today,meals:this.meals}
+  private startingPlace(){
+    const {shore,random}=this
+    const nearby=shore.banks.filter(b=>Math.abs(b.point.x)<18)
+    const options=nearby.length?nearby:shore.banks
+    const choice=random()*1.5
+    if(choice>=1 || !options.length){
+      for(let i=0;i<20;i++){
+        const pool=shore.water(random()*29-14.5,random()*6.8)
+        if(pool && shore.refuge(pool.node))return pool
+      }
+    }
+    if(options.length)return options[Math.floor((choice%1)*options.length)]
+    const hole=shore.holes[0]
+    if(!hole)throw new Error('No accessible shoreline or mud refuge')
+    return shore.water(hole.point.x,hole.point.z)!
   }
-  restore(saved:NonNullable<Snapshot['gus']>,elapsed:number){
-    this.site=saved.site==='mud' && elapsed>=25?'pool':saved.site
-    this.temper=this.site==='mud'?3:Math.max(0,saved.temper-Math.floor(elapsed/18))
+
+  private heading(r:Rest){
+    const d=this.direction.subVectors(r.entry,r.point)
+    return MathUtils.clamp(Math.atan2(d.x,d.z)+(this.random()-.5)*1.64,-1.15,1.15)
+  }
+
+  snapshot():Save{
+    const destination=this.crankiness>=100 && this.destination.site!=='mud'?
+      this.shore.refuge(this.destination.node)?.to??this.destination:this.destination
+    const {point,site}=destination
+    return {site,spot:[point.x,point.z,this.restingYaw],hunger:this.hunger.value,
+      crankiness:this.crankiness,quiet:this.quiet,day:this.day,today:this.today,meals:this.meals}
+  }
+
+  restore(saved:Save,elapsed:number){
+    const {shore}=this
+    const [x,z,yaw]=saved.spot??[this.rest.entry.x,this.rest.entry.z,this.yaw]
+    // Revalidate saved coordinates against today's geometry, including older saves.
+    let found:Rest|undefined
+    if(saved.site==='pool'){
+      const pool=shore.water(x,z)
+      if(pool && shore.refuge(pool.node))found=pool
+    }else{
+      const choices=saved.site==='mud'?shore.holes:shore.banks
+      found=choices.find(b=>Math.hypot(b.point.x-x,b.point.z-z)<.01)
+      if(!found && saved.site==='mud')found=shore.refuge(this.rest.node)?.to
+    }
+    this.destination=this.rest=found??this.rest
+    this.yaw=this.restingYaw=yaw
     this.day=saved.day
     this.meals=saved.meals
     this.today=saved.today
-    this.calmAt=18
-    this.nextMove=this.site==='mud'?25-elapsed:this.site==='pool'?27+this.random()*31:this.nextMove
+    this.crankiness=saved.crankiness??Math.min(100,(saved.temper??0)*40)
+    this.quiet=saved.quiet??0
+    this.hunger.value=saved.hunger??25
+    if(this.site==='mud' && elapsed>=this.crankiness/2.5){
+      const buried=this.crankiness/2.5
+      this.metabolism(buried)
+      elapsed-=buried
+      this.destination=this.rest=shore.water(this.rest.point.x,this.rest.point.z)!
+    }
+    this.metabolism(elapsed)
+    this.nextMove=28+this.random()*43
     this.pose(0)
   }
 
-  // Future residents can irritate the old fellow with the same events.
-  disturb(reason:'tap'|'splash'|'visitor'){
-    if(this.motion || this.site==='mud' || this.temper===3)return
-    this.temper=Math.min(3,this.temper+1)
-    this.calmAt=this.time+18
-    this.nextBlink=this.time+.16
-    this.glance=reason==='tap'?.42:-.34
-    this.nextLook=this.time+2.5
-    if(!this.hunting && !this.calling)this.callTime=0
+  private metabolism(dt:number){
+    this.hunger.advance(dt)
+    const alone=Math.max(0,dt-this.quiet)
+    this.quiet=Math.max(0,this.quiet-dt)
+    if(this.site==='mud' && !this.motion){
+      this.crankiness=Math.max(0,this.crankiness-dt*2.5)
+    }else if(this.crankiness<100){
+      // Hunger gradually makes a calm frog testy. A poke can tip him over the edge.
+      const irritable=Math.max(0,this.hunger.value-55)
+      this.crankiness=this.crankiness<irritable?Math.min(irritable,this.crankiness+dt*.42):
+        Math.max(irritable,this.crankiness-alone*.58)
+    }
   }
 
-  private move(kind:Motion){
-    this.motion=kind
-    this.motionTime=0
-    if(kind==='rise')this.temper=0
+  disturb(reason:'tap'|'visitor'){
+    if((this.site==='mud' && !this.motion) || this.crankiness>=100)return
+    this.crankiness=Math.min(100,this.crankiness+40)
+    this.quiet=20
+    this.nextBlink=this.time+.13
+    this.glance=reason==='tap'?.42:-.34
+    this.nextLook=this.time+2.5
+    if(this.caught)this.caught.carried=false
+    this.caught=undefined
+    this.strikeTime=Infinity
+    this.jaw=this.eyes=this.extension=0
+    if(this.position.y>-.6)this.callTime=0
+    this.startled=true
+    if(!this.motion)this.depart()
+    else if(this.motion==='glide')this.swimFrom(this.position.clone())
+    else if(this.motion==='rise'){
+      this.legs=[]
+      this.addLeg('dive',this.position.clone(),this.destination.node,.77)
+    }
+  }
+
+  private addLeg(kind:Motion,from:Vector3,to:Vector3,duration:number){
+    if(!this.legs.length)this.motionTime=0
+    this.legs.push({kind,from,to,duration})
+  }
+  private depart(){
+    const {point,entry,node,site}=this.rest
+    if(site==='shelf')this.addLeg('jump',point,entry,.7+.11*point.distanceTo(entry))
+    if(site==='mud')this.addLeg('emerge',point,node,1.13)
+    else this.addLeg('dive',entry,node,.94)
+  }
+
+  private choose(from:Vector3){
+    const {shore,random}=this
+    if(this.crankiness>=100)return shore.refuge(from)
+    const land=!this.startled && this.site==='pool' && random()<.72
+    const banks=land?shore.banks.filter(b=>Math.abs(b.point.x-from.x)<17):[]
+    for(let i=0;i<30;i++){
+      const bank=banks.length>0 && i<8
+      const to=bank?banks[Math.floor(random()*banks.length)]:
+        shore.water(from.x+(random()-.5)*(this.startled?16:28),random()*12.8-6)
+      if(!to || to.point.distanceTo(this.rest.point)<2.4)continue
+      const path=shore.route(from,to.node)
+      if(path && (bank || shore.refuge(to.node)))return {to,path}
+    }
+    // Even a narrow cove has a verified way back up the entry column.
+    const to=shore.water(this.rest.entry.x,this.rest.entry.z)!
+    const path=shore.route(from,to.node)
+    if(path)return {to,path}
+  }
+
+  private swimFrom(from:Vector3){
+    const trip=this.choose(from)
+    if(!trip)return
+    this.legs=[]
+    const {to,path}=trip
+    this.destination=to
+    this.restingYaw=this.heading(to)
+    // Vary depth between the entry columns where there is room to do so.
+    if(path.length===2 && from.distanceTo(to.node)>4 && to.site!=='mud'){
+      const mid=from.clone().lerp(to.node,.5)
+      mid.y-=.8+this.random()*2.5
+      const a=this.shore.route(from,mid),b=this.shore.route(mid,to.node)
+      if(a?.length===2 && b?.length===2)path.splice(1,0,mid)
+    }
+    for(let i=1;i<path.length;i++){
+      const distance=path[i-1].distanceTo(path[i])
+      if(distance>.001)this.addLeg('glide',path[i-1],path[i],.2+distance/(this.startled?3.9:2.8))
+    }
+    this.startled=false
+    if(to.site==='mud')this.addLeg('bury',to.node,to.point,1.28)
+    else{
+      this.addLeg('rise',to.node,to.entry,1.14)
+      if(to.site==='shelf')this.addLeg('return',to.entry,to.point,1.38)
+    }
   }
   private travel(dt:number,evening:boolean){
-    const m=this.motion!
-    const oldY=this.position.y
+    const {from,to,kind,duration}=this.legs[0]
     this.motionTime+=dt
-    const t=Math.min(1,this.motionTime/duration[m])
-    this.turn=0
+    const t=Math.min(1,this.motionTime/duration)
+    const d=this.direction.subVectors(to,from)
+    const jump=kind==='jump' || kind==='return'
+    const gliding=kind==='glide'
+    const oldY=this.position.y
+    let facing=this.yaw
+    if(jump || gliding)facing=Math.atan2(d.x,d.z)
+    if(this.legs.length===1 && (kind==='return'||kind==='rise'||kind==='bury'))
+      facing+=angle(this.restingYaw-facing)*smooth(t,.54,.93)
+    this.yaw+=angle(facing-this.yaw)*(1-Math.exp(-dt*15))
+    this.turn*=Math.exp(-dt*9)
+    this.blink=pulse(this.time-this.nextBlink,0,.08,.13,.32)
+    this.throat=bellow(this.callTime)
+    this.squat=0
     this.pitch=0
-    this.yaw=restingYaw
-    if(m==='jump'||m==='return'){
-      const back=m==='return'
-      const u=smooth(t,back?.28:.14,back?.78:.87)
-      this.position.lerpVectors(back?pool:shelf,back?shelf:pool,u)
-      this.position.y+=Math.sin(Math.PI*u)*(back?1.47:1.03)
-      if(back)this.yaw+=Math.PI*(smooth(t,0,.28)+smooth(t,.78,1))
-      this.pitch=(u-.37)*1.25*Math.sin(Math.PI*u)
+    if(jump){
+      const u=smooth(t,.16,.87)
+      if(kind==='jump')leap(this.position,from,to,u)
+      else leap(this.position,to,from,1-u)
+      this.pitch=(u-(kind==='jump'?.31:.69))*1.46*Math.sin(Math.PI*u)
       this.squat=pulse(t,0,.1,.14,.26)+pulse(t,.77,.87,.89,1)*.64
       this.kick=pulse(u,0,.26,.63,1)
     }else{
-      const down=m==='dive'
-      const u=smooth(t,down?0:.09,down?.93:1)
-      this.position.lerpVectors(down?pool:mud,down?mud:pool,u)
-      this.pitch=(down?1:-1)*1.32*pulse(t,0,.22,.68,.94)
-      this.kick=(.55-.45*Math.cos(t*6*Math.PI))*pulse(t,0,.17,.72,1)
-      this.dust=down?smooth(t,.76,1):1-smooth(t,.14,.57)
+      const u=smooth(t,0,1)
+      this.position.lerpVectors(from,to,u)
+      const stroke=pulse(t,0,.19,.76,1)
+      this.pitch=-Math.atan2(d.y,Math.max(.55,Math.hypot(d.x,d.z)))*stroke
+      this.kick=(.55-.45*Math.cos(this.motionTime*7.5))*stroke
+      if(kind==='bury')this.dust=smooth(t,.47,1)
+      if(kind==='emerge')this.dust=1-smooth(t,.06,.58)
     }
     if((oldY<0)!==(this.position.y<0))this.ripple(this.position,.17)
-    if(t>=1){
-      this.site=endSite[m]
-      this.motion=undefined
-      this.nextMove=this.time+(this.site==='mud'?21+this.random()*9:
-        this.site==='shelf'?(evening?39:70)+this.random()*52:28+this.random()*43)
-    }
+    if((kind==='dive' && t<=dt/duration) || (kind==='rise' && t>=1))this.ripple(this.position,.095)
+    if(t<1)return
+    this.legs.shift()
+    this.motionTime=0
+    if(kind==='dive' || kind==='emerge')this.swimFrom(to)
+    if(this.motion)return
+    this.rest=this.destination
+    this.nextMove=this.time+(this.site==='shelf'?(evening?39:64)+this.random()*48:24+this.random()*39)
+    if(this.startled || (this.crankiness>=100 && this.site!=='mud'))this.depart()
   }
+
   private aim(){
     this.rotation.set(this.pitch,this.yaw,0,'YXZ')
     this.mouth.set(0,.035,.76).applyAxisAngle(up,this.turn)
@@ -168,7 +306,7 @@ export class Bullfrog {
       const v=this.direction.subVectors(f.position,this.mouth).applyAxisAngle(up,-this.yaw)
       const d=v.length()
       if(d>best || v.z<.13 || v.y<-.42 || v.y>1.07 || Math.abs(v.x)>v.z+.31)continue
-      if(this.surfaces.cast(this.mouth,f.position,this.time))continue
+      if(this.shore.surfaces.cast(this.mouth,f.position,this.time))continue
       best=d
       this.target.copy(f.position)
       this.preyId=f.id
@@ -180,8 +318,8 @@ export class Bullfrog {
   private pose(dt:number){
     const t=this.time, s=this.strikeTime
     const float=this.site==='pool'
-    this.position.copy(float?pool:this.site==='mud'?mud:shelf)
-    this.yaw=restingYaw
+    this.position.copy(this.rest.point)
+    this.yaw=this.restingYaw
     this.pitch=float?-.112+.016*Math.sin(t*2):0
     this.kick=this.squat=this.jaw=this.eyes=this.extension=0
     this.breath=Math.sin(t*3.2)*.5+.5
@@ -221,11 +359,12 @@ export class Bullfrog {
       this.hitTested=true
       // Test the actual tip at peak extension even on a slow frame.
       this.tongue.copy(this.mouth).add(to)
-      if(!this.surfaces.cast(this.mouth,this.tongue,t) && this.flies.consume(this.preyId,this.tongue,.142)){
+      if(!this.shore.surfaces.cast(this.mouth,this.tongue,t) && this.flies.consume(this.preyId,this.tongue,.142)){
         this.caught=this.flies.flies.find(f=>f.id===this.preyId)
         this.meals++
         this.today++
-        this.temper=Math.max(0,this.temper-1)
+        this.hunger.feed(32)
+        this.crankiness=Math.max(0,this.crankiness-24)
       }
       if(float)this.ripple(this.position,.063)
     }
@@ -242,16 +381,13 @@ export class Bullfrog {
     this.time+=dt
     this.strikeTime+=dt
     this.callTime+=dt
+    this.metabolism(dt)
     const t=this.time
     if(evening!==this.wasEvening){
       this.wasEvening=evening
       this.nextCall=evening?t+2+this.random()*4:Infinity
     }
     if(this.motion){this.travel(dt,evening);return}
-    if(this.site!=='mud' && this.temper && this.temper<3 && t>=this.calmAt){
-      this.temper--
-      this.calmAt=t+18
-    }
     if(t>this.nextBlink+.32)this.nextBlink=t+3+this.random()*7
     this.blink=pulse(t-this.nextBlink,0,.08,.13,.32)
     if(t>=this.nextLook){
@@ -266,13 +402,13 @@ export class Bullfrog {
     this.pose(dt)
     if(this.hunting || this.calling)return
     if(this.site==='mud'){
-      if(t>=this.nextMove)this.move('rise')
-    }else if(this.temper===3 || t>=this.nextMove){
-      this.move(this.site==='shelf'?'jump':this.temper===3?'dive':'return')
+      if(this.crankiness===0)this.depart()
+    }else if(this.crankiness>=100 || t>=this.nextMove){
+      this.depart()
     }else if(t>=this.nextCall){
       this.callTime=0
       this.nextCall=t+18+this.random()*32
       if(this.site==='pool')this.ripple(this.position,.046)
-    }else if(t>=this.nextMeal)this.hunt()
+    }else if(this.hunger.value>6 && (t>=this.nextMeal || this.hunger.value>70))this.hunt()
   }
 }

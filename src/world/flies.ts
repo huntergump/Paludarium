@@ -1,5 +1,6 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import type { Habitat } from './habitat.ts'
+import type { Rest } from './shore.ts'
 import { FlightSurfaces, samplePerch, type Perch } from './perches.ts'
 
 const up=new Vector3(0,1,0)
@@ -48,6 +49,7 @@ export class Fly {
 export class FlyPopulation {
   readonly flies:Fly[]=[]
   private targets:Vector3[]
+  private banks:Rest[]
   private random:()=>number
   private surfaces:FlightSurfaces
   private serial=0
@@ -56,7 +58,8 @@ export class FlyPopulation {
   private next=new Vector3()
   private aim=new Quaternion()
 
-  constructor(layout:Habitat,surfaces:FlightSurfaces,random=Math.random){
+  constructor(layout:Habitat,surfaces:FlightSurfaces,random=Math.random,banks:Rest[]=[]){
+    this.banks=banks
     this.surfaces=surfaces
     this.random=random
     this.targets=[
@@ -130,12 +133,15 @@ export class FlyPopulation {
       else goal.set(f.home,1,-4)
       goal.y-=.33
       goal.z-=.45
-    }else if(Math.abs(f.home-3)<=4 && r()<(this.night?.32:.115)){
-      // The damp moss and quiet surface attract short, irregular visits.
-      // These are fixed habitat features, independent of any predator.
-      const moss=r()<.57
-      goal.set((moss?2.66:.96)+(r()-.5)*2.36,(moss?.88:.19)+r()*.77,
-        (moss?2.68:5.05)+r()*1.24)
+    }else if(r()<(this.night?.32:.115)){
+      // Visit damp banks and open water independently of any predators.
+      const near=this.banks.filter(b=>Math.abs(b.point.x-f.home)<7)
+      const bank=near[Math.floor(r()*near.length)]
+      if(bank && r()<.72){
+        goal.lerpVectors(bank.point,bank.entry,.25+r()*.28)
+        goal.y=bank.point.y+.15+r()*.6
+        goal.x+=r()*1.6-.8
+      }else goal.set(f.home+(r()-.5)*6,.17+r()*.54,1+r()*6)
       f.hover=.43+r()*.91
     }else{
       const hop=.33+2.67*r()**1.5

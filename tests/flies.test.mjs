@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Texture, Vector3 } from 'three'
 import { bed, fall, habitat, lips, randomSource } from '../src/world/habitat.ts'
+import { Shore } from '../src/world/shore.ts'
 import { Bullfrog } from '../src/world/bullfrog.ts'
 import { frogModel } from '../src/world/frogModel.ts'
 import { makeUniforms } from '../src/world/space.ts'
@@ -19,7 +20,8 @@ for(let x=-60;x<60;x+=10){
   surfaces.add(hardscape(layout,x,x+10))
   surfaces.add(garden(layout,x,x+10))
 }
-const population=()=>new FlyPopulation(layout,surfaces,randomSource(364))
+const water=new SwimSpace(layout),shore=new Shore(layout,water,surfaces)
+const population=()=>new FlyPopulation(layout,surfaces,randomSource(364),shore.banks)
 
 test('flies dart in three dimensions, alight on modeled surfaces and leave again',()=>{
   const pop=population()
@@ -131,10 +133,10 @@ test('listener pans with camera, attenuates distant falls, and suppresses out-of
 
 function ambush(){
   const pop=population()
-  const frog=new Bullfrog(pop,surfaces,()=>{},randomSource(38))
+  const frog=new Bullfrog(pop,shore,()=>{},randomSource(38))
   const fly=pop.flies[0]
   for(const insect of pop.flies)insect.position.set(17,3,2)
-  fly.position.copy(frog.mouth).add(new Vector3(-.59,.4,.74))
+  fly.position.copy(frog.mouth).add(new Vector3(0,.37,.94).applyAxisAngle(new Vector3(0,1,0),frog.yaw))
   fly.elapsed=fly.duration
   return {pop,frog,fly}
 }
@@ -142,6 +144,7 @@ function ambush(){
 test('Gus strikes a reachable fly, retracts the tongue, then swallows with his eyes',()=>{
   const {frog,fly}=ambush()
   const model=frogModel(frog,makeUniforms(new Texture(),new Texture()))
+  frog.crankiness=35
   let maxJaw=0,hit=false,retracted=false,swallow=false
   for(let n=0;n<330;n++){
     frog.update(1/60,1,false)
@@ -162,6 +165,7 @@ test('Gus strikes a reachable fly, retracts the tongue, then swallows with his e
   assert.ok(maxJaw>.9 && hit && swallow)
   assert.equal(frog.meals,1)
   assert.equal(frog.today,1)
+  assert.ok(frog.crankiness<12 && frog.hunger.value<1)
   assert.equal(frog.eyes,0)
   frog.update(.01,2,false)
   assert.equal(frog.today,0)
@@ -183,12 +187,11 @@ test('an escaping fly is never eaten remotely and a missed strike has no swallow
   assert.equal(frog.meals,0)
 })
 
-test('Gus calls at dusk, dives down a clear route when irritated, then cools off and returns',()=>{
-  const pop=population(),water=new SwimSpace(layout),rings=[]
-  const frog=new Bullfrog(pop,surfaces,p=>rings.push(p.clone()),randomSource(82))
+test('one poke launches a dive and further disturbances send Gus to a shared refuge',()=>{
+  const pop=population(),rings=[]
+  const frog=new Bullfrog(pop,shore,p=>rings.push(p.clone()),randomSource(82))
   const start=frog.position.clone()
   for(const f of pop.flies)f.absent=200
-  const states=new Set()
   let loud=0
   for(let i=0;i<600;i++){
     frog.update(1/60,1,true)
@@ -196,34 +199,105 @@ test('Gus calls at dusk, dives down a clear route when irritated, then cools off
     assert.ok(frog.position.distanceTo(start)<.01)
   }
   assert.ok(loud>.95)
-  for(const reason of ['tap','visitor','splash'])frog.disturb(reason)
-  for(let i=0;i<7200;i++){
+  frog.disturb('tap')
+  assert.equal(frog.crankiness,40)
+  assert.equal(frog.motion,'jump')
+  const motions=new Set()
+  for(let i=0;i<600;i++){
     frog.update(1/60,1,false)
-    const p=frog.position
-    if(p.y<-.7)assert.equal(water.solid(p,.55),null)
-    if(!frog.motion)states.add(frog.site)
-    if(frog.site==='mud' && !frog.motion){
-      assert.ok(p.y<bed(p.x,p.z))
-      const restore=new Bullfrog(pop,surfaces,()=>{})
-      restore.restore(frog.snapshot(),60)
-      assert.equal(restore.site,'pool')
-      assert.equal(restore.temper,0)
-    }
+    if(frog.motion)motions.add(frog.motion)
+    if(frog.position.y<-.7)assert.equal(water.solid(frog.position,.7),null)
   }
-  assert.ok(states.has('mud') && states.has('pool') && states.has('shelf'))
-  assert.equal(frog.temper,0)
-  assert.ok(rings.length>=2)
-  const before=frog.position.clone()
+  assert.deepEqual([...motions],['jump','dive','glide','rise'])
+  assert.equal(frog.site,'pool')
+  assert.equal(frog.crankiness,40)
+  frog.disturb('visitor')
+  assert.equal(frog.crankiness,80)
+  assert.equal(frog.motion,'dive')
+  for(let i=0;i<68;i++)frog.update(1/60,1,false)
+  frog.disturb('tap')
+  assert.equal(frog.crankiness,100)
+  for(let i=0;i<720 && frog.motion;i++)frog.update(1/60,1,false)
+  assert.equal(frog.site,'mud')
+  const p=frog.position
+  assert.ok(p.y<bed(p.x,p.z))
+  assert.ok(shore.holes.some(b=>b.point.equals(p)))
+  const paused=frog.snapshot()
   frog.update(0,1,true)
-  assert.ok(before.equals(frog.position))
+  assert.deepEqual(frog.snapshot(),paused)
+  const restore=new Bullfrog(pop,shore,()=>{})
+  restore.restore(paused,20)
+  assert.equal(restore.site,'mud')
+  assert.ok(Math.abs(restore.crankiness-50)<.1)
+  for(let i=0;i<3000;i++)frog.update(1/60,1,false)
+  assert.equal(frog.crankiness,0)
+  assert.equal(frog.site,'pool')
+  assert.ok(rings.length>=3)
+  restore.restore(paused,60)
+  assert.equal(restore.site,'pool')
+  assert.equal(restore.crankiness,0)
 })
 
-test('the original flies can visit both hunting sites and feed a stationary resident',()=>{
-  const pop=population(),frog=new Bullfrog(pop,surfaces,()=>{},randomSource(23))
-  for(let i=0;i<10800;i++){
-    pop.update(1/60,0,true)
-    frog.update(1/60,1,true)
+test('Gus uses measured dry surfaces, reaches mud across the habitat and stays clear of roots',()=>{
+  assert.ok(shore.banks.length>20 && shore.holes.length>=3)
+  const used=new Set()
+  const pop=population()
+  for(const bank of shore.banks){
+    const {x,y,z}=bank.point
+    const floor=surfaces.cast(bank.point,new Vector3(x,0,z),0,true)
+    assert.ok(floor && ['stone','wood'].includes(floor.kind))
+    assert.ok(Math.abs(y-floor.point.y-.374)<.001)
+    const f=new Bullfrog(pop,shore,()=>{},randomSource(1))
+    f.restore({...f.snapshot(),spot:[x,z,0]},0)
+    for(let i=0;i<3;i++)f.disturb('tap')
+    let last=f.position.clone()
+    for(let t=0;t<500 && f.motion;t++){
+      f.update(.05,1,false)
+      const p=f.position
+      assert.ok(p.distanceTo(last)<.7,'no teleport during a dive')
+      if(p.y<-.7)assert.equal(water.solid(p,.75),null)
+      last.copy(p)
+    }
+    assert.equal(f.site,'mud')
+    used.add(f.position.x)
   }
-  assert.ok(frog.meals>=2)
+  assert.equal(used.size,shore.holes.length)
+})
+
+test('Gus rests at varied shores and open water coordinates and can still hunt local flies',()=>{
+  const pop=population(),frog=new Bullfrog(pop,shore,()=>{},randomSource(23))
+  const banks=new Set(),pools=new Set()
+  for(let i=0;i<9600;i++){
+    pop.update(.05,0,true)
+    frog.update(.05,1,true)
+    if(frog.motion==='glide')assert.equal(water.obstacle(frog.position,.8),null)
+    if(!frog.motion)(frog.site==='pool'?pools:banks).add(frog.snapshot().spot.join(','))
+  }
+  assert.ok(banks.size>=2 && pools.size>=2)
+  assert.ok(frog.meals>=1)
   assert.equal(pop.flies.length,14)
+})
+
+test('meters and safe positions persist, quiet helps, hunger irritates and old saves load',()=>{
+  const pop=population()
+  const newFrog=()=>new Bullfrog(pop,shore,()=>{},randomSource(676))
+  const f=newFrog()
+  f.disturb('tap')
+  for(let i=0;i<240;i++)f.update(.05,1,false)
+  const saved=f.snapshot()
+  assert.equal(saved.site,'pool')
+  const g=newFrog()
+  g.restore(saved,0)
+  assert.deepEqual(g.snapshot(),saved)
+  g.restore(saved,35)
+  assert.ok(g.crankiness<40 && g.crankiness>0)
+  g.restore({...saved,crankiness:0},500)
+  assert.equal(g.hunger.value,100)
+  assert.ok(g.crankiness>0)
+  g.restore({site:'shelf',temper:1,meals:7,today:2,day:3},0)
+  assert.equal(g.meals,7)
+  assert.equal(g.crankiness,40)
+  const invalid=newFrog()
+  invalid.restore({...saved,spot:[-9,1,0]},0)
+  assert.equal(invalid.site,'shelf')
 })

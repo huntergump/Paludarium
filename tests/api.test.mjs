@@ -58,6 +58,13 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   assert.deepEqual(saved.state,next)
   assert.equal(saved.revision,2)
   assert.ok(saved.elapsed>=119 && saved.elapsed<130)
+  const gus={site:'pool',spot:[-3.47,4.1,-.62],hunger:52.5,crankiness:80,quiet:17.5,
+    day:3,meals:7,today:2}
+  for(const invalid of [{hunger:101},{crankiness:-1},{quiet:21},{spot:[90,4,0]}]){
+    assert.equal((await put(cookie,2,{...state,gus:{...gus,...invalid}})).status,400)
+  }
+  assert.deepEqual(await (await put(cookie,2,{...state,gus})).json(),{revision:3})
+  assert.deepEqual((await (await get(cookie)).json()).state.gus,gus)
   assert.equal((await (await get('')).json()).state,null)
   const { rows } = await db.query("SELECT to_regclass('public.habitats') AS wrong, owner_hash FROM paludarium.habitats")
   assert.equal(rows.length,1)

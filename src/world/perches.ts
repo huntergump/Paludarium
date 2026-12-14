@@ -73,7 +73,7 @@ export class FlightSurfaces {
 
   // Stop at the nearest surface along a flight segment. A longer ray can
   // also be used to find a landing target through gaps in the vegetation.
-  cast(from:Vector3,to:Vector3,t:number):Perch|undefined{
+  cast(from:Vector3,to:Vector3,t:number,solidOnly=false):Perch|undefined{
     const ray=this.ray
     const length=ray.direction.subVectors(to,from).length()
     if(length<1e-7)return
@@ -91,6 +91,8 @@ export class FlightSurfaces {
             if(!cell)continue
             for(let n=0;n<cell.length;n+=2){
               const g=this.geometry[cell[n]], offset=cell[n+1]
+              const k=g.attributes.detail.getX(g.index!.getX(offset))
+              if(solidOnly && k===LEAF)continue
               triangle(g,offset,t)
               const hit=ray.intersectTriangle(a,b,c,false,this.hit)
               if(!hit)continue
@@ -100,7 +102,6 @@ export class FlightSurfaces {
               const side=normal.dot(ray.direction)>0?-1:1
               const weights=Triangle.getBarycoord(hit,a,b,c,new Vector3())
               if(!weights)continue
-              const k=g.attributes.detail.getX(g.index!.getX(offset))
               contact={geometry:g,offset,side,weights,point:hit.clone(),normal:normal.multiplyScalar(side),
                 kind:k===LEAF?'leaf':k===ROCK?'stone':'wood'}
               nearest=dist

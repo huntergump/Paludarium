@@ -39,7 +39,8 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
 }
 
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
-    follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean},
+    follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
+      inspect:(ray:Raycaster)=>boolean},
     splash: (p: Vector3) => void) {
   const camera = new PerspectiveCamera(fov,1,.35,115)
   const pointer = new Vector2(), gaze = new Vector2()
@@ -51,16 +52,24 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   const angle = document.querySelector<HTMLInputElement>('#angle')!
   const degrees = document.querySelector<HTMLOutputElement>('#degrees')!
   let zoom=1,target=1,yaw=0,turn=0
-  let drag=false, orbit=false, startX=0,startY=0
+  let drag=false, orbit=false, startX=0,startY=0,pressedAt=0
+  let previous:Snapshot['camera']|undefined
   let width=1, pixelsHigh=1, revision=-1, tour=0
   function resize(w:number,h:number) {
     width=w
     pixelsHigh=h
   }
 
-  function pick(x:number,y:number) {
+  function pick(x:number,y:number,inspect=false) {
     ray.setFromCamera(new Vector2(x/width*2-1,1-y/pixelsHigh*2),camera)
-    if(!ui.paused && objects.interact(ray))return
+    if(inspect){
+      if(objects.inspect(ray)){
+        if(ui.camera!=='gus')previous=snapshot()
+        ui.select('gus')
+      }else ui.dismiss()
+      return
+    }
+    if(ui.paused || objects.interact(ray))return
     const {origin,direction} = ray.ray
     if(direction.z>=-.02)return
     const p = ray.ray.at((4.9-origin.z)/direction.z,new Vector3())
@@ -104,6 +113,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     fingers.set(event.pointerId,new Vector2(event.clientX,event.clientY))
     drag=fingers.size>1
     orbit=event.shiftKey || event.button===2
+    pressedAt=event.timeStamp
     startX=event.clientX
     startY=event.clientY
   }
@@ -134,7 +144,10 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   }
   canvas.onpointerleave=()=>pointer.set(0,0)
   canvas.onpointerup=ev=>{
-    if(fingers.has(ev.pointerId) && !drag && !orbit)pick(ev.clientX,ev.clientY)
+    if(fingers.has(ev.pointerId) && !drag && Math.hypot(ev.clientX-startX,ev.clientY-startY)<4){
+      const inspect=ev.button===2 || (ev.pointerType==='touch' && ev.timeStamp-pressedAt>=500)
+      if(inspect || !orbit)pick(ev.clientX,ev.clientY,inspect)
+    }
     fingers.delete(ev.pointerId)
     canvas.classList.remove('dragging')
   }
@@ -205,10 +218,22 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     return camera.projectionMatrix.elements[5]*.5
   }
   function snapshot():Snapshot['camera']{
+    if(ui.camera==='gus' && previous)return previous
     const mode=ui.camera==='amber'||ui.camera==='coral'?'manual':ui.camera
     return {mode,x:focus.x,y:focus.y,zoom:target,turn,tour}
   }
+  ui.dismiss=()=>{
+    if(ui.camera!=='gus' || !previous)return
+    ui.select(previous.mode)
+    adjust(previous.zoom)
+    rotate(previous.turn)
+    tour=previous.tour
+    focus.set(previous.x,previous.y)
+    revision=ui.revision
+    previous=undefined
+  }
   function restore(saved:Snapshot['camera']){
+    if(saved.mode==='gus')return // A legacy follow camera should never reveal a resident.
     ui.select(saved.mode)
     revision=ui.revision
     adjust(saved.zoom)

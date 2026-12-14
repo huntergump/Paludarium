@@ -5,8 +5,8 @@ import { canopy, type Crown } from './canopy.ts'
 // The planted banks and distant woodland continue beyond that volume.
 export const bounds = { left:-60, right:60, front:8, back:-16 }
 export const fall = { x:-6.25, z:-.4 }
-// A low mossy lip on the front of the stump, beside an open dive lane.
-export const ledge = { x:3.58, y:-.22, z:1.65, height:.72 }
+// Soft patches shared by the bed material and burrowing residents.
+export const mudHoles = [[-47,6.12],[-25.6,5.22],[.88,4.95],[28,6.75],[48.5,5.98]] as const
 // Each lip gives x, elevation, depth and sheet width. The next lip is
 // the landing point, shared by the spray and the moving sheet.
 export const lips = [
@@ -283,10 +283,6 @@ export function habitat() {
   rock(5.09,-4.19,-6.51,1.53,4.31,1.62,.32)
   rock(6.51,-5.88,-5.39,1.34,2.95,1.29,.34)
   rock(-9.68,-6.73,.34,1.54,2.83,2.16,.33)
-  rock(ledge.x,ledge.y,ledge.z,1.91,ledge.height,1.57,.94)
-  rock(3.93,-1.46,1.62,1.24,1.17,1.05,.38)
-  plant('fern',4.79,.12,1.42,1.12)
-  plant('grass',4.98,.09,1.49,.77)
   return {rocks,limbs,plants}
 }
 export type Habitat = ReturnType<typeof habitat>
