@@ -7,10 +7,11 @@ import type { pebbles } from './pebbles.ts'
 import { den, doorstep, facing, nursery, type Mussels, type Reef, type Step, type Trip } from './reef.ts'
 import { Speech } from './speech.ts'
 import { frogScale } from './shore.ts'
+import { FoodJar, planJar } from './foodJar.ts'
 
 type Save=NonNullable<Snapshot['octa']>
 type Stones=ReturnType<typeof pebbles>
-type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'
+type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'|'jar'
 const smooth=MathUtils.smoothstep
 const up=new Vector3(0,1,0)
 const names:Record<Act,string>={
@@ -18,6 +19,7 @@ const names:Record<Act,string>={
   bat:'Pebble bowling',shore:'Exploring the shore',home:'Heading home',sleep:'In the den',
   retreat:'Slipping away',ditch:'Hiding the evidence',hide:'Playing hide & seek',
   dig:'Clearing the den',
+  jar:'Opening a jar',
 }
 
 export const colors={
@@ -92,6 +94,9 @@ export class Octopus {
   stride=0
   carrying=false
   readonly discarded:Vector3[]=[]
+  jar?:FoodJar
+  private beak=new Vector3()
+  private cameraPoint=new Vector3()
 
   constructor(reef:Reef,gus:Bullfrog,stones:Stones,ripple:(p:Vector3)=>void,random=Math.random){
     this.reef=reef
@@ -100,11 +105,17 @@ export class Octopus {
     this.ripple=ripple
     this.random=random
   }
-  get status(){return names[this.act]}
+  get status(){return this.jar?.status??names[this.act]}
+  get focus(){
+    const jar=this.jar
+    if(!jar)return this.position
+    return this.cameraPoint.lerpVectors(this.position,jar.focus,smooth(jar.opacity,0,1))
+  }
   get digging(){return this.act==='dig'?this.age:0}
   get rubble(){return this.act==='dig'?smooth(this.age,.7,1.92):1-smooth(this.time-this.cleared,0,38)}
   get mood():keyof typeof colors{
     if(this.act==='sleep' || this.act==='dig')return 'Sleepy'
+    if(this.jar && !this.jar.eaten)return this.jar.time>2.4?'Mischievous':'Curious'
     if(this.time<this.embarrassed)return 'Sheepish'
     if(this.wave || this.time<this.gleeful)return 'Gleeful'
     if(this.act==='stalk'||this.act==='poke'||this.act==='hide')return 'Mischievous'
@@ -114,7 +125,8 @@ export class Octopus {
   }
 
   snapshot():Save{
-    const p=this.act==='hide'?this.returnNode:this.back.at(-1)?.point??this.position
+    const exit=this.jar?this.walk:this.back
+    const p=this.act==='hide'?this.returnNode:exit.at(-1)?.point??this.position
     return {spot:[p.x,p.y,p.z],hunger:this.hunger.value,fun:this.fun,meals:this.meals,
       streak:this.streak,best:this.best,pokes:this.pokes,spotted:this.spotted,games:this.games,wins:this.wins,
       cooldown:Math.max(0,this.nextPrank-this.time),
@@ -142,13 +154,14 @@ export class Octopus {
     this.speech.say(line,{tone:'reply',delay,duration:1.7})
   }
   waveBack(){
-    if(this.act==='hide' || this.waveUntil>this.time)return
+    if(this.jar || this.act==='hide' || this.waveUntil>this.time)return
     this.waveUntil=this.time+2.1
     this.enjoy(7)
     this.quip(this.random()<.5?'High eight!':'Tag!')
   }
 
   hideAt(p:Vector3,cover:Octopus['cover']){
+    if(this.jar)return
     this.returnNode.copy(this.back.at(-1)?.point??this.position)
     this.position.copy(p)
     this.velocity.setScalar(0)
@@ -166,6 +179,39 @@ export class Octopus {
     this.camo=1
     this.cover=cover
     this.age=0
+  }
+
+  dropJar(){
+    if(this.jar || this.act==='hide' || this.carrying)return false
+    // Finish descending a bank or emerging from the den before swimming.
+    const exit=this.path.length?[]:this.back.length?this.back:this.walk
+    const from=exit.at(-1)?.point??this.position
+    const plan=planJar(this.reef,from,this.stones,this.gus.position)
+    if(!plan)return false
+    this.jar=new FoodJar(plan.base,line=>this.quip(line),this.ripple)
+    this.waveUntil=this.wave=0
+    this.speech.clear()
+    this.go('jar',plan.path)
+    this.walk=exit.slice()
+    return true
+  }
+
+  private puzzle(dt:number){
+    const jar=this.jar!
+    const eaten=jar.eaten
+    this.beak.set(0,-.125,.187).applyAxisAngle(up,this.yaw).add(this.position)
+    jar.update(dt,!this.walk.length && !this.path.length,this.beak)
+    if(!eaten && jar.eaten){
+      this.hunger.feed(46)
+      this.meals++
+      this.enjoy(28)
+    }
+    if(jar.done){
+      this.jar=undefined
+      this.act='explore'
+      this.age=0
+      this.wait=4
+    }
   }
 
   reveal(found:boolean|null){
@@ -426,11 +472,11 @@ export class Octopus {
   }
 
   private move(dt:number){
-    const walking=!this.path.length
+    const walking=!this.path.length || (!!this.jar && !!this.walk.length)
     const p=walking?this.walk[0].point:this.path[0]
     const stealth=this.act==='stalk' && this.position.distanceTo(this.gus.position)<4
     const escape=this.getaway>this.time
-    const speed=walking?(escape?1.6:.86):escape?4.5:stealth?.88:this.act==='explore'?1.82:2.56
+    const speed=walking?(escape || this.jar?1.6:.86):escape?4.5:this.jar?3.36:stealth?.88:this.act==='explore'?1.82:2.56
     const distance=this.position.distanceTo(p)
     const step=Math.min(distance,dt*speed*(walking?1:.96+.24*Math.sin(this.time*5)))
     if(distance>.00001)this.position.lerp(p,step/distance)
@@ -445,7 +491,7 @@ export class Octopus {
 
   private orient(dt:number){
     const n=this.support
-    const onBank=!this.path.length && (this.walk.length || this.back.length)
+    const onBank=(!this.path.length || this.jar) && (this.walk.length || this.back.length)
     const distance=onBank?this.reef.sight.field.distance(this.position,.66,n):.66
     const grip=1-smooth(distance,.465,.656)
     this.grip=MathUtils.damp(this.grip,grip,14,dt)
@@ -477,7 +523,8 @@ export class Octopus {
     const before=this.previous.copy(this.position)
     if((this.act==='stalk'||this.act==='poke') && !this.touched)this.watch(dt)
     if(this.path.length || this.walk.length)this.move(dt)
-    else this.idle(dt,evening)
+    else if(!this.jar)this.idle(dt,evening)
+    if(this.jar)this.puzzle(dt)
     if((before.y<0)!==(this.position.y<0))this.ripple(this.position)
     const speed=before.sub(this.position).multiplyScalar(-1/dt)
     this.velocity.lerp(speed,1-Math.exp(-dt*6))
@@ -486,7 +533,7 @@ export class Octopus {
     const heading=before.copy(focus?this.target:this.velocity)
     if(focus)heading.sub(this.position)
     heading.applyQuaternion(this.inverseTilt)
-    const aim=this.act==='dig'?0:this.wave || heading.length()<.16 ?
+    const aim=this.jar && !this.path.length && !this.walk.length?.64+this.jar.lean:this.act==='dig'?0:this.wave || heading.length()<.16 ?
       (this.grip>.4?this.yaw:.19*Math.sin(this.time*.83)):Math.atan2(heading.x,heading.z)
     const delta=aim-this.yaw
     this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*4))

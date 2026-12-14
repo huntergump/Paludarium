@@ -105,7 +105,8 @@ async function start() {
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===3?octa.position:i===2?gus.position:paths.position(i),{
+  ui.dropJar=()=>!ui.paused && !ui.playing && octa.dropJar()
+  const view = viewpoint(canvas,ui,i=>i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
@@ -176,7 +177,7 @@ async function start() {
     seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
-    const zoom = view.update(dt)
+    const zoom = view.update(dt,octa.jar?.zoom(width/height))
     uniforms.pixels.value = canvas.height*zoom
     const from = uniforms.sky.value
     const to = clock.sky
@@ -218,11 +219,11 @@ async function start() {
       ui.readGus(gus.status,gus.today)
       ui.readMeters(gus.hunger.value,'Crankiness',gus.crankiness)
     }else if(ui.camera==='octa'){
-      ui.readOcta(octa.status,octa.mood,colors[octa.mood],octa.streak,octa.best)
+      ui.readOcta(octa.status,octa.mood,colors[octa.mood],octa.streak,octa.best,!!octa.jar,octa.carrying)
       ui.readMeters(octa.hunger.value,'Fun',octa.fun)
     }
     insects.update(clock.seconds)
-    ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies,gus)
+    ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies,gus,octa.jar)
     spray.update(uniforms.time.value,lastBubbles)
     reflect(view.camera)
     art.print(scene)

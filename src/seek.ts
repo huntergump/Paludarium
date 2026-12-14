@@ -37,7 +37,7 @@ export function hideAndSeek(o:Octopus,ui:ReturnType<typeof controls>,view:Return
   const label=(text:string)=>{if(round.textContent!==text)round.textContent=text}
 
   element('play').onclick=()=>{
-    if(ui.paused || ui.playing)return
+    if(ui.paused || ui.playing || o.jar)return
     previous=view.snapshot()
     ui.playing=true
     phase='cover'

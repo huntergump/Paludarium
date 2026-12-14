@@ -85,7 +85,8 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
       const rake=(i===0 || i===7)?smooth(o.digging,0,.64)*(1-smooth(o.digging,1.95,2.87)):0
       const reach=rake || (holding?1:i===0?o.reach:0),wave=i===1?o.wave:0
       const sign=i<4?1:-1
-      contacts.actions[i]=Math.max(reach,wave*.98)
+      const handling=o.jar?.weight(i)??0
+      contacts.actions[i]=Math.max(reach,wave*.98,handling)
       const length=(2.52+.21*cos(phase))*(1-.42*rest)
       const curl=4.72+1.3*sin(t*1.14+phase)
       const toss=.76*sin(phase+t*.85)
@@ -132,6 +133,11 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
           point.addScaledVector(elbow,arc*sign*((high?.79:rake?.35:.42)+.16*Math.sin(t*8-u*5)*(1-reach)))
           p.lerp(point,reach)
         }
+        if(handling){
+          from.copy(arm[0]).applyQuaternion(o.tilt).add(o.position)
+          o.jar!.pose(i,u,from,point)
+          p.lerp(point.sub(o.position).applyQuaternion(o.inverseTilt),handling)
+        }
       }
     }
 
@@ -143,12 +149,19 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
       across.set(cos(angle),0,-sin(angle))
       const grip=contacts.grips[i]
       const inward=elbow.copy(grip.normal).applyQuaternion(o.inverseTilt).negate()
+      const wrap=o.jar?.weight(i)??0
       for(let k=0;k<=segments;k++){
         const u=k/segments,p=arm[k]
         axial.subVectors(arm[Math.min(k+1,segments)],arm[Math.max(0,k-1)]).normalize()
         if(grip.strength && u>.56){
           dir.crossVectors(axial,inward)
           if(dir.lengthSq()>.04)across.lerp(dir.normalize(),grip.strength*smooth(u,.56,.87))
+        }
+        if(wrap && u>.48){
+          inward.copy(i===0?o.jar!.lid:o.jar!.position).sub(o.position).sub(p)
+          inward.y=0
+          dir.crossVectors(axial,inward.normalize())
+          if(dir.lengthSq()>.04)across.lerp(dir.normalize(),wrap*smooth(u,.48,.8))
         }
         across.addScaledVector(axial,-across.dot(axial)).normalize()
         down.crossVectors(across,axial).normalize()

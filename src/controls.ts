@@ -18,6 +18,8 @@ export function controls(clock:HabitatClock) {
   const gusStatus=get('#gus-status')
   const inspection=get('#inspection')
   const play=get<HTMLButtonElement>('#play')
+  const feed=get<HTMLButtonElement>('#feed'),feedLabel=get('#feed span')
+  let unavailableUntil=0
   const mood=get('#mood'),record=get('#streak')
   function meter(id:string){
     const output=get(id+' output'),bar=get(id+' [role=meter]')
@@ -59,7 +61,8 @@ export function controls(clock:HabitatClock) {
     dismiss:()=>{},
     playing:false,
     cancelGame:()=>{},
-    readOcta(action:string,feeling:string,color:number,streak:number,best:number){
+    dropJar:()=>false,
+    readOcta(action:string,feeling:string,color:number,streak:number,best:number,feeding:boolean,carrying:boolean){
       const summary='Algae octopus · '+action
       if(gusStatus.textContent!==summary)gusStatus.textContent=summary
       if(mood.textContent!==feeling){
@@ -68,10 +71,15 @@ export function controls(clock:HabitatClock) {
       }
       const text='Poke streak '+streak+' · Best '+best
       if(record.textContent!==text)record.textContent=text
-      if(play.disabled!==pause.checked){
-        play.disabled=pause.checked
-        play.textContent=pause.checked?'Resume to play':'Play hide & seek'
-      }
+      const busy=pause.checked || feeding
+      inspection.classList.toggle('feeding',feeding)
+      if(play.disabled!==busy)play.disabled=busy
+      if(feed.disabled!==(busy || carrying))feed.disabled=busy || carrying
+      const label=feeding?'Jar dropped':pause.checked?'Resume to feed':carrying?'Finishing a mussel':
+        performance.now()<unavailableUntil?'No clear spot · Retry':'Drop food jar'
+      if(feedLabel.textContent!==label)feedLabel.textContent=label
+      const paused=pause.checked?'Resume to play':'Play hide & seek'
+      if(play.lastChild!.textContent!==paused)play.lastChild!.textContent=paused
     },
     readMeters(appetite:number,traitName:string,mood:number){
       hunger(appetite)
@@ -84,6 +92,11 @@ export function controls(clock:HabitatClock) {
     },
     seekCover: (_index:number)=>false,
   }
+  feed.onclick=()=>{
+    if(!state.dropJar())unavailableUntil=performance.now()+2500
+    else play.disabled=feed.disabled=true
+    get('main > canvas').focus()
+  }
 
   function active(attr:string,value:string){
     all(attr).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===value)))
@@ -95,6 +108,7 @@ export function controls(clock:HabitatClock) {
     active('view',camera)
     const octa=camera==='octa'
     inspection.hidden=camera!=='gus' && !octa
+    if(!octa)inspection.classList.remove('feeding')
     if(!inspection.hidden){
       get('#resident-name').textContent=octa?'Octa':'Grandpa Gus'
       get('#octa-actions').hidden=!octa

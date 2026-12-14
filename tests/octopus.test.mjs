@@ -211,3 +211,108 @@ test('hide and seek has visible, escapable spots and no permanent follow or forc
   assert.equal(o.wins,1)
   assert.ok(o.fun>saved.fun)
 })
+
+test('Octa braces the jar, regrips between turns and earns a single meal at the beak',()=>{
+  const {o}=make()
+  o.hunger.value=75
+  const model=octopusModel(o,makeUniforms(new Texture(),new Texture()))
+  const world=(i,k=36)=>model.arms.paths[i][k].clone().applyQuaternion(o.tilt).add(o.position)
+  assert.ok(o.dropJar())
+  assert.equal(o.dropJar(),false)
+  const jar=o.jar,events=[]
+  const base=jar.base.clone()
+  let last,grips=0,resets=0,inside=false,side=false,foodOut=false
+  for(let frame=0;frame<600 && o.jar;frame++){
+    const angle=jar.rotation,at=jar.time,appetite=o.hunger.value,fun=o.fun
+    o.update(0,true)
+    assert.equal(jar.time,at)
+    assert.equal(jar.rotation,angle)
+    o.update(.05,false)
+    model.update()
+    if(jar.sound && last!==jar.sound){
+      events.push(jar.sound.cue)
+      last=jar.sound
+    }
+    if(!jar.eaten){
+      assert.equal(o.meals,0)
+      assert.ok(o.hunger.value>=appetite)
+    }else if(appetite>50){
+      assert.ok(foodOut && world(0).distanceTo(o.position)<.3)
+      assert.ok(o.hunger.value<appetite-45 && o.fun>fun+27)
+    }
+    if(!o.jar || !jar.settled)continue
+    assert.ok(jar.base.equals(base))
+    const tip=world(0)
+    if(jar.status==='Twisting the lid'){
+      for(const [i,sign] of [[1,-1],[7,1]]){
+        const p=world(i).sub(base)
+        assert.ok(Math.abs(Math.hypot(p.x,p.z)-.52)<.01)
+        // Opposing sucker rows brace front and back. The tips curl
+        // farther around the glass, past the contact patches.
+        assert.ok(world(i,27).sub(base).z*sign>.4)
+      }
+      assert.ok(Math.abs(jar.lid.y-base.y-1.19-.16*jar.rotation/(2*Math.PI))<.001)
+      if(jar.rotation>angle){
+        assert.ok(Math.abs(tip.distanceTo(jar.lid)-.504)<.017)
+        grips++
+      }else if(tip.distanceTo(jar.lid)>.59)resets++
+    }
+    if(jar.status==='Lifting the lid'){
+      assert.ok(Math.abs(jar.rotation-2*Math.PI)<1e-6)
+      if(jar.lid.x-base.x>.94)side=true
+    }
+    if(jar.status==='Retrieving shrimp'){
+      if(tip.y<base.y+.54 && tip.distanceTo(jar.food)<.01)inside=true
+      if(jar.food.y>base.y+1.5){
+        assert.ok(side && inside && tip.distanceTo(jar.food)<.001)
+        foodOut=true
+      }
+    }
+    for(let i=0;i<8;i++)for(let k=5;k<=36;k++){
+      const p=world(i,k).sub(jar.position)
+      if(p.y<.04 || p.y>.92)continue
+      const d=Math.hypot(p.x,p.z)
+      if(i===0 && side && d<.39-radii[k])continue
+      assert.ok(d>=.51+radii[k]-.001)
+    }
+  }
+  assert.deepEqual(events,['splash','land','tap','turn','turn','turn','turn','pop','bite'])
+  assert.ok(grips>45 && resets>8 && foodOut)
+  assert.equal(o.meals,1)
+  assert.equal(o.jar,undefined)
+  assert.equal(o.act,'explore')
+  const copy=make().o
+  copy.restore(o.snapshot(),0)
+  assert.equal(copy.meals,1)
+  assert.equal(copy.hunger.value,o.hunger.value)
+  assert.equal(copy.fun,o.fun)
+  assert.ok(o.dropJar())
+})
+
+test('a jar waits for Octa to descend the waterfall or leave her den',()=>{
+  for(const night of [false,true]){
+    const {o,reef}=make()
+    if(night){
+      for(let i=0;i<800 && o.act!=='sleep';i++)o.update(.05,true)
+      assert.equal(o.act,'sleep')
+    }else{
+      const bank=shore.banks.find(b=>Math.abs(b.point.x+6.69)<.02)
+      const trip=reef.climb(o.position,bank,1.16,.48)
+      o.go('shore',trip.path,trip.walk)
+      for(let i=0;i<800 && o.position.y<2.5;i++)o.update(.05,false)
+      assert.ok(o.position.y>2.49)
+    }
+    assert.ok(o.dropJar())
+    const jar=o.jar
+    for(let i=0;i<800 && o.jar;i++){
+      const p=o.position.clone()
+      o.update(.05,night)
+      assert.ok(p.distanceTo(o.position)<.23)
+      if(jar.time>0){
+        assert.ok(jar.settled)
+        assert.ok(o.position.distanceTo(jar.base)<2.1)
+      }
+    }
+    assert.equal(o.meals,1)
+  }
+})

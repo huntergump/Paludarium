@@ -180,10 +180,13 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
   content: ''; display: inline-block; border-radius: 50%; background: var(--mood);
   width: 9px; height: 9px; margin-right: 6px; box-shadow: 0 0 9px var(--mood);
 }
-#play { width: 100%; height: 39px; gap: 8px; background: #fffbea; color: #102920; border-radius: 20px }
-#play:hover { background: #ffdfa4 }
-#play:disabled { opacity: .68 }
-#play svg, #cancel svg { width: 18px }
+#play, #feed { width: 100%; height: 39px; gap: 8px; border-radius: 20px }
+#feed { background: #fffbea; color: #102920; margin-bottom: 7px }
+#feed:hover:enabled { background: #ffdfa4 }
+#play { border: var(--fine-line) }
+#play:hover:enabled { background: #ffffff19 }
+#play:disabled, #feed:disabled { opacity: .68; cursor: default }
+#play svg, #feed svg, #cancel svg { width: 18px }
 #ink-cloud { position: fixed; inset: 0; z-index: 3; background: #041613; pointer-events: all }
 #search {
   position: fixed; z-index: 4; top: var(--y); left: 50%; transform: translateX(-50%);
@@ -207,6 +210,10 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
   #inspection { padding: 11px 15px 14px; border-radius: 18px; bottom: calc(var(--y) + 58px) }
   .vitals { grid-template-columns: 1fr 1fr; margin-top: 10px; gap: 16px }
   .need { font-size: 12px }
+}
+@media (max-width: 930px), (max-aspect-ratio: 1/1) {
+  #inspection.feeding #octa-actions { display: none }
+  #inspection.feeding .vitals { grid-template-columns: 1fr 1fr; gap: 16px }
 }
 @media (max-height: 560px) {
   #inspection { bottom: var(--y) }

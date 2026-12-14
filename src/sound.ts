@@ -1,6 +1,14 @@
 import type { PerspectiveCamera, Vector4 } from 'three'
 import { ListenerView, type FlyingSource } from './world/acoustics.ts'
 import type { Bullfrog } from './world/bullfrog.ts'
+import type { FoodJar, JarCue } from './world/foodJar.ts'
+
+// Start and end frequencies, decay, peak gain and number of pulses.
+const jarNotes:Record<JarCue,number[]>={
+  splash:[145,383,.1,.046,3], land:[126,59,.19,.052,1],
+  tap:[600,533,.13,.023,1], turn:[362,291,.071,.014,3],
+  pop:[218,628,.145,.059,1], bite:[303,132,.092,.026,2],
+}
 
 // Local stereo water ambience. A broad, soft wash sits behind the more
 // directional splash of drops hitting the pool at the left bank.
@@ -134,8 +142,32 @@ export function soundscape(ctx:BaseAudioContext){
     voice.stop(at)
     voice.onended=()=>{voice.disconnect();env.disconnect();pan.disconnect()}
   }
+  let lastCue:FoodJar['sound']
+  function jarSound(jar:FoodJar,camera:PerspectiveCamera){
+    if(!jar.sound || lastCue===jar.sound || jar.cueAge>.19)return
+    lastCue=jar.sound
+    const p=bearing.copy(jar.position).project(camera)
+    const level=(.36+.128*camera.zoom)/(1+.6*(p.x**2*camera.aspect**2+p.y**2))
+    const [start,end,length,peak,pulses]=jarNotes[jar.sound.cue]
+    const voice=ctx.createOscillator(),env=ctx.createGain(),pan=ctx.createStereoPanner()
+    pan.pan.value=Math.max(-.9,Math.min(.9,p.x))
+    voice.type='triangle'
+    voice.connect(env).connect(pan).connect(filter)
+    let at=ctx.currentTime
+    voice.start(at)
+    for(let i=0;i<pulses;i++){
+      voice.frequency.setValueAtTime(start*(1+i*.18),at)
+      voice.frequency.exponentialRampToValueAtTime(end,at+length)
+      env.gain.setValueAtTime(0,at)
+      env.gain.linearRampToValueAtTime(peak*level/(1+i*.36),at+.005)
+      env.gain.exponentialRampToValueAtTime(.00001,at+length)
+      at+=length+.018
+    }
+    voice.stop(at)
+    voice.onended=()=>{voice.disconnect();env.disconnect();pan.disconnect()}
+  }
   let nextCall=ctx.currentTime+3+Math.random()*8, nextMix=-1
-  function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog?:Bullfrog){
+  function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog?:Bullfrog,jar?:FoodJar){
     const t=ctx.currentTime
     if(t<nextMix)return
     nextMix=t+.03
@@ -143,6 +175,7 @@ export function soundscape(ctx:BaseAudioContext){
     const set=(param:AudioParam,value:number,lag=.11)=>param.setTargetAtTime(value,t,lag)
     const depth=ear.underwater
     set(filter.frequency,16000*(1-depth)**3+540)
+    if(jar)jarSound(jar,camera)
     for(const {drop,volume,pan,speed} of drops){
       set(volume.gain,waterfallGain*drop.gain*(1-depth*.44))
       set(pan,drop.pan*.84)
@@ -233,10 +266,10 @@ export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
   })
   document.addEventListener('visibilitychange',sync)
   pause.addEventListener('change',sync)
-  return (camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog:Bullfrog)=>{
+  return (camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog:Bullfrog,jar?:FoodJar)=>{
     if(!shouldPlay())return
     // Wait for the first scene frame so restored pause and camera settings apply.
     if(!audio)sync()
-    if(audio?.state==='running')mixer?.update(camera,sky,rain,flies,frog)
+    if(audio?.state==='running')mixer?.update(camera,sky,rain,flies,frog,jar)
   }
 }

@@ -9,6 +9,7 @@ import { armsModel } from './octopusArms.ts'
 import { colors, type Octopus } from './octopus.ts'
 import { den, rimStone } from './reef.ts'
 import { silt } from './silt.ts'
+import { jarModel } from './jarModel.ts'
 
 const unit=new SphereGeometry(1,28,20)
 const bead=new SphereGeometry(1,10,7)
@@ -182,6 +183,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
   const material=paint(uniforms)
   const pump=mantle(head,material),eyes=face(head,material)
   const arms=armsModel(root,material,o)
+  const jar=jarModel(group,o,uniforms)
   const dust=silt(group,uniforms)
   const food=reefModel(group,material,o)
   let last=o.time
@@ -193,10 +195,14 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
     const move=MathUtils.smoothstep(o.velocity.length(),.05,2.1)
     const breath=MathUtils.lerp(Math.sin(t*2.5),Math.sin(t*5),move)
     const bob=.033*breath+.07*o.wave
+    const handling=o.jar?MathUtils.smoothstep(o.jar.time,0,.48)*o.jar.opacity:0
+    const gulp=o.jar?.gulp??0
     root.position.copy(o.position)
     root.quaternion.copy(o.tilt)
     head.position.y=bob
     head.rotation.set(-.14*move,o.yaw,.07*Math.sin(t*2.1)+.17*o.wave,'YXZ')
+    head.rotation.x+=handling*.19-.35*gulp
+    head.rotation.z+=handling*(o.jar?.lean??0)*2.25
     head.scale.set(1+.14*o.camo,1-.34*o.camo,1+.09*o.camo)
     material.uniforms.skin.value.lerp(rgb(colors[o.mood]),1-Math.exp(-dt*4))
     material.uniforms.camo.value=o.camo
@@ -206,17 +212,20 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
     pump(breath,move,o.camo)
     for(const {pivot,glance,side} of eyes){
       const wink=o.wave*Number(side===1)*Math.max(0,Math.sin(t*6))
-      const narrow=Math.max(wink,o.blink,.2*o.camo)
+      const narrow=Math.max(wink,o.blink,.2*o.camo,.91*gulp)
       pivot.rotation.z=side*(.12-.15*o.camo)+.16*o.wave
       pivot.position.y=.163+.026*side*Math.sin(t*1.2)+.023*o.wave
       glance.rotation.y=.17*Math.sin(t*1.9)-side*(.16+.15*o.reach)
       glance.rotation.x=.09*Math.sin(t*1.4)+.21*o.reach
+      glance.rotation.x+=.26*handling
+      glance.rotation.y+=handling*(.16-side*.19)
       glance.scale.y=1-.94*narrow
       glance.position.z=-.045*narrow
     }
     arms.update(bob)
     dust(MathUtils.smoothstep(o.digging,.54,1.34)*(1-MathUtils.smoothstep(o.digging,1.6,2.9)),o.position)
     food(arms.paths[0].at(-1)!,dt)
+    jar()
   }
   update()
   return {group,update,hit,speechAnchor,arms}

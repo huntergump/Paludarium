@@ -171,6 +171,7 @@ export class ArmContacts {
           }
           if(fixed)continue
           if(floor)p.y=Math.max(p.y,bed(p.x,p.z)+pad[k])
+          o.jar?.exclude(p,pad[k],i)
           field.project(p,pad[k])
         }
       }
@@ -204,6 +205,7 @@ export class ArmContacts {
     }
     for(let i=0;i<paths.length;i++)for(let k=0;k<=segments;k++){
       const p=paths[i][k]
+      if(o.jar && (k<segments || !this.locked[i]))o.jar.exclude(p,pad[k],i)
       this.last[i][k].copy(p)
       p.sub(o.position).applyQuaternion(o.inverseTilt)
     }

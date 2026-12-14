@@ -59,6 +59,7 @@ export function painted(uniforms:Uniforms) {
       uniform float mirrorSide;
       uniform vec4 frog;
       uniform vec4 octa;
+      uniform vec4 jar;
       uniform vec2 mudHoles[${uniforms.mudHoles.value.length}];
       varying vec4 info;
       varying vec3 point,n,base;
@@ -167,6 +168,8 @@ export function painted(uniforms:Uniforms) {
           c*=1.-.76*(1.-smoothstep(.48,.94,contact))*(1.-smoothstep(.52,1.37,abs(delta.y)));
           delta=octa.xyz-p;
           c*=1.-.66*(1.-smoothstep(.28,.84,length(delta.xz)))*(1.-smoothstep(.48,1.21,abs(delta.y)));
+          delta=jar.xyz-p;
+          c*=1.-jar.w*.68*(1.-smoothstep(.38,.72,length(delta.xz)))*(1.-smoothstep(.14,1.15,abs(delta.y)));
         }
         vec3 aqua=c*vec3(.88,.99,1.02)+vec3(.005,.034,.057);
         if(kind<.5) aqua=mix(aqua,c*vec3(1.02,1.,.9),.79);

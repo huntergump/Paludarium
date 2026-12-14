@@ -171,7 +171,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     if(event.key==='Enter')pick(width*.5,pixelsHigh*.6)
   }
 
-  function update(dt:number) {
+  function update(dt:number,octaZoom=5) {
     const mode=ui.camera
     const resident=mode==='gus'||mode==='octa'
     const following=mode==='amber'||mode==='coral'||resident
@@ -189,6 +189,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
         }
       }
     }
+    if(mode==='octa' && target!==octaZoom)adjust(octaZoom)
     let lift=0
     if(mode==='ambient'){
       if(!ui.paused)tour+=dt
