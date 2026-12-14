@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Raycaster, ShaderMaterial, Vector3 } from 'three'
+import { Matrix4, PerspectiveCamera, Raycaster, ShaderMaterial, Vector3 } from 'three'
 import { habitat, randomSource, bed } from '../src/world/habitat.ts'
 import { HabitatClock } from '../src/world/clock.ts'
 import { places } from '../src/world/places.ts'
@@ -11,6 +11,8 @@ import { Swimmer } from '../src/world/roaming.ts'
 import { pebbles } from '../src/world/pebbles.ts'
 import { frameCamera } from '../src/world/view.ts'
 import { weather } from '../src/world/weather.ts'
+import { MeshData, LEAF } from '../src/world/mesh.ts'
+import { Scenery } from '../src/world/scenery.ts'
 
 const layout=habitat(), space=new SwimSpace(layout), sight=new Sight(layout)
 const sites=places(layout)
@@ -26,6 +28,32 @@ const makePair=()=>{
     new Swimmer(new Vector3(1,-3.7,4),large,sites,{radius:.4,speed:1.54,turnRate:2.5},random),
   ]
 }
+
+test('groves share vertices, retain waterline triangles and restore both banks after a reflection',()=>{
+  const raw=new MeshData(),land=new Scenery()
+  function leaf(x,y,z,flex=0){
+    for(const p of [[x,y,z],[x+.1,y,z],[x,y+.1,z]])raw.indices.push(raw.point(new Vector3(...p),1,LEAF,0,0,flex))
+  }
+  leaf(1.1,.35,0,.2) // outside the view until it sways
+  leaf(0,-.7,0)
+  leaf(0,-.03,0)
+  leaf(0,.6,-12)
+  const source=raw.build()
+  land.grove(source,material)
+  assert.deepEqual([...source.index.array],raw.indices)
+  const visible=()=>land.children.filter(m=>m.visible).flatMap(m=>[...m.geometry.index.array]).sort((a,b)=>a-b)
+  assert.deepEqual(visible(),raw.indices)
+  for(const m of land.children)assert.equal(m.geometry.attributes.position,source.attributes.position)
+  const view=new Matrix4()
+  land.clip(view,1)
+  assert.deepEqual(visible(),[0,1,2,6,7,8])
+  land.clip(view,-1)
+  assert.deepEqual(visible(),[3,4,5,6,7,8])
+  land.clip(view)
+  assert.deepEqual(visible(),raw.indices.slice(0,9))
+  land.clip(view.makeScale(.01,.01,.01))
+  assert.deepEqual(visible(),raw.indices)
+})
 
 test('named destinations cover all habitat types, with water access and dry perches',()=>{
   assert.equal(new Set(sites.map(p=>p.id)).size,sites.length)

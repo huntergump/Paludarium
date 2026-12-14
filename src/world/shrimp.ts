@@ -27,6 +27,7 @@ type Order=keyof typeof orders
 const names=['Miso','Pip','Mabel','Finch','Bean','Pesto','Otis','Basil','Nori','Dot','Cleo','Kit',
   'Waffle','Inky','Saffron','Mochi','Bert','Olive','Poppy','Hugo','Boba','Taffy','Fig','Lulu',
   'Minnow','Biscuit','Mango','Jasper','Clove','Pickle','Rue','Maple']
+export const shrimpName=(seed:number)=>names[seed%names.length]
 const paints=[
   ['Cherry',0xfa4337,0xffae42],['Lagoon',0x24dbc8,0x3681ed],['Honey',0xffb620,0xf56324],
   ['Orchid',0xcd62ee,0x7237c8],['Jade',0x9adc32,0x13ab87],['Rose',0xff7195,0xe32867],
@@ -105,7 +106,7 @@ export class Shrimp {
   target=new Vector3()
   origin=new Vector3()
   constructor(index:number){this.index=index}
-  get name(){return names[this.seed%names.length]}
+  get name(){return shrimpName(this.seed)}
   get paint(){return paints[Math.floor(this.seed/names.length)%paints.length]}
   get pattern(){return patterns[Math.floor(this.seed/(names.length*paints.length))%patterns.length]}
   get design(){return this.paint[0]+' '+this.pattern}
@@ -116,7 +117,7 @@ export class Shrimp {
   get status(){
     if(this.deal?.state==='retreat')return 'Watching Gus dive'
     if(this.order==='rest' && this.onMission)return 'Lying low'
-    return this.greeting?'Coffee break':orders[this.order]
+    return this.greeting?'Algae break':orders[this.order]
   }
   get onMission(){return this.deal?.state==='active' || this.deal?.state==='retreat'}
   get safeFromOcta(){return this.onMission || this.deal?.state==='immune'}
@@ -295,7 +296,7 @@ export class Lagoon {
     c.signal=1.1
     c.say(old!==s.level?'Promoted. '+s.rank+' '+s.name+'!':s.role==='recon'?
       'Fine report, '+s.name+'.':'Perfect tag, '+s.name+'.')
-    s.say(old!==s.level?'New business cards!':s.role==='recon'?'See attached.':'Clocking out.',.78)
+    s.say(old!==s.level?'Algae on me!':s.role==='recon'?'Filed under shells.':'Off reef duty.',.78)
   }
   private eaten(s:Shrimp,enemy?:Sergeant){
     if(!s.alive)return
@@ -528,7 +529,10 @@ export class Lagoon {
     if(s.path.length)return
     if(s.order!=='rest' && (s.order==='flee' || this.random()<.88-.43*s.risk) && this.pocket(s))return
     const side=this.random()<.5?-1:1
-    const x=(this.random()>.25?5+this.random()*3:13+this.random()*3)*side
+    // Independent shrimp fan out toward the quieter banks. Scouts
+    // and guards still follow their own orders around the crossing.
+    const x=this.random()<.4?side*(5+this.random()*10):
+      (Math.sign(p.x)||side)*(16+this.random()*30)
     const goal=this.water(V(x,-.8-this.random()*5,3.2+this.random()*4))
     if(goal)this.go(s,'roam',goal,1.3+this.random()*3)
   }
@@ -588,15 +592,20 @@ export class Lagoon {
         this.visible(a.position,b.position,2.65))
       if(!b)continue
       const line=[
-        ['Nice work on that report.','Love your formatting.'],
-        ['Great stripes, by the way.','You look sharp too.'],
-        ['Congrats on the new role!','Thanks! Coffee later?'],
-        ['Excellent tail work.','Great pivot yourself.'],
-      ][Math.floor(this.random()*4)]
+        ['Great reef report.','Loved your kelp charts.'],
+        ['Sharp fins today.','Big meeting at the pipe.'],
+        ['Congrats on the promotion!','Thanks! Algae later?'],
+        ['Nice tail flip in there.','You saved my shell.'],
+        ['Algae break?','Meet you by the bubbles.'],
+        ['Good shift on the sand?','All quiet on the clam front.'],
+        ['Slick work on patrol.','You get the best hiding spots.'],
+        ['Your scout notes sing.','I owe you a round of algae.'],
+      ]
+      const [hello,reply]=line[Math.floor(this.random()*line.length)]
       a.colleague=b
       b.colleague=a
       a.greeting=b.greeting=2.85
-      a.say(line[0]);b.say(line[1],1.08)
+      a.say(hello);b.say(reply,1.08)
       this.chat=18+this.random()*18
       return
     }

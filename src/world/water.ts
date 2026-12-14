@@ -1,13 +1,14 @@
 import {
   BackSide, DoubleSide, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial,
-  SphereGeometry, Vector3, WebGLRenderTarget, type Scene, type WebGLRenderer,
+  SphereGeometry, Vector3, WebGLRenderTarget, type WebGLRenderer,
 } from 'three'
 import { atmosphere, type Uniforms } from './space'
 import { fall, lips } from './habitat'
+import type { Scenery } from './scenery'
 
 // Mirror the camera about the actual water plane. The reflection pass clips
 // the opposite half of the habitat, including when the viewer looks up from below.
-export function reflections(renderer:WebGLRenderer, land:Scene, u:Uniforms){
+export function reflections(renderer:WebGLRenderer, land:Scenery, u:Uniforms){
   const target=new WebGLRenderTarget(1024,512)
   const mirror=new PerspectiveCamera()
   const look=new Vector3()
@@ -23,6 +24,7 @@ export function reflections(renderer:WebGLRenderer, land:Scene, u:Uniforms){
     mirror.updateMatrixWorld()
     u.reflectionView.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
     u.mirrorSide.value=camera.position.y>0?1:-1
+    land.clip(u.reflectionView.value,u.mirrorSide.value)
     renderer.setRenderTarget(target)
     renderer.render(land,mirror)
     renderer.setRenderTarget(null)
@@ -65,6 +67,9 @@ export function surface(uniforms: Uniforms) {
   const plane = new PlaneGeometry(146, 30, 730, 96)
   plane.rotateX(-Math.PI / 2)
   plane.translate(0, 0, -7)
+  plane.computeBoundingBox()
+  // Include the falls and eight simultaneous ripples in the visible surface.
+  plane.boundingBox!.expandByVector(new Vector3(0,1.25,0))
   const mat = new ShaderMaterial({
     uniforms,transparent:true,side:DoubleSide,forceSinglePass:true,depthWrite:false,
     vertexShader:`

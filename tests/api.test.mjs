@@ -125,7 +125,15 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
       loose:Array.from({length:18},(_,i)=>at(6+i,1)),algae:Array(26).fill(25.25),
     }
     fashion.loose[0]={...at(6),buried:true}
-    const full={...restored,fashion}
+    fashion.snails[0].site.edge=31
+    fashion.hermits[1].site.edge=32
+    const journal={day:3,start:[4,5],unseen:76.1,streak:3,buried:1,contract:{seed:49,deal:contract},
+      last:{day:2,gus:2,gandalf:4,captures:[0,1],confidence:[91,73,91,66,72],unseen:29,streak:1,buried:2}}
+    const full={...restored,fashion,journal}
+    for(const invalid of [{start:[-1,5]},{last:{...journal.last,day:3}},
+      {last:{...journal.last,confidence:[102,80,66,77,68]}},{buried:-3}]){
+      assert.equal((await put(cookie,6,{...full,journal:{...journal,...invalid}})).status,400)
+    }
     for(const invalid of [{hermits:fashion.hermits.slice(1)},{snails:[...fashion.snails,fashion.snails[0]]},
       {loose:[at(2)]},{loose:[at(7,4)]},{algae:[-1]},{serial:42},
       {loose:[{...at(6,8),buried:true}]},{loose:[{...at(6,1),buried:true}]},
@@ -135,6 +143,7 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     assert.ok(JSON.stringify(full).length>8192)
     assert.deepEqual(await (await put(cookie,6,full)).json(),{revision:7})
     assert.deepEqual((await (await get(cookie)).json()).state.fashion,fashion)
+    assert.deepEqual((await (await get(cookie)).json()).state.journal,journal)
   assert.deepEqual((await (await get(cookie)).json()).state.gandalf,stone)
   assert.equal((await (await get('')).json()).state,null)
   const { rows } = await db.query("SELECT to_regclass('public.habitats') AS wrong, owner_hash FROM paludarium.habitats")

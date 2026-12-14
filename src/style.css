@@ -75,12 +75,16 @@ main h1 {
 }
 h1 img { width: 1.4em; height: 1.4em; filter: drop-shadow(0 1px 7px #061b18a0) }
 #habitat-clock {
-  position: absolute; top: 100%; left: var(--wordmark);
+  position: absolute; top: calc(100% - 8px); left: calc(var(--wordmark) - 9px);
+  pointer-events: auto; padding: 8px 9px; font-size: inherit;
   display: flex; align-items: center; gap: 6px; white-space: nowrap;
   text-shadow: 0 1px 3px #02130f, 0 1px 9px #02130f;
 }
 #habitat-clock span { font-size: 13px; font-weight: 700; letter-spacing: .035em; font-variant-numeric: tabular-nums }
 #habitat-clock svg { width: 15px; height: 15px; stroke-width: 2; filter: drop-shadow(0 1px 3px #02130f) }
+#habitat-clock .caret { width: 13px; stroke-width: 2.6 }
+#habitat-clock[aria-expanded=true] .caret { transform: rotate(180deg) }
+#habitat-clock:hover, #habitat-clock[aria-expanded=true] { background: #071d19a3 }
 .tools, .lighting, .row, :where(main) button { display: flex; align-items: center }
 .tools, #panel { pointer-events: auto }
 .tools { gap: 11px }
@@ -105,7 +109,7 @@ h1 img { width: 1.4em; height: 1.4em; filter: drop-shadow(0 1px 7px #061b18a0) }
   stroke-width: 1.75;
   fill: none;
 }
-.round, .lighting, #panel, #inspection, #notice {
+.round, .lighting, #panel, #journal, #inspection, #notice {
   background: var(--glass);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
@@ -233,7 +237,7 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
   border-radius: 20px; padding: 16px 22px; text-align: center;
 }
 .quiet main > header, .quiet .lighting { opacity: 0; pointer-events: none }
-.quiet .tools { pointer-events: none }
+.quiet .tools, .quiet #habitat-clock { pointer-events: none }
 .quiet canvas { cursor: none }
 @media (max-width: 640px) {
   :root { --x: 15px; --y: 18px }
@@ -264,7 +268,44 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
 .sections { margin: 15px 0 }
 .views { gap: 8px; margin-bottom: 11px }
 .views button { border: var(--fine-line); height: 69px; gap: 6px; border-radius: 15px; flex-direction: column }
-#panel [aria-pressed=true] { color: #16362a; background-color: #fffdf2 }
+#panel [aria-pressed=true], #journal [aria-pressed=true] { color: #16362a; background-color: #fffdf2 }
+#journal {
+  position: absolute; top: calc(100% + 35px); left: 0; pointer-events: auto;
+  width: min(362px, 100%); max-height: calc(100dvh - 2 * var(--y) - 90px);
+  border-radius: 22px; padding: 13px 20px 17px; overflow: auto; scrollbar-width: thin;
+  background: #081f1cf2; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+#close-journal { width: 34px; height: 34px; margin-right: -7px }
+#close-journal svg { width: 18px }
+#journal .segments { margin: 9px 0 1px }
+#results section { padding-top: 12px }
+#results section + section { margin-top: 11px; border-top: var(--fine-line) }
+#journal h3 { display: flex; align-items: center; gap: 9px; font-size: 14px; margin: 0 0 8px }
+#journal h3 svg { color: #bdeac4; width: 25px; height: 22px; stroke-width: 2 }
+#journal h3 strong { margin-left: auto; font-size: 12px; color: #ffde91 }
+.duel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding-inline: 2px; color: #d1e3db }
+.duel span:last-child { text-align: right }
+.duel b { font-size: 15px; color: #fffdf2; white-space: pre }
+#confidence { list-style: none; margin: 0; padding: 0 }
+#confidence li { display: grid; grid-template-columns: 65px 1fr 42px; gap: 8px; line-height: 1.8; align-items: center; color: #d1e3db }
+#confidence li b { text-align: right }
+#confidence li.first { color: #ffde91 }
+#confidence li span + span { height: 6px; border-radius: 9px; background: #ffffff20 }
+#confidence li span + span::after { content: ''; display: block; border-radius: inherit; height: 100%; width: var(--score); background: #87ccb3 }
+#confidence li.first span + span::after { background: #ffda88 }
+#quests { display: grid; grid-template-columns: auto 1fr; gap: 7px 5px; margin: 0; font-size: 12px }
+#quests dt { color: #d1e3db }
+#quests dd { margin: 0; text-align: right }
+#contract-note { font-size: 11px; margin: 6px 0 0; color: #afd9c9 }
+main:has(#journal:not([hidden])) #inspection { visibility: hidden }
+@media(max-width: 1310px) and (max-height: 810px) {
+  main:has(#journal:not([hidden])) .lighting { visibility: hidden }
+}
+@media(max-width: 380px) {
+  #journal { padding: 10px 12px 14px }
+  #journal h3 { gap: 5px; font-size: 13px }
+  #journal h3 strong, #quests { font-size: 11px }
+}
 #panel .views [aria-pressed=true] { background: #bce5bf; border-color: transparent }
 #panel output { font-variant-numeric: tabular-nums; color: #c8edcd }
 #panel p { color: #c6d6ce; font-size: 12.5px; line-height: 1.6 }

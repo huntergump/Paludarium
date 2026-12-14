@@ -10,6 +10,12 @@ const jarNotes:Record<JarCue,number[]>={
   pop:[218,628,.145,.059,1], bite:[303,132,.092,.026,2],
 }
 
+const phrases={
+  bird:{base:1280,range:1030,peak:.005,bend:1.17,end:.86,length:()=>.09+Math.random()*.093,pitch:()=>.87+.25*Math.random()},
+  cricket:{base:3100,range:930,peak:.0023,bend:1.03,end:.98,length:()=>.028+Math.random()*.012,pitch:()=>1},
+  bubbles:{base:185,range:120,peak:.021,bend:1.34,end:1.7,length:()=>.085,pitch:()=>.82+Math.random()*.7},
+}
+
 // Local stereo water ambience. A broad, soft wash sits behind the more
 // directional splash of drops hitting the pool at the left bank.
 function waterfall(context: BaseAudioContext) {
@@ -93,6 +99,34 @@ export function soundscape(ctx:BaseAudioContext){
     drop, ...loop(water,i*water.duration/ear.drops.length),
   }))
   const forest=loop(texture(ctx,13,false))
+  // Short swishes from a single reusable buffer. The gust moves across
+  // the canopy, with individual leaves following a little behind it.
+  const leaves=ctx.createBuffer(1,24000,24000)
+  const rustle=leaves.getChannelData(0)
+  let branch=0,leaf=0,fluttering=0
+  for(let i=0;i<rustle.length;i++){
+    const noise=Math.random()*2-1
+    branch+=.13*(noise-branch)
+    leaf+=.48*(noise-leaf)
+    if(Math.random()<.004)fluttering=Math.random()
+    fluttering*=.994
+    rustle[i]=(leaf-branch)*(.13+fluttering)*Math.sin(Math.PI*i/rustle.length)**2
+  }
+  const canopy=ctx.createGain()
+  canopy.gain.value=0
+  canopy.connect(filter)
+  function gust(t:number){
+    const direction=Math.random()<.5?-1:1
+    for(let i=0;i<4;i++){
+      const source=ctx.createBufferSource(),pan=ctx.createStereoPanner()
+      source.buffer=leaves
+      source.playbackRate.value=.52+Math.random()*.49
+      pan.pan.value=direction*(.72-.44*i)
+      source.connect(pan).connect(canopy)
+      source.start(t+i*(.34+Math.random()*.24))
+      source.onended=()=>{source.disconnect();pan.disconnect()}
+    }
+  }
   const shower=loop(texture(ctx,11,true))
   const wings=channel()
   const tone=ctx.createOscillator()
@@ -119,26 +153,28 @@ export function soundscape(ctx:BaseAudioContext){
   const bearing=ear.focus.clone()
 
   // A short phrase at a random bearing, followed by a stretch of quiet.
-  // Sparse descending whistles give way to quick cricket pulses at night.
-  function call(night:boolean,level:number){
+  // Whistles and night chirps give way to small rising pops underwater.
+  function call(kind:keyof typeof phrases,level:number){
+    const phrase=phrases[kind],bubbles=kind==='bubbles'
     const voice=ctx.createOscillator(),env=ctx.createGain(),pan=ctx.createStereoPanner()
     pan.pan.value=Math.random()*1.68-.84
     voice.connect(env).connect(pan).connect(filter)
-    const pitch=night?3100+Math.random()*930:1280+Math.random()*1030
-    const notes=night?5+Math.floor(Math.random()*7):2+Math.floor(Math.random()*3)
+    const pitch=phrase.base+Math.random()*phrase.range
+    const notes=kind==='cricket'?5+Math.floor(Math.random()*7):2+Math.floor(Math.random()*3)
+    const peak=level*phrase.peak
     let at=ctx.currentTime+.03
     env.gain.value=0
     voice.start(at)
     for(let n=0;n<notes;n++){
-      const length=night?.028+Math.random()*.012:.09+Math.random()*.093
-      const freq=pitch*(night?1:.87+.25*Math.random())
+      const length=phrase.length(),freq=pitch*phrase.pitch()
       voice.frequency.setValueAtTime(freq,at)
-      voice.frequency.exponentialRampToValueAtTime(freq*(night?1.03:1.17),at+length*.31)
-      voice.frequency.exponentialRampToValueAtTime(freq*(night?.98:.86),at+length)
+      voice.frequency.exponentialRampToValueAtTime(freq*phrase.bend,at+length*.31)
+      voice.frequency.exponentialRampToValueAtTime(freq*phrase.end,at+length)
       env.gain.setValueAtTime(0,at)
-      env.gain.linearRampToValueAtTime(level*(night?.0016:.0036)*(.67+Math.random()*.33),at+length*.26)
-      env.gain.linearRampToValueAtTime(0,at+length)
-      at+=length+(night?.035:.084+Math.random()*.095)
+      env.gain.linearRampToValueAtTime(peak*(.67+Math.random()*.33),at+length*(bubbles?.06:.26))
+      if(bubbles)env.gain.exponentialRampToValueAtTime(.00001,at+length)
+      else env.gain.linearRampToValueAtTime(0,at+length)
+      at+=length+(kind==='cricket'?.035:.084+Math.random()*.095)
     }
     voice.stop(at)
     voice.onended=()=>{voice.disconnect();env.disconnect();pan.disconnect()}
@@ -192,7 +228,7 @@ export function soundscape(ctx:BaseAudioContext){
     source.onended=()=>{source.disconnect();gain.disconnect();pan.disconnect()}
     source.start()
   }
-  let nextCall=ctx.currentTime+3+Math.random()*8, nextMix=-1
+  let nextCall=ctx.currentTime+2+Math.random()*4, nextMix=-1,nextGust=ctx.currentTime+1
   function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog?:Bullfrog,jar?:FoodJar){
     listener=camera
     const t=ctx.currentTime
@@ -211,7 +247,13 @@ export function soundscape(ctx:BaseAudioContext){
       set(pan,drop.pan*.84)
       set(speed,1+(1-drop.strength)*.24+.015*Math.sin(t*.28)+.009*Math.sin(t*.69),.3)
     }
-    const wind=.43+.12*Math.sin(t*.191)+.08*Math.sin(t*.413+.93)
+    const wind=.51+.12*Math.sin(t*.191)+.08*Math.sin(t*.413+.93)
+    const air=(1-rain*.88)*(1-depth)
+    set(canopy.gain,.11*wind*air*(1-.47*sky.w))
+    if(t>=nextGust){
+      if(air>.12)gust(t)
+      nextGust=t+6+Math.random()*11
+    }
     set(forest.volume.gain,wind*(1-.33*sky.w)*(1-.7*depth))
     set(forest.pan,.31*Math.sin(.094*t))
     set(forest.speed,.9+wind*.19)
@@ -237,9 +279,9 @@ export function soundscape(ctx:BaseAudioContext){
     }
     if(t>=nextCall){
       const night=sky.w>.45
-      const level=(1-rain*.88)*(1-depth)
-      if(level>.12)call(night,level)
-      nextCall=t+(night?1.4+Math.random()**2*9:5+Math.random()**2*21)
+      if(depth>.55)call('bubbles',depth)
+      else if(air>.12)call(night?'cricket':'bird',air)
+      nextCall=t+(depth>.55?4+Math.random()*7:night?1.4+Math.random()**2*8:4+Math.random()**2*14)
     }
   }
   return {master,update,splash}

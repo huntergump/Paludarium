@@ -98,6 +98,7 @@ export class Octopus {
   wins=0
   games=0
   throws=0
+  buriedToday=0
   blink=0
   camo=0
   cover:'wood'|'moss'|'slate'='slate'
@@ -544,6 +545,7 @@ export class Octopus {
       // Commit once. Interruption or a save before this point leaves
       // the original loose shell intact at its previous site.
       Object.assign(item,pocket,{buried:true})
+      this.buriedToday++
       this.enjoy(6)
       this.quip(this.random()<.5?'What shell?':'Never saw a thing.')
     }
@@ -587,7 +589,7 @@ export class Octopus {
       if(this.travel('explore',new Vector3(this.random()*3-1.5,-1.22,1.36)))return
     }
     for(let i=0;i<18;i++){
-      const goal=new Vector3(this.random()*29-14.5,-1.3-this.random()*4.35,this.random()*8-2)
+      const goal=new Vector3(this.random()*66-33,-1.3-this.random()*4.35,this.random()*8-2)
       if(this.travel('explore',goal))return
     }
     this.age=0

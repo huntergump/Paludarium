@@ -6,6 +6,7 @@ import { HabitatClock } from '../src/world/clock.ts'
 import { ShellGame } from '../src/world/shellGame.ts'
 import { Lagoon, pipe } from '../src/world/shrimp.ts'
 import { Fashion } from '../src/world/fashion.ts'
+import { Journal } from '../src/world/journal.ts'
 import { designers, floor, ground, looseReserve, matches, palette, sand, snailLimit } from '../src/world/fashionData.ts'
 import { fashionModels } from '../src/world/fashionModel.ts'
 import { octopusModel } from '../src/world/octopusModel.ts'
@@ -32,6 +33,50 @@ function heard(f,h,colours){
   }
   h.poll(f.seed,f.day)
 }
+
+test('midnight archives the last played day with daily captures, personal bests and a frozen deal',()=>{
+  const {f,o,game}=family()
+  const race={tally:3,today:5,unseen:93}
+  const [v,c]=game.pair
+  v.captures=9;c.captures=8
+  const book=new Journal(f,race,1)
+  v.captures++;c.captures+=2
+  o.streak=4;o.buriedToday=3
+  o.accomplice={seed:27,deal:{state:'active',pokes:2,left:110,rest:0}}
+  book.observe()
+  o.streak=0;race.unseen=2
+  const saved=book.snapshot()
+  o.buriedToday=0
+  const restored=new Journal(f,race,1,saved)
+  const confidence=f.hermits.map(h=>h.score)
+  restored.newDay(4)
+  f.newDay(4)
+  race.today=race.tally=0
+  o.accomplice.deal.pokes++
+  restored.observe()
+  const last=restored.last
+  assert.deepEqual(last,{day:1,gus:3,gandalf:5,captures:[1,2],confidence,unseen:93,streak:4,buried:3,
+    contract:{seed:27,deal:{state:'active',pokes:2,left:110,rest:0}}})
+  assert.equal(Math.max(...last.confidence),f.last.score)
+  assert.deepEqual(restored.today().captures,[0,0])
+  assert.equal(v.captures,10)
+  assert.equal(restored.today().buried,0)
+  assert.equal(restored.today().contract.deal.pokes,3)
+  o.accomplice.deal.state='immune'
+  o.accomplice=undefined
+  restored.observe()
+  assert.equal(restored.today().contract.deal.state,'immune')
+  assert.equal(last.contract.deal.state,'active')
+  assert.deepEqual(new Journal(f,race,4,restored.snapshot()).last,last)
+})
+
+test('legacy snail votes disappear without dropping fly or shrimp opinions',()=>{
+  const {f}=family(),save=f.snapshot()
+  save.hermits[0].heard=[2,998765432,1e9+24,2e9+12]
+  f.restore(save,1)
+  assert.deepEqual(f.hermits[0].heard,[2,998765432,2e9+12])
+  assert.ok(f.snails.every(s=>!s.speech))
+})
 
 test('five independent listeners, selective praise, ties, and one vote per speaker for either stripe',()=>{
   const {f}=family(),[h,other]=f.hermits
@@ -266,14 +311,23 @@ test('arrivals crawl from the pipe, graze on regrowing patches and stay within t
   assert.ok(grazed && recovered && s.entry===1 && s.meals>0)
   assert.equal(f.snails.filter(a=>a.alive).length,snailLimit)
   assert.ok(f.snails.filter(a=>Math.abs(a.position.x)>5).length>=12)
+  for(const side of [-1,1])assert.ok(f.snails.filter(s=>s.position.x*side>28).length>=3)
 })
 
 test('a full day stays grounded, favours water, reaches banks and changes real shells',()=>{
-  const {f}=family()
+  const {f,gus,o,game,lagoon}=family()
   const times=f.hermits.map(()=>({wet:0,land:0})),ids=new Set()
   for(let i=0;i<7200;i++){
+    // Opinions now come from passing residents. Let them travel and
+    // finish their conversations so another hermit can ask them too.
+    const night=i<1200 || i>5100
+    game.update(.1)
+    lagoon.update(.1)
     f.update(.1,1)
+    gus.update(.1,1,night)
+    o.update(.1,night)
     for(const h of f.hermits){
+      assert.ok(h.heard.every(id=>id<1e9 || id>=2e9))
       const row=times[h.index]
       if(h.position.y<0)row.wet++
       if(h.bank)row.land++

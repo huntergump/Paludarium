@@ -46,8 +46,21 @@ const shoal=z.array(shrimp).check(z.maxLength(7),z.refine(group=>{
   }
   return true
 }))
-const footing=(edges:number[])=>station.check(z.refine(p=>edges.includes(p.edge)))
+const footing=(edges:number[])=>z.strictObject({edge:z.int().check(z.refine(i=>edges.includes(i))),t:range(0,1)})
 const positive=z.int().check(z.gte(1),z.lte(1e9))
+const captures=z.tuple([count,count])
+const quests={
+  unseen:range(0,1e9),streak:count,buried:count,
+  contract:z.optional(z.strictObject({seed:count,deal})),
+}
+const journal=z.strictObject({
+  day:positive,start:captures,...quests,
+  last:z.optional(z.strictObject({
+    day:positive,gus:count,gandalf:count,captures,
+    confidence:z.array(z.int().check(z.gte(0),z.lte(100))).check(z.length(designers.length)),
+    ...quests,
+  })),
+}).check(z.refine(j=>!j.last || j.last.day<j.day))
 const hour=z.number().check(z.gte(0),z.lt(24))
 const hermit=z.strictObject({
   site:footing(ground),shell:positive,hunger:range(0,100),confidence:range(0,100),
@@ -101,6 +114,7 @@ export const snapshot=z.strictObject({
   crabs:z.optional(z.tuple([sergeant,sergeant])),
   shrimp:z.optional(shoal),
   fashion:z.optional(fashion),
+  journal:z.optional(journal),
   gandalf:z.optional(z.strictObject({
     trail:z.optional(climb),perch:range(0,37),left:z.boolean(),hunger:range(0,100),embarrassment:range(0,100),
     unseen:range(0,1e9),best:range(0,1e9),leaf:range(0,20),

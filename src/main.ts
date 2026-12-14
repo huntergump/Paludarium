@@ -1,5 +1,6 @@
 import './style.css'
-import { Group, Matrix4, Mesh, Scene, TextureLoader, WebGLRenderer } from 'three'
+import { Frustum, Matrix4, Mesh, Scene, TextureLoader, WebGLRenderer } from 'three'
+import { Scenery } from './world/scenery'
 import { makeUniforms } from './world/space'
 import { hardscape } from './world/terrain'
 import { habitat } from './world/habitat'
@@ -40,6 +41,8 @@ import { shrimpView } from './shrimpView'
 import { Fashion } from './world/fashion'
 import { fashionModels } from './world/fashionModel'
 import { fashionView } from './fashionView'
+import { Journal } from './world/journal'
+import { journalView } from './journalView'
 import { Reef } from './world/reef'
 import { hideAndSeek } from './seek'
 import { jarPlacement } from './jarPlacement'
@@ -69,16 +72,14 @@ async function start() {
   const layout = habitat()
   const material = painted(uniforms)
   const scene = new Scene()
-  const land = new Scene()
+  const land = new Scenery()
   const surfaces=new FlightSurfaces()
   for(let i=-80;i<80;i+=10){
-    const section=new Group()
     for(const build of [hardscape,garden]){
       const geometry=build(layout,i,i+10)
       surfaces.add(geometry)
-      section.add(new Mesh(geometry,material))
+      land.grove(geometry,material)
     }
-    land.add(section)
   }
   const crabPaths=new CrabPaths(),banks=crabTerrain(crabPaths)
   for(const geometry of [...banks.sections,banks.leaves]){
@@ -93,6 +94,7 @@ async function start() {
   const reflect = reflections(renderer,land,uniforms)
   const spray = particles(uniforms)
   const water = surface(uniforms)
+  const lens=new Frustum()
   const elbow=pipeGeometry()
   const sight=new Sight(layout,[...banks.sections,elbow])
   const paths=guides(sight,space,places(layout))
@@ -127,7 +129,11 @@ async function start() {
   const crabs=crabModels(heist,uniforms),watch=shellView(heist,ui,lagoon)
   if(session?.state?.shrimp)lagoon.restore(session.state.shrimp,session.state.gus?.site==='mud')
   const fashion=new Fashion(lagoon,gandalf,sight,clock.day)
-  if(session?.state?.fashion)fashion.restore(session.state.fashion,clock.day)
+  const savedDay=session?.state?.clock.day??clock.day
+  if(session?.state?.fashion)fashion.restore(session.state.fashion,savedDay)
+  const journal=new Journal(fashion,gandalf,savedDay,session?.state?.journal)
+  const standings=journalView(journal,fashion,gandalf)
+  ui.showToday=standings.showToday
   const wardrobe=fashionModels(fashion,uniforms)
   const style=fashionView(fashion,ui)
   const shoal=shrimpModels(lagoon,uniforms)
@@ -145,8 +151,6 @@ async function start() {
     ()=>ui.camera==='shrimp' && ui.shrimp===s.index))
   fashion.hermits.forEach((h,i)=>lines.add(h.name,h.speech,p=>p.copy(h.position).setY(h.position.y+.52),
     ()=>ui.camera==='hermit' && ui.hermit===i))
-  fashion.snails.forEach((s,i)=>lines.add('Snail',s.speech,p=>p.copy(s.position).setY(s.position.y+.41),
-    ()=>ui.camera==='snail' && ui.snail===i))
   for(const fly of population.flies)lines.add('Fly',fly.speech,p=>p.copy(fly.position))
   // Include moving residents in reflections, but never bake them into the static sun map.
   function sunlightChanged(force=false){
@@ -265,6 +269,7 @@ async function start() {
   if(session)autosave(session,()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),fashion:fashion.snapshot(),
+    journal:journal.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -279,6 +284,7 @@ async function start() {
     last = now
     const elapsed=ui.paused?0:dt
     clock.update(elapsed)
+    journal.newDay(clock.day)
     ui.readClock()
     seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
@@ -326,6 +332,8 @@ async function start() {
     gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
     octa.update(elapsed,clock.phase==='night'||clock.phase==='dusk')
     gandalf.update(elapsed,clock.day,clock.isNight)
+    journal.observe()
+    standings()
     comment(elapsed)
     shoal.update()
     crabs.update(elapsed)
@@ -347,7 +355,9 @@ async function start() {
     insects.update(clock.seconds)
     ui.mix(view.camera,clock.daylight,uniforms.rain.value,population.flies,gus,octa.jar)
     spray.update(uniforms.time.value,lastBubbles)
-    reflect(view.camera)
+    water.visible=lens.setFromProjectionMatrix(projection).intersectsBox(water.geometry.boundingBox!)
+    if(water.visible)reflect(view.camera)
+    land.clip(projection)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
       ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='fly'?little.focus:undefined,ui.onFoot)
   })

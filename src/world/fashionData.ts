@@ -1,3 +1,5 @@
+import { edgeCount } from './crabSites.ts'
+
 // Stable IDs shared with the habitat save. The first five shells belong
 // to the founders. All later arrivals keep their shell ID through trades.
 export const designers=['Bijou','Dapper','Moxie','Velvet','Basilio'] as const
@@ -7,7 +9,8 @@ export const palette=[
 ] as const
 export const patterns=['ribbons','pearls','flames'] as const
 export const beaches=[0,1,2,18,25]
-export const floor=[19,6,7,8,26]
+export const margins=[edgeCount,edgeCount+1]
+export const floor=[19,6,7,8,26,...margins]
 export const sand=floor.filter(edge=>edge!==8) // Edge 8 is raised slate.
 export const exits=[13,14,15,16,20,27]
 export const ground=[...floor,...beaches,...exits]

@@ -5,7 +5,7 @@ import type { Sight } from './sight.ts'
 import type { Lagoon } from './shrimp.ts'
 import type { Chameleon } from './chameleon.ts'
 import { Hermit, fitTime, type Job, type Opinion } from './hermit.ts'
-import { algaeCount, beaches, design, designers, favourite, floor, looseLimit, looseReserve, matches, snailLimit } from './fashionData.ts'
+import { algaeCount, beaches, design, designers, favourite, floor, looseLimit, looseReserve, margins, matches, snailLimit } from './fashionData.ts'
 import { footing, outlet, Snail } from './tideline.ts'
 import { planStash } from './shellStash.ts'
 
@@ -65,12 +65,13 @@ export class Fashion {
       this.drop(i+6,site)
     }
     for(let i=0;i<algaeCount;i++){
-      const site=at(floor[i%5],.075+Math.floor(i/5)*.169)
+      // Ten patches along the old crossings, eight on each long verge.
+      const site=i<10?at(floor[i%5],i<5?.24:.73):at(margins[i%2],.056+Math.floor((i-10)/2)*.126)
       this.algae.push({...spot(paths,site,.33),regrow:0})
     }
     this.snails=Array.from({length:snailLimit},()=>new Snail(paths))
     for(let i=0;i<13;i++){
-      const site=at(floor[i%5],.07+Math.floor(i/5)*.34+rng()*.18)
+      const site=i<5?at(floor[i],.15+rng()*.7):at(margins[i%2],.08+Math.floor((i-5)/2)*.23+rng()*.12)
       this.snails[i].spawn(++this.serial,site,1,20+60*rng())
     }
     this.arrive()
@@ -132,7 +133,9 @@ export class Fashion {
     this.algae.forEach((a,i)=>a.regrow=save.algae[i])
     this.hermits.forEach((h,i)=>{
       const row=save.hermits[i]
-      Object.assign(h,new Hermit(this.paths,i,row.site),row,{speech:h.speech,site:copy(row.site),heard:row.heard.slice()})
+      // Older saves included snail votes between the shrimp and fly IDs.
+      const heard=row.heard.filter(id=>id<1e9 || id>=2e9)
+      Object.assign(h,new Hermit(this.paths,i,row.site),row,{speech:h.speech,site:copy(row.site),heard})
       h.speech.clear()
       h.shore=30+19*i
       h.poll(this.seed,this.day)
@@ -146,31 +149,40 @@ export class Fashion {
   }
 
   private graze(s:Snail,dt:number){
-    s.speech.update(dt)
     if(s.entry<1){s.emerge(dt);return}
     s.hunger=Math.min(100,s.hunger+.4*dt)
     s.grazing=Math.max(0,s.grazing-dt)
     const alarm=this.hermits.some(h=>h.position.distanceToSquared(s.position)<.57)
     s.retreat=MathUtils.damp(s.retreat,alarm?1:0,alarm?7:1.6,dt)
-    s.walk(dt,.235*(1-.93*s.retreat))
-    if(s.wait || s.walking)return
-    const patch=this.algae[s.goal]
+    s.walk(dt,(Math.abs(s.position.x)<18?.31:.235)*(1-.62*s.retreat))
+    if(s.wait)return
+    // Graze en route on long trips, then resume the original journey.
+    const hungry=s.hunger>50 && !alarm
+    const patch=s.walking?(hungry?this.algae.find(a=>!a.regrow && a.position.distanceToSquared(s.position)<.14):undefined):
+      this.algae[s.goal]
     if(patch && !patch.regrow && s.position.distanceTo(patch.position)<.5){
       patch.regrow=34+this.rng()*40
       s.meals++
       s.hunger=Math.max(0,s.hunger-48)
       s.wait=s.grazing=5.4
-      s.goal=-1
+      if(!s.walking)s.goal=-1
       return
     }
+    if(s.walking)return
     const p=s.position
     let best=Infinity
     this.algae.forEach((a,i)=>{
       const gap=p.distanceTo(a.position)
       if(a.regrow || gap<.27)return
-      const near=Math.abs(a.position.x)<5 || this.hermits.some(h=>h.position.distanceToSquared(a.position)<6)
-      const crowd=this.snails.filter(n=>n!==s && n.alive && n.goal===i).length
-      const cost=gap*.56+(near?6:0)+crowd*7+this.rng()*4
+      // Settle on one side and prefer the quieter end. A hungry snail
+      // will risk stopping nearer the pipe. Avoid occupied destinations.
+      const x=a.position.x
+      const side=Math.abs(p.x)<5?(s.shell%2?1:-1):Math.sign(p.x)
+      if(side*x<0)return
+      const danger=this.hermits.some(h=>h.position.distanceToSquared(a.position)<14)
+      const claimed=this.snails.some(n=>n!==s && n.alive && (n.goal===i || n.position.distanceToSquared(a.position)<.81))
+      const exposed=Math.max(0,36-Math.abs(x))*(s.hunger>74?.22:.67)
+      const cost=gap*.48+exposed+(danger?16:0)+(claimed?24:0)+this.rng()*3
       if(cost<best){best=cost;s.goal=i}
     })
     if(best<Infinity)s.go(this.algae[s.goal].site)
@@ -215,10 +227,6 @@ export class Fashion {
     }
     if(h.position.y>-.4)for(const f of gus.flies.flies){
       if(f.alive && !f.carried && ask(f.position,{id:2e9+f.id,name:'Fly',kind:'fly',speech:f.speech}))return
-    }
-    for(const s of this.snails){
-      if(s.alive && s.entry===1 && s.retreat<.2 &&
-        ask(s.position,{id:1e9+s.shell,name:'Snail',kind:'snail',speech:s.speech},.19))return
     }
   }
 
@@ -279,11 +287,15 @@ export class Fashion {
     }else if(!h.shore && h.hunger<71){
       const near=beaches.slice().sort((a,b)=>Math.abs(this.paths.point(at(a,.5)).x-h.position.x)-
         Math.abs(this.paths.point(at(b,.5)).x-h.position.x))
-      this.send(h,'parade',at(near[0],.14+.72*this.rng()))
+      // When nobody has offered a tip, show off on a bank at the
+      // base of the climbing routes, where more neighbours pass by.
+      const bank=h.heard.length?near[0]:near.find(i=>i<=2)!
+      this.send(h,'parade',at(bank,.14+.72*this.rng()))
       h.shore=75
     }else{
       // Check different stretches of sand, never the hidden inventory.
-      const edge=choose(floor,this.rng)
+      const side=h.position.x<0?0:1
+      const edge=this.rng()<.36?margins[side]:choose(floor,this.rng)
       this.send(h,urgency>.42?'search':'parade',at(edge,.08+this.rng()*.84))
     }
   }
@@ -326,7 +338,6 @@ export class Fashion {
       const dish=this.drop(snail.shell,snail.site)
       dish.meal={crab:h,from:snail.position.clone()}
       snail.shell=0
-      snail.speech.clear()
       h.hunger=Math.max(0,h.hunger-59)
       h.meals++
       h.wait=h.eating=1.85

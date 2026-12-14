@@ -3,7 +3,6 @@ import type { CrabPaths, Leg, Station } from './crabPaths.ts'
 import { bed } from './habitat.ts'
 import { beaches, floor } from './fashionData.ts'
 import { pipe } from './shrimp.ts'
-import { Speech } from './speech.ts'
 
 const up=new Vector3(0,1,0),side=new Vector3(),turn=new Quaternion(),surface=new Quaternion()
 const mouth=pipe.points.at(-1)!
@@ -78,7 +77,6 @@ export class Walker {
 }
 
 export class Snail extends Walker {
-  readonly speech=new Speech()
   shell=0
   entry=1
   goal=-1
@@ -92,7 +90,6 @@ export class Snail extends Walker {
   constructor(paths:CrabPaths){super(paths,outlet,.26)}
   spawn(id:number,site:Station,entry:number,hunger:number,meals=0){
     this.stop()
-    this.speech.clear()
     this.shell=id
     this.site={...site}
     this.entry=entry

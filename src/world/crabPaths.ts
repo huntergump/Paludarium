@@ -130,6 +130,14 @@ export class CrabPaths {
       join(island,crown,'tree',[30*s,2.5,4.85],[28.55*s,5.96,5.64],[26.7*s,7.51,5.04],[25*s,9.56,4.53])
     }
     if(this.edges.length!==edgeCount)throw new Error('Crab route schema is out of sync')
+    // Extend the sand only. These two dead ends need no new fort, rock
+    // platform or spy route. Existing saved edge and node IDs stay put.
+    for(const side of [-1,1]){
+      const x=side*54
+      const end=this.nodes.push(V(x,bed(x,7.46)+.044,7.46))-1
+      join(side<0?14:15,end,'sand',[25*side,-8,7.55],[30*side,-8,7.46],
+        [36*side,-8,7.55],[40*side,-8,7.42],[46*side,-8,7.54],[51*side,-8,7.32])
+    }
     for(const [edge,e] of this.edges.entries()){
       this.landings[e.a]??={edge,t:0}
       this.landings[e.b]??={edge,t:1}
@@ -245,6 +253,7 @@ export function crabTerrain(paths:CrabPaths){
     g=new MeshData()
   }
   for(const [i,p] of paths.nodes.entries()){
+    if(i>=20)continue // bare sand beyond the two outer hollows
     if(i>=12){
       const side=Math.sign(p.x)
       const below=p.clone().add(V(.24*side,-.32,0))

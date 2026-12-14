@@ -20,6 +20,7 @@ const bios={
 export function controls(clock:HabitatClock) {
   const get = <T extends HTMLElement>(selector:string) => document.querySelector<T>(selector)!
   const panel = get('#panel')
+  const journal=get('#journal'),clockButton=get('#habitat-clock')
   const settings = get('#settings')
   const expand = get('#expand')
   const motion = get<HTMLInputElement>('#motion')
@@ -74,7 +75,7 @@ export function controls(clock:HabitatClock) {
       bubbles.checked=saved.bubbles
       readClock(true)
     },
-    select,readClock,mix,readTemper:meter('#deal-meter'),
+    select,readClock,mix,readTemper:meter('#deal-meter'),showToday:()=>{},
     dismiss:()=>{},
     playing:false,
     cancelGame:()=>{},
@@ -122,6 +123,7 @@ export function controls(clock:HabitatClock) {
   function select(value:CameraMode){
     if(state.placing)return
     if(state.playing && value!=='habitat' && value!=='aquarium' && value!=='manual')return
+    if(!journal.hidden)showJournal(false)
     camera=value
     revision++
     active('view',camera)
@@ -192,6 +194,7 @@ export function controls(clock:HabitatClock) {
     active('clock',clock.mode)
     active('weather',clock.weather)
     dial.textContent=time.textContent='Day '+clock.day+' · '+clock.time
+    clockButton.setAttribute('aria-label',dial.textContent+' · Daily standings and quests')
     const minutes=clock.minutes
     hourHand.setAttribute('transform','rotate('+minutes/2+' 12 12)')
     minuteHand.setAttribute('transform','rotate('+minutes*6+' 12 12)')
@@ -208,13 +211,29 @@ export function controls(clock:HabitatClock) {
   all('weather').forEach(b=>b.onclick=()=>{clock.weather=b.dataset.weather as Weather;clock.update(0);readClock()})
 
   function toggle(open:boolean) {
+    if(open)showJournal(false)
     panel.hidden = !open
     wake()
     settings.setAttribute('aria-expanded',String(open))
   }
+  function showJournal(open:boolean){
+    journal.hidden=!open
+    clockButton.setAttribute('aria-expanded',String(open))
+    if(open){
+      toggle(false)
+      state.showToday()
+      journal.scrollTop=0
+      get('#today').focus({preventScroll:true})
+    }
+    wake()
+  }
+  const closeJournal=()=>{showJournal(false);clockButton.focus()}
+  clockButton.onclick=()=>showJournal(journal.hidden)
+  get('#close-journal').onclick=closeJournal
   settings.onclick = () => toggle(panel.hidden)
   get('#close').onclick = () => { toggle(false); settings.focus() }
   document.addEventListener('pointerdown', e=>{
+    if(!journal.hidden && !journal.contains(e.target as Node) && !clockButton.contains(e.target as Node))showJournal(false)
     if (!panel.contains(e.target as Node) && !settings.contains(e.target as Node)) toggle(false)
   })
   function wake() {
@@ -222,7 +241,7 @@ export function controls(clock:HabitatClock) {
     clearTimeout(idle)
     if (document.fullscreenElement || camera==='ambient') {
       idle = window.setTimeout(()=>{
-        if (panel.hidden) document.body.classList.add('quiet')
+        if (panel.hidden && journal.hidden) document.body.classList.add('quiet')
       },2700)
     }
   }
@@ -247,7 +266,8 @@ export function controls(clock:HabitatClock) {
       if(!e.target.closest('main') || e.target.closest('#user-button, input[type=text], textarea, [contenteditable]'))return
     }
     wake()
-    if (e.key==='Escape' && !panel.hidden) {
+    if(e.key==='Escape' && !journal.hidden)closeJournal()
+    else if (e.key==='Escape' && !panel.hidden) {
       toggle(false)
       settings.focus()
     }else if(e.key==='Escape' && state.placing)state.cancelJar()

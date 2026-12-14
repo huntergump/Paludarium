@@ -8,7 +8,7 @@ const boasts=['Mine’s a one-off.','Tailored, naturally.','Try to keep up.','Vi
 const digs=['Still wearing that?','Last tide’s cut.','How very… yesterday.','They’re bringing that back?','I saw three just like it.']
 const replies=['I wore it first.','I set the trend.','You wish.','It’s iconic.','A future classic.']
 const intros=['Notice the detail?','How’s the fit?','Be honest.','Catch the light?','A little dramatic?']
-export type Opinion={id:number,name:string,kind:'gus'|'octa'|'gandalf'|'agent'|'shrimp'|'fly'|'snail',speech?:Speech}
+export type Opinion={id:number,name:string,kind:'gus'|'octa'|'gandalf'|'agent'|'shrimp'|'fly',speech?:Speech}
 export type Job='parade'|'search'|'rival'|'dine'|'change'|'show'
 export const fitTime=2.8
 
@@ -80,9 +80,8 @@ export class Hermit extends Walker {
       gandalf:yes?'Lovely '+c.toLowerCase()+'…':'',
       octa:yes?c+'! Can I borrow it?':'I’d go '+c.toLowerCase()+'.',
       agent:yes?c+' approved.':'Regulation '+c.toLowerCase()+' only.',
-      shrimp:yes?'Love that '+c.toLowerCase()+'!':'The office likes '+c.toLowerCase()+'.',
+      shrimp:yes?'Love that '+c.toLowerCase()+'!':'Reef HQ likes '+c.toLowerCase()+'.',
       fly:yes?'Bzz… '+c.toLowerCase()+'!':'',
-      snail:yes?'Ooh… '+c.toLowerCase()+'.':'I prefer… '+c.toLowerCase()+'.',
     }[who.kind]
     if(!line)return false
     this.heard.push(who.id)
@@ -94,7 +93,7 @@ export class Hermit extends Walker {
     this.speech.say(intros[this.index],{duration:1.55})
     who.speech?.say(line,{tone:'reply',delay:.72,duration:2})
     this.social=8
-    this.wait=2.55
+    this.wait=Math.max(this.wait,2.55)
     this.flourish=yes?2:0
     this.think=0
     return true
@@ -113,7 +112,8 @@ export class Hermit extends Walker {
     this.speech.say(covet?digs[this.index]:boasts[this.index],{duration:2})
     other.speech.say(replies[other.index],{delay:.85,tone:'reply',duration:1.9})
     this.flourish=other.flourish=2.5
-    this.wait=other.wait=2.75
+    this.wait=Math.max(this.wait,2.75)
+    other.wait=Math.max(other.wait,2.75)
     this.social=other.social=7
     this.taunt=other.taunt=22
   }

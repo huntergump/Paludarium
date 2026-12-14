@@ -3,10 +3,11 @@ import {
   Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
 import { atmosphere, type Uniforms } from './space'
+import type { Scenery } from './scenery'
 
 // Cache the solar depth pass. The leaves sway only a few centimetres,
 // so the shadows can be baked at their neutral pose.
-export function sunlight(scene:Scene, u:Uniforms, renderer:WebGLRenderer) {
+export function sunlight(scene:Scenery, u:Uniforms, renderer:WebGLRenderer) {
   const width=4096,height=1536
   const map=new WebGLRenderTarget(width,height,{depthTexture:new DepthTexture(width,height)})
   const sun=new OrthographicCamera(-76,76,28,-28,1,200)
@@ -18,6 +19,7 @@ export function sunlight(scene:Scene, u:Uniforms, renderer:WebGLRenderer) {
     sun.lookAt(0,0,0)
     sun.updateMatrixWorld()
     u.shadowView.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
+    scene.clip(u.shadowView.value)
     scene.overrideMaterial=material
     renderer.setRenderTarget(map)
     renderer.render(scene,sun)

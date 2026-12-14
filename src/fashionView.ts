@@ -44,13 +44,13 @@ export function fashionView(f:Fashion,ui:ReturnType<typeof controls>){
       ui.nextWalker('snail')
       if(!ui.onFoot)return
     }
-    const id=kind==='hermit'?f.hermits[ui.hermit].key:kind==='snail'?1e9+f.snails[ui.snail].shell:
+    const id=kind==='hermit'?f.hermits[ui.hermit].key:
       kind==='shrimp'?1000+f.lagoon.shrimp[ui.shrimp].seed:kind==='fly'?2e9+f.lagoon.octa.gus.flies.flies[ui.fly].id:
       kind==='gus'?1:kind==='octa'?2:kind==='gandalf'?3:ui.crab>=0?4+ui.crab:0
-    if(!id)return
-    const hue=f.likes(id)
-    if(fav.dataset.hue!==String(hue)){
-      fav.hidden=false
+    if(!id && kind!=='snail')return
+    if(fav.hidden!==!id)fav.hidden=!id
+    const hue=id?f.likes(id):undefined
+    if(hue!==undefined && fav.dataset.hue!==String(hue)){
       fav.dataset.hue=String(hue)
       fav.style.setProperty('--swatch',paint(hue))
       label(fav.children[1],palette[hue][0])
