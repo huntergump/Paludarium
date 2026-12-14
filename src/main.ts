@@ -23,6 +23,10 @@ import { flyModel } from './world/flyModel'
 import { Bullfrog } from './world/bullfrog'
 import { Shore } from './world/shore'
 import { frogModel } from './world/frogModel'
+import { Octopus, colors } from './world/octopus'
+import { octopusModel } from './world/octopusModel'
+import { Reef } from './world/reef'
+import { hideAndSeek } from './seek'
 import { autosave, openHabitat } from './persistence'
 
 const canvas = document.querySelector('canvas')!
@@ -79,30 +83,46 @@ async function start() {
   })
   if(session?.state?.gus)gus.restore(session.state.gus,ui.paused?0:session.elapsed)
   const frog=frogModel(gus,uniforms)
-  land.add(frog.group)
+  const octa=new Octopus(new Reef(layout,shore,sight),gus,stones,p=>{
+    if(p.y<-.4){if(ui.bubbles)spray.emit(p)}
+    else rings[ripple++%5].set(p.x,p.z,clock.seconds,.085)
+  })
+  if(session?.state?.octa)octa.restore(session.state.octa,ui.paused?0:session.elapsed)
+  const octopus=octopusModel(octa,uniforms)
+  land.add(frog.group,octopus.group)
   const lines=dialogue(sight)
   lines.add('Grandpa Gus',gus.speech,frog.speechAnchor)
+  lines.add('Octa',octa.speech,octopus.speechAnchor)
   for(const fly of population.flies)lines.add('Fly',fly.speech,p=>p.copy(fly.position))
   // Include the moving resident in reflections, but never bake him into the static sun map.
   function sunlightChanged(force=false){
-    frog.group.visible=false
+    frog.group.visible=octopus.group.visible=false
     bake(force)
-    frog.group.visible=true
+    frog.group.visible=octopus.group.visible=true
   }
   const climate=weather(layout,uniforms,material,space,p=>{
     rings[5+small++%3].set(p.x,p.z,clock.seconds,.048)
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===2?gus.position:paths.position(i),{
-    pick(ray){return this.inspect(ray) || stones.pick(ray)},
+  const view = viewpoint(canvas,ui,i=>i===3?octa.position:i===2?gus.position:paths.position(i),{
+    pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
-      const hit=frog.hit(ray)
+      if(ui.playing)return false
+      const hit=frog.hit(ray),other=octopus.hit(ray)
+      if(other && (!hit || other.distance<hit.distance) && !sight.blocked(ray.ray.origin,other.point))return 'octa'
       return !!hit && !sight.blocked(ray.ray.origin,hit.point)
     },
     interact(ray){
-      if(!this.inspect(ray))return stones.interact(ray)
-      gus.disturb('tap')
+      if(ui.playing){
+        const hit=octopus.hit(ray)
+        seek.tryFind(ray,!!hit && !sight.blocked(ray.ray.origin,hit.point))
+        return true
+      }
+      const who=this.inspect(ray)
+      if(!who)return stones.interact(ray)
+      if(who==='octa')octa.waveBack()
+      else gus.disturb('tap')
       return true
     },
   },p => {
@@ -111,6 +131,7 @@ async function start() {
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
   })
+  const seek=hideAndSeek(octa,ui,view)
   const art=printing(renderer,view.camera)
 
   let dirty = true, width = 0, height = 0, ratio = 0
@@ -135,7 +156,8 @@ async function start() {
     view.restore(session.state.camera)
   }
   if(session)autosave(session,()=>({
-    format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:view.snapshot(),gus:gus.snapshot(),
+    format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
+    gus:gus.snapshot(),octa:octa.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -145,11 +167,13 @@ async function start() {
   const projection = new Matrix4()
   let lastBubbles = ui.bubbles
   renderer.setAnimationLoop(now => {
-    const dt = Math.max(0,Math.min((now-last)*.001,.075))
+    const realTime=Math.max(0,(now-last)*.001)
+    const dt = Math.min(realTime,.075)
     last = now
     const elapsed=ui.paused?0:dt
     clock.update(elapsed)
     ui.readClock()
+    seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
     const zoom = view.update(dt)
@@ -186,11 +210,16 @@ async function start() {
     climate.update(clock.seconds)
     population.update(elapsed,uniforms.rain.value,clock.isNight)
     gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
+    octa.update(elapsed,clock.phase==='night'||clock.phase==='dusk')
     frog.update()
+    octopus.update()
     lines.update(view.camera,width,height)
     if(ui.camera==='gus'){
       ui.readGus(gus.status,gus.today)
       ui.readMeters(gus.hunger.value,'Crankiness',gus.crankiness)
+    }else if(ui.camera==='octa'){
+      ui.readOcta(octa.status,octa.mood,colors[octa.mood],octa.streak,octa.best)
+      ui.readMeters(octa.hunger.value,'Fun',octa.fun)
     }
     insects.update(clock.seconds)
     ui.mix(view.camera,uniforms.sky.value,uniforms.rain.value,population.flies,gus)

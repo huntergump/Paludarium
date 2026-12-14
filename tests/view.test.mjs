@@ -61,6 +61,11 @@ test('inspection is transient, left-click only interacts, and gestures never pok
   hit=true
   pointer(0,0,true)
   assert.equal(ui.camera,'gus')
+  hit='octa'
+  pointer(2)
+  assert.equal(ui.camera,'octa')
+  assert.deepEqual(view.snapshot(),previous)
+  hit=true
   ui.dismiss()
   view.update(1)
   pointer(0,40)

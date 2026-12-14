@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { PerspectiveCamera, Texture, Vector3 } from 'three'
+import { Bullfrog } from '../src/world/bullfrog.ts'
+import { FlyPopulation } from '../src/world/flies.ts'
+import { habitat, randomSource } from '../src/world/habitat.ts'
+import { Octopus, noticed } from '../src/world/octopus.ts'
+import { octopusModel } from '../src/world/octopusModel.ts'
+import { pebbles } from '../src/world/pebbles.ts'
+import { FlightSurfaces } from '../src/world/perches.ts'
+import { garden } from '../src/world/plants.ts'
+import { Reef, den, doorstep } from '../src/world/reef.ts'
+import { Shore } from '../src/world/shore.ts'
+import { Sight } from '../src/world/sight.ts'
+import { makeUniforms } from '../src/world/space.ts'
+import { SwimSpace } from '../src/world/swim.ts'
+import { hardscape } from '../src/world/terrain.ts'
+import { frameCamera } from '../src/world/view.ts'
+
+const layout=habitat(),surfaces=new FlightSurfaces(),water=new SwimSpace(layout)
+for(let x=-60;x<60;x+=10){
+  surfaces.add(hardscape(layout,x,x+10))
+  surfaces.add(garden(layout,x,x+10))
+}
+const shore=new Shore(layout,water,surfaces),sight=new Sight(layout)
+function make(seed=7){
+  const flies=new FlyPopulation(layout,surfaces,randomSource(364),shore.banks)
+  const gus=new Bullfrog(flies,shore,()=>{},randomSource(seed))
+  const reef=new Reef(layout,shore,sight)
+  const stones=pebbles(water,sight,null)
+  const o=new Octopus(reef,gus,stones,()=>{},randomSource(seed+21))
+  return {gus,reef,o,stones}
+}
+
+for(const site of ['pool','shelf']){
+  test('a '+site+' prank reaches Gus before annoying him, then respects his cooldown',()=>{
+    const {o,gus}=make()
+    const bank=shore.banks.find(b=>b.point.x===-17)
+    const spot=site==='pool'?[1.7,3.5,0]:[bank.point.x,bank.point.z,-1]
+    gus.restore({...gus.snapshot(),site,spot},0)
+    const model=octopusModel(o,makeUniforms(new Texture(),new Texture()))
+    assert.ok(o.sneak())
+    for(let i=0;i<600 && !o.pokes;i++){
+      assert.equal(gus.crankiness,0)
+      o.update(.05,false)
+    }
+    assert.equal(o.streak,1)
+    assert.equal(o.best,1)
+    assert.equal(gus.crankiness,40)
+    assert.ok(gus.motion)
+    assert.equal(o.reach,1)
+    if(site==='shelf')assert.ok(o.position.y>0)
+    model.update()
+    const paths=model.arms.paths
+    assert.equal(paths.length,8)
+    assert.ok(paths[0].at(-1).clone().add(o.position).distanceTo(o.target)<.001)
+    assert.ok(paths.every(path=>path.every(p=>Number.isFinite(p.length()) && p.length()<3.25)))
+    assert.ok(o.snapshot().cooldown>100)
+    for(let i=0;i<16;i++)o.update(.05,false)
+    assert.equal(o.act,'retreat')
+    assert.equal(o.reach,0)
+    for(let i=0;i<700;i++)o.update(.05,false)
+    assert.equal(o.pokes,1)
+  })
+}
+
+test('a sustained glance spoils the prank, but a blink gives no information',()=>{
+  const {o,gus,reef}=make()
+  gus.restore({...gus.snapshot(),site:'pool',spot:[1.7,3.5,0]},0)
+  assert.ok(o.sneak())
+  while(o.act==='stalk' && o.time<15)o.update(.05,false)
+  assert.equal(o.act,'poke')
+  gus.yaw=Math.PI
+  gus.blink=1
+  assert.equal(noticed(gus,o.position,reef),false)
+  gus.blink=0
+  assert.ok(noticed(gus,o.position,reef))
+  o.streak=3
+  for(let i=0;i<23;i++)o.update(.05,false)
+  assert.equal(o.spotted,1)
+  assert.equal(o.streak,0)
+  assert.equal(gus.crankiness,0)
+  assert.equal(o.mood,'Sheepish')
+})
+
+test('a day includes real land travel, renewable meals, litter removal, play and sleep',()=>{
+  const {o,stones,gus,reef}=make(3)
+  let shoreTime=0,meal=false,rolled=false
+  for(let i=0;i<8000;i++){
+    const night=i>=6000
+    gus.update(.05,1,night)
+    const before=o.position.clone(),hunger=o.hunger.value
+    o.update(.05,night)
+    stones.update(.05)
+    if(o.position.y>.1 && o.act==='shore')shoreTime+=.05
+    if(o.hunger.value<hunger)meal=true
+    if(stones.stones.some(s=>s.velocity.length()>0))rolled=true
+    assert.ok(o.position.distanceTo(before)<.28)
+  }
+  assert.ok(shoreTime>1 && rolled && meal)
+  assert.ok(o.meals>=1 && o.throws>=1)
+  assert.ok(o.discarded.length && o.discarded.every(p=>p.distanceTo(den)>9))
+  assert.ok(reef.beds.some(b=>b.regrow>0))
+  assert.equal(o.act,'sleep')
+  assert.ok(o.position.distanceTo(den)<.001)
+  for(let i=0;i<110;i++)o.update(.05,false)
+  assert.notEqual(o.act,'sleep')
+  assert.ok(o.position.y>den.y+1)
+  const saved=o.snapshot(),copy=make().o
+  copy.restore(saved,0)
+  for(const key of ['fun','meals','streak','best','pokes','spotted'])assert.equal(copy[key],saved[key])
+  assert.equal(copy.hunger.value,saved.hunger)
+  copy.restore(saved,240)
+  assert.ok(copy.reef.beds.every(b=>!b.regrow))
+})
+
+test('hide and seek has visible, escapable spots and no permanent follow or forced loss',()=>{
+  const {o,reef}=make()
+  const lens=new PerspectiveCamera(50,1,.35,115)
+  frameCamera(lens,1440,900,0,-3.45,0,2.32)
+  const choices=[]
+  for(let x=-.7;x<=.7;x+=.1)for(let y=-.5;y<.5;y+=.2){
+    const p=reef.hide(lens.position,new Vector3(x,y,1).unproject(lens))
+    if(p && p.point.z> -6.4 && p.point.z<5.3 && p.point.y< -1.12 && p.point.y> -6.05)choices.push(p)
+  }
+  assert.ok(choices.length>=4)
+  const saved=o.snapshot()
+  for(const {point,cover} of choices){
+    assert.ok(!sight.blocked(lens.position,point))
+    assert.ok(reef.nav.plan(point,doorstep))
+    o.hideAt(point,cover)
+    o.update(.05,true)
+    assert.ok(o.position.equals(point) && o.camo===1)
+    assert.equal(o.speech.text,'')
+    o.reveal(null)
+  }
+  assert.equal(o.games,0)
+  o.hideAt(choices[0].point,choices[0].cover)
+  o.reveal(false)
+  o.hideAt(choices[1].point,choices[1].cover)
+  o.reveal(true)
+  assert.equal(o.games,2)
+  assert.equal(o.wins,1)
+  assert.ok(o.fun>saved.fun)
+})

@@ -3,7 +3,7 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'
+export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'
 
 export function controls(clock:HabitatClock) {
   const get = <T extends HTMLElement>(selector:string) => document.querySelector<T>(selector)!
@@ -17,6 +17,8 @@ export function controls(clock:HabitatClock) {
   const sound = get<HTMLButtonElement>('#sound')
   const gusStatus=get('#gus-status')
   const inspection=get('#inspection')
+  const play=get<HTMLButtonElement>('#play')
+  const mood=get('#mood'),record=get('#streak')
   function meter(id:string){
     const output=get(id+' output'),bar=get(id+' [role=meter]')
     return (level:number)=>{
@@ -55,6 +57,22 @@ export function controls(clock:HabitatClock) {
     },
     select,readClock,mix,
     dismiss:()=>{},
+    playing:false,
+    cancelGame:()=>{},
+    readOcta(action:string,feeling:string,color:number,streak:number,best:number){
+      const summary='Algae octopus · '+action
+      if(gusStatus.textContent!==summary)gusStatus.textContent=summary
+      if(mood.textContent!==feeling){
+        mood.textContent=feeling
+        mood.style.setProperty('--mood','#'+color.toString(16).padStart(6,'0'))
+      }
+      const text='Poke streak '+streak+' · Best '+best
+      if(record.textContent!==text)record.textContent=text
+      if(play.disabled!==pause.checked){
+        play.disabled=pause.checked
+        play.textContent=pause.checked?'Resume to play':'Play hide & seek'
+      }
+    },
     readMeters(appetite:number,traitName:string,mood:number){
       hunger(appetite)
       if(trait.textContent!==traitName)trait.textContent=traitName
@@ -71,15 +89,23 @@ export function controls(clock:HabitatClock) {
     all(attr).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===value)))
   }
   function select(value:CameraMode){
+    if(state.playing && value!=='aquarium' && value!=='manual')return
     camera=value
     revision++
     active('view',camera)
-    inspection.hidden=camera!=='gus'
+    const octa=camera==='octa'
+    inspection.hidden=camera!=='gus' && !octa
+    if(!inspection.hidden){
+      get('#resident-name').textContent=octa?'Octa':'Grandpa Gus'
+      get('#octa-actions').hidden=!octa
+      get('#octa-icon').toggleAttribute('hidden',!octa)
+      get('#gus-icon').toggleAttribute('hidden',octa)
+    }
     for(const button of all('view')){
       if(button.dataset.view==='amber'||button.dataset.view==='coral')
         button.textContent=button.dataset.view===camera?'Stop following':'Follow'
     }
-    if(camera==='ambient'||camera==='gus')toggle(false)
+    if(camera==='ambient'||!inspection.hidden)toggle(false)
     wake()
   }
   all('view').forEach(button=>button.onclick=()=>{
@@ -167,7 +193,8 @@ export function controls(clock:HabitatClock) {
     if (e.key==='Escape' && !panel.hidden) {
       toggle(false)
       settings.focus()
-    }else if(e.key==='Escape' && camera==='gus')state.dismiss()
+    }else if(e.key==='Escape' && state.playing)state.cancelGame()
+    else if(e.key==='Escape' && (camera==='gus'||camera==='octa'))state.dismiss()
     else if(e.key==='Escape' && (camera==='ambient'||following()))select('habitat')
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     if (e.key.toLowerCase()==='f' && document.fullscreenEnabled) expand.click()

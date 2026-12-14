@@ -1,0 +1,461 @@
+import { MathUtils, Vector3 } from 'three'
+import type { Snapshot } from '../save.ts'
+import type { Bullfrog } from './bullfrog.ts'
+import { bed } from './habitat.ts'
+import { Hunger } from './hunger.ts'
+import type { pebbles } from './pebbles.ts'
+import { den, doorstep, facing, nursery, type Mussels, type Reef, type Trip } from './reef.ts'
+import { Speech } from './speech.ts'
+
+type Save=NonNullable<Snapshot['octa']>
+type Stones=ReturnType<typeof pebbles>
+type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'
+const smooth=MathUtils.smoothstep
+const names:Record<Act,string>={
+  explore:'Exploring',stalk:'Sneaking up on Gus',poke:'Lining up a poke',snack:'Hunting mussels',
+  bat:'Pebble bowling',shore:'Exploring the shore',home:'Heading home',sleep:'In the den',
+  retreat:'Slipping away',ditch:'Hiding the evidence',hide:'Playing hide & seek',
+  dig:'Clearing the den',
+}
+
+export const colors={
+  Curious:0xff7950, Gleeful:0xff5377, Mischievous:0xba72ff, Hungry:0xe69f34,
+  Sleepy:0x708da5, Sheepish:0x56cabc, Bored:0x7199d5,
+}
+
+// An uninterrupted glance beats a moving disguise. A blink, an intervening
+// rock or getting behind Gus breaks his line of sight.
+export function noticed(gus:Bullfrog,p:Vector3,reef:Reef){
+  if(gus.blink>.46 || gus.eyes>.5 || gus.site==='mud')return false
+  const forward=facing(gus.yaw+gus.turn)
+  const eye=gus.position.clone().addScaledVector(forward,.19)
+  eye.y+=.36
+  const delta=p.clone().sub(eye)
+  if(delta.length()>4.3 || delta.dot(forward)<.18*delta.length())return false
+  return !reef.sight.blocked(eye,p)
+}
+
+export class Octopus {
+  readonly position=nursery.clone()
+  readonly velocity=new Vector3()
+  readonly hunger=new Hunger(465,34)
+  readonly speech=new Speech()
+  readonly target=new Vector3()
+  readonly reef:Reef
+  private gus:Bullfrog
+  private stones:Stones
+  private random:()=>number
+  private ripple:(p:Vector3)=>void
+  private path:Vector3[]=[]
+  private walk:Vector3[]=[]
+  private back:Vector3[]=[]
+  private age=0
+  private wait=8
+  private suspicion=0
+  private waveUntil=0
+  private nextPrank=15
+  private nextShore=60
+  private nextBat=34
+  private gleeful=0
+  private getaway=0
+  private cleared=-Infinity
+  private embarrassed=0
+  private previous=new Vector3()
+  private bed?:Mussels
+  private stone=0
+  private touched=false
+  private nextBlink=4
+  private returnNode=nursery.clone()
+  act:Act='explore'
+  time=0
+  yaw=0
+  fun=54
+  meals=0
+  streak=0
+  best=0
+  pokes=0
+  spotted=0
+  wins=0
+  games=0
+  throws=0
+  blink=0
+  camo=0
+  cover:'wood'|'moss'|'slate'='slate'
+  reach=0
+  wave=0
+  stride=0
+  carrying=false
+  readonly discarded:Vector3[]=[]
+
+  constructor(reef:Reef,gus:Bullfrog,stones:Stones,ripple:(p:Vector3)=>void,random=Math.random){
+    this.reef=reef
+    this.gus=gus
+    this.stones=stones
+    this.ripple=ripple
+    this.random=random
+  }
+  get status(){return names[this.act]}
+  get digging(){return this.act==='dig'?this.age:0}
+  get rubble(){return this.act==='dig'?smooth(this.age,.7,1.92):1-smooth(this.time-this.cleared,0,38)}
+  get mood():keyof typeof colors{
+    if(this.act==='sleep' || this.act==='dig')return 'Sleepy'
+    if(this.time<this.embarrassed)return 'Sheepish'
+    if(this.wave || this.time<this.gleeful)return 'Gleeful'
+    if(this.act==='stalk'||this.act==='poke'||this.act==='hide')return 'Mischievous'
+    if(this.hunger.value>55)return 'Hungry'
+    if(this.fun<26)return 'Bored'
+    return 'Curious'
+  }
+
+  snapshot():Save{
+    const p=this.act==='hide'?this.returnNode:this.back.at(-1)??this.position
+    return {spot:[p.x,p.y,p.z],hunger:this.hunger.value,fun:this.fun,meals:this.meals,
+      streak:this.streak,best:this.best,pokes:this.pokes,spotted:this.spotted,games:this.games,wins:this.wins,
+      cooldown:Math.max(0,this.nextPrank-this.time),
+      beds:this.reef.beds.map(b=>Math.ceil(b.regrow))}
+  }
+
+  restore(save:Save,elapsed:number){
+    const {hunger,fun,meals,streak,best,pokes,spotted,wins,games}=save
+    this.hunger.value=hunger
+    this.hunger.advance(Math.min(180,elapsed))
+    Object.assign(this,{meals,streak,best,pokes,spotted,games,wins})
+    this.fun=Math.max(0,fun-Math.min(180,elapsed)*.21)
+    this.nextPrank=Math.max(8,save.cooldown-elapsed)
+    this.reef.beds.forEach((b,i)=>b.regrow=Math.max(0,(save.beds[i]??0)-elapsed))
+    const p=new Vector3(...save.spot)
+    if(this.reef.nav.plan(p,doorstep))this.position.copy(p)
+    else if(den.distanceTo(p)<.1)this.position.copy(doorstep)
+  }
+
+  private enjoy(amount:number){
+    this.fun=Math.min(100,this.fun+amount)
+    this.gleeful=this.time+4
+  }
+  private quip(line:string,delay=0){
+    this.speech.say(line,{tone:'reply',delay,duration:1.7})
+  }
+  waveBack(){
+    if(this.act==='hide' || this.waveUntil>this.time)return
+    this.waveUntil=this.time+2.1
+    this.enjoy(7)
+    this.quip(this.random()<.5?'High eight!':'Tag!')
+  }
+
+  hideAt(p:Vector3,cover:Octopus['cover']){
+    this.returnNode.copy(this.back.at(-1)??this.position)
+    this.position.copy(p)
+    this.velocity.setScalar(0)
+    this.back=[]
+    this.walk=[]
+    this.path=[]
+    this.act='hide'
+    this.speech.clear()
+    this.carrying=false
+    this.reach=this.wave=this.waveUntil=0
+    this.yaw=0
+    this.camo=1
+    this.cover=cover
+    this.age=0
+  }
+
+  reveal(found:boolean|null){
+    if(this.act!=='hide')return
+    this.act='explore'
+    this.wait=7
+    this.age=0
+    if(found===null)return
+    this.games++
+    if(!found)this.wins++
+    this.enjoy(found?18:26)
+    this.waveUntil=this.time+2.1
+    this.quip(found?'Busted!':'Ta-da!')
+  }
+
+  private go(act:Act,path:Vector3[],walk:Vector3[]=[]){
+    this.act=act
+    this.age=this.reach=this.suspicion=0
+    this.touched=false
+    this.path=path.slice(1)
+    this.walk=walk.slice()
+    this.back=walk.length?[path.at(-1)!]:[]
+    this.wait=3+this.random()*5
+    return true
+  }
+  private travel(act:Act,to:Vector3){
+    const path=this.reef.nav.plan(this.position,to)
+    return !!path && this.go(act,path)
+  }
+
+  private sneak(){
+    const {gus,reef}=this
+    if(gus.motion || gus.hunting || gus.site==='mud' || gus.crankiness>=56 ||
+      gus.position.distanceTo(this.position)>36)return false
+    for(const offset of [0,.44,-.44,.86,-.86,1.17,-1.17,1.43,-1.43]){
+      const angle=gus.yaw+Math.PI+offset
+      let trip:Trip|undefined
+      if(gus.site==='shelf'){
+        const bank=reef.shore.banks.find(b=>b.point.distanceTo(gus.bank)<.01)
+        if(bank)trip=reef.climb(this.position,bank,angle,1.22)
+      }else{
+        const node=gus.position.clone().addScaledVector(facing(angle),1.43)
+        node.y=-1.55
+        const path=reef.nav.plan(this.position,node,{position:gus.position,radius:.66})
+        if(path)trip={path,walk:[]}
+      }
+      if(!trip)continue
+      const p=trip.walk.at(-1)??trip.path.at(-1)!
+      const tail=gus.position.clone().addScaledVector(facing(gus.yaw),-.41)
+      if(p.distanceTo(tail)>2.36 || reef.sight.blocked(p,tail))continue
+      this.nextPrank=this.time+145+45*this.random()
+      this.quip('Shhh...')
+      return this.go('stalk',trip.path,trip.walk)
+    }
+    return false
+  }
+
+  private forage(){
+    const options=this.reef.beds.filter(b=>!b.regrow)
+      .map(b=>({b,score:this.position.distanceTo(b.node)+this.random()*9}))
+      .sort((a,b)=>a.score-b.score)
+    for(const {b} of options){
+      if(!this.travel('snack',b.node))continue
+      this.bed=b
+      this.target.copy(b.point)
+      return true
+    }
+    return false
+  }
+
+  private bowl(){
+    const stones=this.stones.stones
+    const start=Math.floor(this.random()*Math.min(3,stones.length))
+    for(let j=0;j<stones.length;j++){
+      const i=(start+j)%stones.length
+      const p=stones[i].mesh.position
+      const node=p.clone()
+      node.y=bed(p.x,p.z)+1.83
+      if(this.reef.sight.blocked(node,p) || !this.travel('bat',node))continue
+      this.stone=i
+      this.target.copy(p)
+      return true
+    }
+    return false
+  }
+  private land(){
+    const banks=this.reef.shore.banks.filter(b=>Math.abs(b.point.x)<22 && b.point.distanceTo(this.gus.position)>2)
+    const start=Math.floor(this.random()*banks.length)
+    for(let j=0;j<banks.length;j++){
+      const bank=banks[(start+j)%banks.length]
+      for(const angle of [0,1,-1,1.55,-1.55]){
+        const trip=this.reef.climb(this.position,bank,angle,.48)
+        if(trip)return this.go('shore',trip.path,trip.walk)
+      }
+    }
+    return false
+  }
+  private choose(evening:boolean){
+    if(evening && this.travel('home',doorstep)){
+      this.back=[doorstep]
+      this.walk=[den.clone().setY(den.y+.32)]
+      return
+    }
+    if(this.hunger.value>43 && this.forage())return
+    if(this.time>=this.nextPrank && this.fun<87){
+      if(this.sneak())return
+      this.nextPrank=this.time+15
+    }
+    if(this.time>=this.nextBat){
+      this.nextBat=this.time+80+this.random()*47
+      if(this.bowl())return
+    }
+    if(this.time>=this.nextShore){
+      this.nextShore=this.time+125+this.random()*45
+      if(this.land())return
+    }
+    for(let i=0;i<18;i++){
+      const goal=new Vector3(this.random()*29-14.5,-1.3-this.random()*4.35,this.random()*8-2)
+      if(this.travel('explore',goal))return
+    }
+    this.age=0
+  }
+
+  private leave(){
+    // Before reaching the entry node we're still in free water and
+    // can replan immediately, even if the target left mid-approach.
+    this.walk=this.path.length?[]:this.back.slice()
+    this.back=[]
+    this.path=[]
+    this.act='retreat'
+    this.age=this.reach=0
+    this.wait=1.6
+  }
+
+  private scoot(){
+    this.leave()
+    this.getaway=this.time+1.45
+    if(this.walk.length || this.position.y>-.82)return
+    for(const angle of [0,1.15,-1.15,Math.PI]){
+      const away=this.position.clone().addScaledVector(facing(this.yaw+angle),-2.65)
+      away.y=Math.max(-5.4,this.position.y-1.8)
+      if(!this.reef.nav.space.clear(this.position,away,.48))continue
+      this.path=[away]
+      this.ripple(this.position)
+      break
+    }
+  }
+
+  private watch(dt:number){
+    const {gus}=this
+    if(gus.motion || gus.hunting || gus.site==='mud' || gus.crankiness>=60){
+      this.nextPrank=this.time+38
+      this.leave()
+      return
+    }
+    this.target.copy(gus.position).addScaledVector(facing(gus.yaw),-.41)
+    this.target.y+=.04
+    if(noticed(gus,this.position,this.reef))this.suspicion+=dt*(1-.7*this.camo)
+    else this.suspicion=0
+    if(this.suspicion>.26){
+      this.embarrassed=this.time+5
+      this.streak=0
+      this.spotted++
+      gus.speech.say('Ahem.')
+      this.quip('Who, me?',.44)
+      this.scoot()
+    }
+  }
+
+  private touch(){
+    const {gus}=this
+    this.touched=true
+    if(this.target.distanceTo(this.position)>2.54 || this.reef.sight.blocked(this.position,this.target)){
+      this.leave()
+      return
+    }
+    if(this.act==='poke'){
+      gus.disturb('visitor')
+      this.pokes++
+      this.best=Math.max(this.best,++this.streak)
+      this.enjoy(36)
+      this.quip('Boop!',.12)
+    }else if(this.act==='bat'){
+      const dir=facing(this.random()*Math.PI*2)
+      if(this.stones.push(this.stone,dir,3.1)){
+        this.throws++
+        this.enjoy(15)
+        this.quip('Strike!')
+      }
+    }else if(this.bed){
+      this.bed.regrow=215
+      this.carrying=true
+    }
+  }
+
+  private idle(dt:number,evening:boolean){
+    this.age+=dt
+    const t=this.age
+    switch(this.act){
+      case 'stalk':
+        this.act='poke'
+        this.age=0
+        break
+      case 'poke':case 'snack':case 'bat':{
+        const poke=this.act==='poke'
+        if(!this.touched && this.act==='bat')this.target.copy(this.stones.stones[this.stone].mesh.position)
+        // Wind up, hesitate just short, flick the tip and coil it back.
+        this.reach=(.79*smooth(t,.33,1.14)+.21*smooth(t,1.48,1.62))*(1-smooth(t,1.77,poke?2.18:2.58))
+        if(t>=1.62 && !this.touched)this.touch()
+        if(poke && t>=2.2){this.scoot();break}
+        if(t<2.68)break
+        if(this.act==='snack' && this.carrying){
+          this.hunger.feed(39)
+          this.meals++
+          this.quip('Shuck!')
+          for(const x of this.position.x<0?[-15,12.4]:[12.4,-15]){
+            const dump=new Vector3(x,-4.75,5.73+this.random()*.93)
+            const floor=dump.clone().setY(bed(x,dump.z)+.1)
+            if(this.reef.sight.blocked(dump,floor))continue
+            if(this.travel('ditch',dump))return
+          }
+          this.carrying=false
+        }
+        this.leave()
+        break
+      }
+      case 'ditch':{
+        const p=this.position.clone()
+        p.y=bed(p.x,p.z)+.13
+        this.discarded.push(p)
+        if(this.discarded.length>6)this.discarded.shift()
+        this.carrying=false
+        this.leave()
+        break
+      }
+      case 'shore':
+        if(t>this.wait || evening)this.leave()
+        break
+      case 'home':
+        this.act='dig'
+        this.age=0
+        break
+      case 'dig':
+        this.cleared=this.time
+        this.position.y=den.y+.32*(1-smooth(t,1.76,2.86))
+        if(t>2.9)this.act='sleep'
+        break
+      case 'sleep':
+        this.cleared=this.time
+        if(!evening)this.leave()
+        break
+      default:
+        if(t>=this.wait || (evening && this.time>this.gleeful))this.choose(evening)
+    }
+  }
+
+  private move(dt:number){
+    const walking=!this.path.length
+    const route=walking?this.walk:this.path
+    const p=route[0]
+    const stealth=this.act==='stalk' && this.position.distanceTo(this.gus.position)<4
+    const escape=this.getaway>this.time
+    const speed=walking?(escape?1.6:.86):escape?4.5:stealth?.88:this.act==='explore'?1.82:2.56
+    const distance=this.position.distanceTo(p)
+    const step=Math.min(distance,dt*speed*(walking?1:.96+.24*Math.sin(this.time*5)))
+    if(distance>.00001)this.position.lerp(p,step/distance)
+    this.stride+=step*5.8
+    if(step===distance){
+      route.shift()
+      if(walking && this.back.length && route.length)this.back.unshift(p)
+    }
+  }
+
+  update(dt:number,evening:boolean){
+    if(!dt)return
+    this.time+=dt
+    this.speech.update(dt)
+    this.wave=smooth(this.waveUntil-this.time,0,.4)*(1-smooth(this.waveUntil-this.time,1.68,2.1))
+    if(this.time>this.nextBlink+.23)this.nextBlink=this.time+2.8+5*this.random()
+    this.blink=this.act==='sleep'?.9:1-smooth(Math.abs(this.time-this.nextBlink),.012,.112)
+    for(const b of this.reef.beds)b.regrow=Math.max(0,b.regrow-dt)
+    this.hunger.advance(dt*(this.act==='sleep'?.18:1))
+    if(this.act!=='sleep')this.fun=Math.max(0,this.fun-.235*dt)
+    if(this.act==='hide')return
+    if(this.camo<.08 || this.act!=='explore')this.cover=this.position.y>-.54?'moss':'slate'
+    const before=this.previous.copy(this.position)
+    if((this.act==='stalk'||this.act==='poke') && !this.touched)this.watch(dt)
+    if(this.path.length || this.walk.length)this.move(dt)
+    else this.idle(dt,evening)
+    if((before.y<0)!==(this.position.y<0))this.ripple(this.position)
+    const speed=before.sub(this.position).multiplyScalar(-1/dt)
+    this.velocity.lerp(speed,1-Math.exp(-dt*6))
+    const focus=this.act==='poke' || (!this.path.length && (this.act==='bat'||this.act==='snack'))
+    const heading=focus?before.subVectors(this.target,this.position):this.velocity
+    const aim=this.act==='dig'?0:this.wave || heading.length()<.16 ? .19*Math.sin(this.time*.83):Math.atan2(heading.x,heading.z)
+    const delta=aim-this.yaw
+    this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*4))
+    const stealth=this.act==='sleep' || this.act==='poke' || this.act==='stalk' ||
+      this.act==='shore' || (this.act==='retreat' && this.time<this.gleeful)
+    this.camo=MathUtils.damp(this.camo,stealth && !this.wave?1:0,3.8,dt)
+  }
+}

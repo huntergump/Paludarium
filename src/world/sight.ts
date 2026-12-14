@@ -12,24 +12,45 @@ export class Sight {
   private ray=new Raycaster()
   constructor(layout:Habitat) {
     const material=new MeshBasicMaterial({side:DoubleSide})
-    const add=(data:MeshData)=>{
+    const add=(data:MeshData,name:string)=>{
       const geometry=data.build()
       geometry.computeBoundingSphere()
       geometry.computeBoundingBox()
-      this.solids.push(new Mesh(geometry,material))
+      const mesh=new Mesh(geometry,material)
+      mesh.name=name
+      this.solids.push(mesh)
     }
     for(const stone of layout.rocks){
       if(stone.center.y-stone.radii.y>0)continue
       const data=new MeshData()
       boulder(data,stone)
-      add(data)
+      add(data,'slate')
     }
     for(const limb of layout.limbs){
       if(limb.points.every((p,i)=>p.y>limb.radii[i]))continue
       const data=new MeshData()
       timber(data,limb)
-      add(data)
+      add(data,'bark')
     }
+  }
+
+  // Closest hard surface on a finite segment, including submerged rock faces.
+  contact(from:Vector3,to:Vector3){
+    const direction=to.clone().sub(from)
+    this.ray.far=direction.length()
+    this.ray.set(from,direction.normalize())
+    let result
+    for(const solid of this.solids){
+      const box=solid.geometry.boundingBox!
+      if(box.distanceToPoint(from)>this.ray.far || !this.ray.ray.intersectsBox(box))continue
+      const hit=this.ray.intersectObject(solid,false)[0]
+      if(!hit?.face)continue
+      const normal=hit.face.normal.clone()
+      if(normal.dot(direction)>0)normal.negate()
+      result={point:hit.point,normal,material:solid.name}
+      this.ray.far=hit.distance
+    }
+    return result
   }
 
   blocked(from:Vector3,to:Vector3) {

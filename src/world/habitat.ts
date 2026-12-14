@@ -29,10 +29,12 @@ export function randomSource(seed: number) {
   }
 }
 
+export const burrow=[-1.36,1.82] as const
 export function bed(x:number,z:number) {
   return -8.28 + .27*Math.sin(.71*x+.15*z) + .24*Math.sin(z*.76+.43*x)
     + .13*Math.sin(x*1.55-z*.9) + 1.65*Math.exp(-((x+9)**2+(z-1)**2)/23)
     - 1.17*Math.exp(-((x+7.1)**2*.62+z*z*.14))
+      - .32*Math.exp(-3.7*((x-burrow[0])**2+(z-burrow[1])**2))
     + 1.12*Math.exp(-((x-10)**2+z*z)/21) + .017*Math.max(0,-z-2)**2
 }
 

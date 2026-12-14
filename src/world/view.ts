@@ -40,7 +40,7 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
 
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
     follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
-      inspect:(ray:Raycaster)=>boolean},
+      inspect:(ray:Raycaster)=>boolean|'octa'},
     splash: (p: Vector3) => void) {
   const camera = new PerspectiveCamera(fov,1,.35,115)
   const pointer = new Vector2(), gaze = new Vector2()
@@ -63,9 +63,10 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   function pick(x:number,y:number,inspect=false) {
     ray.setFromCamera(new Vector2(x/width*2-1,1-y/pixelsHigh*2),camera)
     if(inspect){
-      if(objects.inspect(ray)){
-        if(ui.camera!=='gus')previous=snapshot()
-        ui.select('gus')
+      const who=objects.inspect(ray)
+      if(who){
+        if(ui.camera!=='gus' && ui.camera!=='octa')previous=snapshot()
+        ui.select(who==='octa'?'octa':'gus')
       }else ui.dismiss()
       return
     }
@@ -171,12 +172,13 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
 
   function update(dt:number) {
     const mode=ui.camera
-    const following=mode==='amber'||mode==='coral'||mode==='gus'
+    const resident=mode==='gus'||mode==='octa'
+    const following=mode==='amber'||mode==='coral'||resident
     if(revision!==ui.revision){
       revision=ui.revision
       if(mode!=='manual'){
         pointer.set(0,0)
-        adjust(mode==='gus'?5:following?3.3:mode==='aquarium'?2.32:mode==='ambient'?1.62:1)
+        adjust(resident?5:following?3.3:mode==='aquarium'?2.32:mode==='ambient'?1.62:1)
         rotate(0)
         if(mode==='ambient')tour=0
         if(!following)focus.set(0,mode==='aquarium'?-3.45:homeY)
@@ -190,11 +192,13 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       rotate(6*Math.sin(tour*.049))
     }else if(following){
       // Compensate for the target's depth in the shifted perspective lens.
-      const p=follow(mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
-      if(mode==='gus')lift=2.94*MathUtils.smoothstep(p.y,-4,-.35)
+      const p=follow(mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
+      if(resident)lift=2.94*MathUtils.smoothstep(p.y,-4,-.35)
+      // Look over the foreground sand ridge when following Octa home.
+      if(mode==='octa')lift+=4.65*(1-MathUtils.smoothstep(p.y,-8.1,-5.1))
       focus.set(p.x,(p.y-z*(1.06+lift-.55*homeY))/(1-z*.45))
     }
-    const motion=ui.motion && !ui.paused && !following && mode!=='ambient'
+    const motion=ui.motion && !ui.paused && !following && mode!=='ambient' && !ui.playing
     zoom=MathUtils.damp(zoom,target,13,dt)
     const aspect=width/pixelsHigh
     const limit=cameraBounds(aspect,target,turn)
@@ -207,8 +211,8 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     const frame=cameraBounds(aspect,zoom,MathUtils.radToDeg(yaw))
     const maxYaw=MathUtils.degToRad(frame.maxTurn)
     yaw=clamp(yaw,-maxYaw,maxYaw)
-    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,mode==='gus'?-9:-9+8/target,22-12/target))
-    const pace=drag?32:mode==='gus'?7:following?4.5:mode==='ambient'?1.6:13
+    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,resident?-9:-9+8/target,22-12/target))
+    const pace=drag?32:resident?7:following?4.5:mode==='ambient'?1.6:13
     pan.lerp(focus,1-Math.exp(-dt*pace))
     pan.x=clamp(pan.x,frame.left,frame.right)
     if(motion)gaze.lerp(pointer,1-Math.exp(-dt*3.1))
@@ -218,12 +222,12 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     return camera.projectionMatrix.elements[5]*.5
   }
   function snapshot():Snapshot['camera']{
-    if(ui.camera==='gus' && previous)return previous
+    if(ui.camera==='octa'||ui.camera==='gus')return previous??{mode:'habitat',x:0,y:homeY,turn:0,zoom:1,tour:0}
     const mode=ui.camera==='amber'||ui.camera==='coral'?'manual':ui.camera
     return {mode,x:focus.x,y:focus.y,zoom:target,turn,tour}
   }
   ui.dismiss=()=>{
-    if(ui.camera!=='gus' || !previous)return
+    if((ui.camera!=='gus' && ui.camera!=='octa') || !previous)return
     ui.select(previous.mode)
     adjust(previous.zoom)
     rotate(previous.turn)

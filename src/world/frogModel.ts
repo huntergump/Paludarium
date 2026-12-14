@@ -1,10 +1,10 @@
 import {
-  CatmullRomCurve3, DoubleSide, Group, Mesh, PlaneGeometry,
+  CatmullRomCurve3, DoubleSide, Group, Mesh,
   Quaternion, Raycaster, ShaderMaterial, SphereGeometry, Vector3,
 } from 'three'
 import { MeshData, sweep, V } from './mesh.ts'
 import { atmosphere, type Uniforms } from './space.ts'
-import { bed } from './habitat.ts'
+import { silt } from './silt.ts'
 import type { Bullfrog } from './bullfrog.ts'
 
 // All dimensions in decimetres, +Z towards the nose, origin at the ribs.
@@ -396,37 +396,6 @@ function tongueMesh(parent:Group,mat:ShaderMaterial){
     }
     pos.needsUpdate=true
     tongue.geometry.computeVertexNormals()
-  }
-}
-
-function silt(parent:Group,uniforms:Uniforms){
-  const geometry=new PlaneGeometry(1,1)
-  const strength={value:0}
-  const haze=new ShaderMaterial({
-    uniforms:{...uniforms,strength},transparent:true,depthWrite:false,
-    vertexShader:`
-      varying vec2 offset;
-      void main(){
-        offset=uv*2.-1.;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:atmosphere+`
-      varying vec2 offset;
-      uniform float strength;
-      void main(){
-        float ash=noise(offset*4.+vec2(time*.7,-time*1.3));
-        float fade=1.-smoothstep(.18,1.,length(offset)+ash*.14);
-        gl_FragColor=vec4(light(vec3(.51,.37,.21)*(.77+.44*ash),1.,0.),fade*strength*.56);
-      }`,
-  })
-  const cloud=new Mesh(geometry,haze)
-  cloud.scale.set(3.9,2.45,1)
-  cloud.renderOrder=8
-  parent.add(cloud)
-  return (dust:number,p:Vector3)=>{
-    cloud.visible=dust>0
-    if(cloud.visible)cloud.position.set(p.x,bed(p.x,p.z)+.41,p.z+.93)
-    strength.value=dust
   }
 }
 

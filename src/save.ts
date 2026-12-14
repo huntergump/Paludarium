@@ -3,6 +3,7 @@ import * as z from 'zod/mini'
 const range=(from:number,to:number)=>z.number().check(z.gte(from),z.lte(to))
 const component=range(-1.001,1.001)
 const stone=z.tuple([range(-60,60),range(-16,8),component,component,component,component])
+const count=z.int().check(z.gte(0),z.lte(1e9))
 
 // Shared by the browser and Node. Only durable habitat state crosses the wire.
 export const snapshot=z.strictObject({
@@ -17,6 +18,12 @@ export const snapshot=z.strictObject({
   }),
   settings:z.strictObject({motion:z.boolean(),bubbles:z.boolean(),paused:z.boolean()}),
   stones:z.array(stone).check(z.length(6)),
+  octa:z.optional(z.strictObject({
+    spot:z.tuple([range(-60,60),range(-12,4),range(-16,8)]),
+    hunger:range(0,100),fun:range(0,100),meals:count,streak:count,best:count,pokes:count,
+    spotted:count,games:count,wins:count,cooldown:range(0,200),
+    beds:z.array(range(0,215)).check(z.maxLength(100)),
+  })),
   gus:z.optional(z.strictObject({
     site:z.enum(['shelf','pool','mud']),
     temper:z.optional(z.int().check(z.gte(0),z.lte(3))), // First-generation saves
