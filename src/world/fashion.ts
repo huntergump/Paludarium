@@ -5,12 +5,13 @@ import type { Sight } from './sight.ts'
 import type { Lagoon } from './shrimp.ts'
 import type { Chameleon } from './chameleon.ts'
 import { Hermit, fitTime, type Job, type Opinion } from './hermit.ts'
-import { algaeCount, beaches, design, designers, favourite, floor, looseLimit, matches, snailLimit } from './fashionData.ts'
+import { algaeCount, beaches, design, designers, favourite, floor, looseLimit, looseReserve, matches, snailLimit } from './fashionData.ts'
 import { footing, outlet, Snail } from './tideline.ts'
+import { planStash } from './shellStash.ts'
 
 type Save=NonNullable<Snapshot['fashion']>
 type Spot={site:Station,position:Vector3,facing:Quaternion}
-export type Loose=Spot & {shell:number,meal?:{crab:Hermit,from:Vector3}}
+export type Loose=Spot & {shell:number,buried?:true,meal?:{crab:Hermit,from:Vector3}}
 type Patch=Spot & {regrow:number}
 const up=new Vector3(0,1,0)
 const spot=(paths:CrabPaths,site:Station,offset:number)=>{
@@ -46,6 +47,7 @@ export class Fashion {
     this.gandalf=gandalf
     this.sight=sight
     this.paths=lagoon.game.paths
+    lagoon.octa.findShell=()=>planStash(this)
     this.day=day
     this.rng=rng
     this.seed=Math.floor(rng()*1e9)
@@ -75,12 +77,18 @@ export class Fashion {
   }
   shell(id:number){return design(this.seed,id)}
   likes(id:number){return favourite(this.seed,this.day,id)}
+  unclaimed(s:Loose){
+    return !s.meal && s!==this.lagoon.octa.tidy?.item &&
+      !this.hermits.some(h=>h.target===s.shell || h.wants===s.shell)
+  }
   private drop(id:number,site:Station){
-    // Old empty shells sink into the sand as fresh ones arrive. A shell in
-    // the middle of a fitting is reserved until its wearer backs into it.
+    // Retire old, unclaimed shells as fresh ones arrive. Keep a selection
+    // in the open even after Octa has had a very busy morning.
     if(this.loose.length>=looseLimit){
-      const i=this.loose.findIndex(s=>!this.hermits.some(h=>h.target===s.shell || h.wants===s.shell))
-      this.loose.splice(i,1)
+      const rotateHides=this.loose.filter(s=>!s.buried).length<=looseReserve
+      const spare=this.loose.filter(s=>this.unclaimed(s))
+      const oldest=spare.find(s=>!!s.buried===rotateHides)??spare[0]
+      this.loose.splice(this.loose.indexOf(oldest),1)
     }
     const item:Loose={...spot(this.paths,site,-.32),shell:id}
     this.loose.push(item)
@@ -109,7 +117,7 @@ export class Fashion {
       hermits:this.hermits.map(h=>({site:copy(h.site),shell:h.shell,hunger:h.hunger,confidence:h.confidence,
         changes:h.changes,meals:h.meals,wins:h.wins,heard:h.heard.slice(),wants:h.wants})),
       snails:this.snails.filter(s=>s.alive).map(s=>({site:copy(s.site),shell:s.shell,hunger:s.hunger,meals:s.meals,entry:s.entry})),
-      loose:this.loose.map(s=>({shell:s.shell,site:copy(s.site)})),
+      loose:this.loose.map(s=>({shell:s.shell,site:copy(s.site),buried:s.buried})),
       algae:this.algae.map(a=>a.regrow),
     }
   }
@@ -120,7 +128,7 @@ export class Fashion {
     this.last=save.last && {...save.last}
     this.arrival=save.arrival
     this.loose.length=0
-    for(const s of save.loose)this.drop(s.shell,s.site)
+    for(const s of save.loose)this.drop(s.shell,s.site).buried=s.buried
     this.algae.forEach((a,i)=>a.regrow=save.algae[i])
     this.hermits.forEach((h,i)=>{
       const row=save.hermits[i]
@@ -240,7 +248,12 @@ export class Fashion {
       const value=(wanted?14:0)+(hungry?5:0)+Math.max(0,gain)*3+(personal || doubt?2:0)-.18*h.position.distanceTo(item.position)
       if(value>best){best=value;choice=item}
     }
-    for(const item of this.loose)consider(item)
+    for(const item of this.loose){
+      if(item.meal || this.lagoon.octa.tidy?.item===item)continue
+      // A hermit has to walk right over a buried shell to discover it.
+      if(item.buried && h.position.distanceToSquared(item.position)>.72**2)continue
+      consider(item)
+    }
     for(const snail of this.snails)if(snail.alive && snail.entry===1)consider(snail)
     if(!h.taunt && best<4 && h.hunger<70){
       const rival=this.hermits.find(r=>r!==h && !r.taunt && h.value(this.shell(r.shell))>score &&
@@ -281,6 +294,7 @@ export class Fashion {
     const old=h.shell
     h.shell=item.shell
     item.shell=old
+    item.buried=undefined
     h.fitting=0
     h.changes++
     if(h.wants && h.value(this.shell(h.wants))<=h.value(this.shell(h.shell)))h.wants=undefined
@@ -321,7 +335,7 @@ export class Fashion {
       else {h.target=undefined;h.job='parade'}
     }else{
       h.fitting=.001
-      h.speech.say('My size?')
+      h.speech.say(item?.buried?'Buried treasure!':'My size?')
     }
   }
   update(dt:number,day:number){

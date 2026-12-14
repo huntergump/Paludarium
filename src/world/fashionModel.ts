@@ -209,6 +209,7 @@ export function fashionModels(f:Fashion,uniforms:Uniforms){
     let m=costumes.get(id)
     if(!m){
       m=part(group,whorl(f.shell(id)),material)
+      m.name='Shell '+id
       costumes.set(id,m)
     }
     used.add(id)
@@ -247,6 +248,7 @@ export function fashionModels(f:Fashion,uniforms:Uniforms){
         const back=smooth(t,.21,.74),enter=smooth(t,.28,.94)
         const next=wear(item.shell)
         next.position.copy(item.position).add(local.set(0,.214,0).applyQuaternion(item.facing))
+        if(item.buried)next.position.y-=.49*(1-smooth(t,0,.28))
         next.position.lerp(shell.position,enter)
         next.position.add(local.set(-.23,.09,0).applyQuaternion(s.facing).multiplyScalar(sin(enter*PI)))
         next.quaternion.slerpQuaternions(item.facing,shell.quaternion,enter)
@@ -272,15 +274,22 @@ export function fashionModels(f:Fashion,uniforms:Uniforms){
     m.quaternion.copy(a.facing)
     return m
   })
-  function update(){
+  function update(tip?:Vector3){
     used.clear()
     for(const animate of actors)animate()
+    const octa=f.lagoon.octa
     for(const item of f.loose){
-      if(used.has(item.shell))continue
+      if(item.buried || used.has(item.shell))continue
       const shell=wear(item.shell)
       shell.position.copy(item.position).add(local.set(0,.214,0).applyQuaternion(item.facing))
       shell.quaternion.copy(item.facing)
-      if(item.meal){
+      if(tip && octa.tidy?.item===item && octa.holdingShell){
+        // Follow the actual end of the arm after its contact solver runs.
+        shell.position.copy(tip).applyQuaternion(octa.tilt).add(octa.position)
+        shell.position.y-=.096+.26*octa.burying
+        shell.rotateY((1-octa.reach)*.64)
+        shell.rotateZ(.34*sin(octa.time*4)*(1-octa.reach)+octa.burying*1.25)
+      }else if(item.meal){
         const {crab,from}=item.meal,t=1-crab.eating/1.85
         shell.position.lerp(local.copy(from).setY(from.y+.2),1-smooth(t,0,.89))
         const carry=sin(PI*t)

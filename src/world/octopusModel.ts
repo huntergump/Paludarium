@@ -183,6 +183,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
   const material=paint(uniforms)
   const pump=mantle(head,material),eyes=face(head,material)
   const arms=armsModel(root,material,o)
+  const tip=arms.paths[0].at(-1)!
   const jar=jarModel(group,o,uniforms)
   const dust=silt(group,uniforms)
   const food=reefModel(group,material,o)
@@ -223,12 +224,13 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
       glance.position.z=-.045*narrow
     }
     arms.update(bob)
-    dust(MathUtils.smoothstep(o.digging,.54,1.34)*(1-MathUtils.smoothstep(o.digging,1.6,2.9)),o.position)
-    food(arms.paths[0].at(-1)!,dt)
+    if(o.tidy)dust(o.sweeping*.83,o.tidy.pocket.position,.52)
+    else dust(MathUtils.smoothstep(o.digging,.54,1.34)*(1-MathUtils.smoothstep(o.digging,1.6,2.9)),o.position)
+    food(tip,dt)
     jar()
   }
   update()
-  return {group,update,hit,speechAnchor,arms}
+  return {group,update,hit,speechAnchor,arms,tip}
 }
 
 function reefModel(group:Group,material:ShaderMaterial,o:Octopus){
@@ -311,8 +313,12 @@ function reefModel(group:Group,material:ShaderMaterial,o:Octopus){
       const shell=loose[i],p=o.discarded[i]
       shell.visible=!!p
       if(!p)continue
-      const y=Math.max(p.y,(fallen.get(p)??o.position.y)-dt*1.65)
+      // A discarded mussel tumbles to the bottom, then settles slowly
+      // into the silt so repeated meals don't leave a pile in the cove.
+      const last=fallen.get(p)??o.position.y
+      const y=last>p.y?Math.max(p.y,last-dt*1.65):Math.max(p.y-.36,last-dt*.016)
       fallen.set(p,y)
+      shell.visible=y>p.y-.36
       shell.position.copy(p).setY(y)
       shell.rotation.z=(y-p.y)*2.5
     }

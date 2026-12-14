@@ -328,12 +328,12 @@ async function start() {
     gandalf.update(elapsed,clock.day,clock.isNight)
     comment(elapsed)
     shoal.update()
-    wardrobe.update()
     crabs.update(elapsed)
     const g=gandalf.position
     uniforms.climber.value.set(g.x,g.y,g.z,0)
     frog.update()
     octopus.update()
+    wardrobe.update(octopus.tip)
     chameleon.update()
     challenge.update(view.camera,width,height)
     lines.update(view.camera,width,height)

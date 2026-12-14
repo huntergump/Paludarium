@@ -1,7 +1,7 @@
 import * as z from 'zod/mini'
 import { trailIds } from './world/trails.ts'
 import { edgeCount, sites } from './world/crabSites.ts'
-import { algaeCount, beaches, designers, floor, ground, looseLimit, snailLimit } from './world/fashionData.ts'
+import { algaeCount, beaches, designers, floor, ground, looseLimit, sand, snailLimit } from './world/fashionData.ts'
 
 const range=(from:number,to:number)=>z.number().check(z.gte(from),z.lte(to))
 const component=range(-1.001,1.001)
@@ -63,7 +63,9 @@ const fashion=z.strictObject({
   last:z.optional(z.strictObject({day:positive,score:range(0,100),winners:z.int().check(z.gte(1),z.lte(31))})),
   hermits:z.array(hermit).check(z.length(designers.length)),
   snails:z.array(snail).check(z.maxLength(snailLimit)),
-  loose:z.array(z.strictObject({site:footing([...floor,...beaches]),shell:positive})).check(z.maxLength(looseLimit)),
+  loose:z.array(z.strictObject({
+    site:footing([...floor,...beaches]),shell:positive,buried:z.optional(z.literal(true)),
+  }).check(z.refine(s=>!s.buried || sand.includes(s.site.edge)))).check(z.maxLength(looseLimit)),
   algae:z.array(range(0,120)).check(z.length(algaeCount)),
 }).check(z.refine(f=>{
   const ids=[...f.hermits,...f.snails,...f.loose].map(a=>a.shell)

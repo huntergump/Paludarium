@@ -8,7 +8,7 @@ export type CameraMode='habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'
 const bios={
   gus:'A grumpy bullfrog who guards his peace and counts every fly. Just don’t call it a competition.',
   gandalf:'A shy old chameleon trying to out-eat Gus without being spotted. A blush can spoil his best streak.',
-  octa:'A mischievous algae octopus. She cracks jars, stalks shrimp and offers them a way out. One prank on Gus buys a lifetime of safety.',
+  octa:'A mischievous algae octopus. She cracks jars and hides stray shells in the sand. She’ll spare a shrimp for one good prank on Gus.',
   vlad:'A smug vampire crab. He recruits spies and steals shells for the west bank.',
   carmilla:'A patient vampire crab. She sets ambushes for Vlad and takes his shells east.',
   fly:'A restless shoreline fly. A sunny leaf makes a fine landing pad, unless Gus or Gandalf is watching.',
@@ -179,6 +179,8 @@ export function controls(clock:HabitatClock) {
     const ok=state.seekCover(Number(button.dataset.hide))
     get('#feedback').textContent=ok?'':'No reachable cover right now. Try again when the other swimmer moves.'
   })
+  const dial=get('#habitat-clock span'),time=get('#time')
+  const hourHand=document.querySelector('#hour-hand')!,minuteHand=document.querySelector('#minute-hand')!
   let previous=''
   function readClock(force=false){
     const conditions=clock.rain>.05?'Rain':clock.mist>.05?'Mist':'Clear'
@@ -189,7 +191,10 @@ export function controls(clock:HabitatClock) {
     active('lighting',clock.fixed?'fixed':'auto')
     active('clock',clock.mode)
     active('weather',clock.weather)
-    get('#time').textContent='Day '+clock.day+' · '+clock.time
+    dial.textContent=time.textContent='Day '+clock.day+' · '+clock.time
+    const minutes=clock.minutes
+    hourHand.setAttribute('transform','rotate('+minutes/2+' 12 12)')
+    minuteHand.setAttribute('transform','rotate('+minutes*6+' 12 12)')
     get('#light-phase').textContent=clock.lightPhase[0].toUpperCase()+clock.lightPhase.slice(1)
     get('#conditions').textContent=conditions
   }

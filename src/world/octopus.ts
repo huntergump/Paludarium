@@ -11,10 +11,11 @@ import { Speech } from './speech.ts'
 import { frogScale } from './shore.ts'
 import { FoodJar } from './foodJar.ts'
 import { JarHunt, planJar, type JarSite } from './jarHunt.ts'
+import type { ShellTrip } from './shellStash.ts'
 
 type Save=NonNullable<Snapshot['octa']>
 type Stones=ReturnType<typeof pebbles>
-type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'|'jar'|'shrimp'
+type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'|'jar'|'shrimp'|'collect'|'stash'
 const smooth=MathUtils.smoothstep
 const up=new Vector3(0,1,0)
 const names:Record<Act,string>={
@@ -24,6 +25,7 @@ const names:Record<Act,string>={
   dig:'Clearing the den',
   jar:'Opening a jar',
   shrimp:'Reaching for a shrimp',
+  collect:'Collecting a shell',stash:'Hiding a shell',
 }
 
 export const colors={
@@ -71,6 +73,9 @@ export class Octopus {
   private nextPatrol=38
   private westward=true
   private nextBat=34
+  private nextTidy=8
+  findShell?:()=>ShellTrip|undefined
+  tidy?:ShellTrip
   private gleeful=0
   private getaway=0
   private cleared=-Infinity
@@ -131,6 +136,7 @@ export class Octopus {
   get focus(){
     const jar=this.jar
     if(this.preview)return this.preview.focus
+    if(this.tidy)return this.cameraPoint.lerpVectors(this.position,this.target,.34*this.reach)
     if(this.prank)return this.cameraPoint.lerpVectors(this.position,this.prank.position,.55)
     if(!jar?.found)return this.position
     return this.cameraPoint.lerpVectors(this.position,jar.focus,smooth(jar.opacity,0,1))
@@ -141,13 +147,16 @@ export class Octopus {
     return MathUtils.clamp(20*Math.min(1,aspect)/(3.45+gap),1,3.58)
   }
   get digging(){return this.act==='dig'?this.age:0}
+  get holdingShell(){return !!this.tidy && this.touched && !this.tidy.item.buried}
+  get burying(){return this.act==='stash'?smooth(this.age,1.02,1.89):0}
+  get sweeping(){return this.act==='stash'?smooth(this.age,.92,1.51)*(1-smooth(this.age,1.66,2.76)):0}
   get rubble(){return this.act==='dig'?smooth(this.age,.7,1.92):1-smooth(this.time-this.cleared,0,38)}
   get mood():keyof typeof colors{
     if(this.act==='sleep' || this.act==='dig')return 'Sleepy'
     if(this.jar && !this.jar.eaten)return this.jar.time>2.4?'Mischievous':'Curious'
     if(this.time<this.embarrassed)return 'Sheepish'
     if(this.wave || this.time<this.gleeful)return 'Gleeful'
-    if(this.act==='stalk'||this.act==='poke'||this.act==='hide'||this.accomplice?.order==='bargain')return 'Mischievous'
+    if(this.act==='stalk'||this.act==='poke'||this.act==='hide'||this.tidy||this.accomplice?.order==='bargain')return 'Mischievous'
     if(this.hunger.value>55)return 'Hungry'
     if(this.fun<26)return 'Bored'
     return 'Curious'
@@ -191,6 +200,7 @@ export class Octopus {
 
   hideAt(p:Vector3,cover:Octopus['cover']){
     if(this.vessel || this.preview)return
+    this.tidy=undefined
     this.prey=this.seize=undefined
     this.prank=undefined
     this.returnNode.copy(this.back.at(-1)?.point??this.position)
@@ -266,7 +276,7 @@ export class Octopus {
     const {jar,site}=hidden
     hidden.age+=dt
     const range=Math.min(5.6,hidden.age*1.2)
-    if(this.carrying || this.act==='sleep' || this.act==='dig' || this.walk.length ||
+    if(this.carrying || this.holdingShell || this.act==='sleep' || this.act==='dig' || this.walk.length ||
         this.position.distanceTo(site.lid)>range || this.reef.sight.blocked(this.position,site.lid)){
       jar.update(dt,false,this.position)
       return
@@ -317,6 +327,7 @@ export class Octopus {
   }
 
   private go(act:Act,path:Vector3[],walk:Step[]=[]){
+    this.tidy=undefined
     this.prey=this.seize=undefined
     this.prank=undefined
     this.act=act
@@ -499,6 +510,46 @@ export class Octopus {
     }
     return false
   }
+
+  private collect(){
+    const trip=this.findShell?.()
+    if(!trip)return false
+    this.go('collect',trip.pickup)
+    this.tidy=trip
+    this.target.copy(trip.item.position).y+=.31
+    return true
+  }
+
+  private tuckShell(t:number){
+    const {item,pocket,delivery}=this.tidy!
+    if(this.act==='collect'){
+      this.reach=smooth(t,.26,1.17)*(1-smooth(t,1.36,2.24))
+      if(t>=1.17 && !this.touched){
+        this.touched=true
+        this.quip(this.random()<.5?'Who left this?':'Finders keepers…')
+      }
+      if(t<2.24)return
+      this.act='stash'
+      this.age=0
+      this.path=delivery.slice(1)
+      this.target.copy(pocket.position).y+=.31
+      return
+    }
+    // Press the whorl into sand, then brush silt over it with the tip.
+    this.reach=smooth(t,.12,1.02)*(1-smooth(t,2.06,2.72))
+    this.target.copy(pocket.position)
+    this.target.y+=.31-.24*this.burying
+    this.target.x+=.34*smooth(t,1.76,2.22)
+    if(t>=1.89 && !item.buried){
+      // Commit once. Interruption or a save before this point leaves
+      // the original loose shell intact at its previous site.
+      Object.assign(item,pocket,{buried:true})
+      this.enjoy(6)
+      this.quip(this.random()<.5?'What shell?':'Never saw a thing.')
+    }
+    if(t>=2.76)this.leave()
+  }
+
   private choose(evening:boolean){
     if(evening && this.travel('home',doorstep)){
       this.back=[{point:doorstep,normal:up}]
@@ -506,6 +557,10 @@ export class Octopus {
       return
     }
     if(this.hunger.value>43 && this.forage())return
+    if(this.findShell && this.time>=this.nextTidy){
+      this.nextTidy=this.time+27+this.random()*17
+      if(this.collect())return
+    }
     // Both banks are part of ordinary daytime exploration even when
     // there's no jar. The patrol doesn't use the hidden coordinates.
     if(this.time>=this.nextPatrol){
@@ -539,6 +594,7 @@ export class Octopus {
   }
 
   private leave(){
+    this.tidy=undefined
     this.prank=undefined
     // Before reaching the entry node we're still in free water and
     // can replan immediately, even if the target left mid-approach.
@@ -632,6 +688,7 @@ export class Octopus {
     this.age+=dt
     const t=this.age
     switch(this.act){
+      case 'collect':case 'stash':this.tuckShell(t);break
       case 'shrimp':this.snatch(t);break
       case 'stalk':
         this.act='poke'
@@ -752,7 +809,7 @@ export class Octopus {
     const speed=before.sub(this.position).multiplyScalar(-1/dt)
     this.velocity.lerp(speed,1-Math.exp(-dt*6))
     this.orient(dt)
-    const focus=this.act==='poke' || this.act==='shrimp' || (!this.path.length && (this.act==='bat'||this.act==='snack'))
+    const focus=this.act==='poke' || this.act==='shrimp' || (!this.path.length && (this.tidy || this.act==='bat'||this.act==='snack'))
     const heading=before.copy(focus?this.target:this.velocity)
     if(focus)heading.sub(this.position)
     heading.applyQuaternion(this.inverseTilt)

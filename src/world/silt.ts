@@ -23,12 +23,14 @@ export function silt(parent:Group,uniforms:Uniforms){
       }`,
   })
   const cloud=new Mesh(geometry,haze)
-  cloud.scale.set(3.9,2.45,1)
   cloud.renderOrder=8
   parent.add(cloud)
-  return (dust:number,p:Vector3)=>{
+  return (dust:number,p:Vector3,size=1)=>{
     cloud.visible=dust>0
-    if(cloud.visible)cloud.position.set(p.x,bed(p.x,p.z)+.41,p.z+.93)
+    if(cloud.visible){
+      cloud.scale.set(3.9*size,2.45*size,1)
+      cloud.position.set(p.x,bed(p.x,p.z)+.41*size,p.z+.93*size)
+    }
     strength.value=dust
   }
 }

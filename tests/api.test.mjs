@@ -124,9 +124,11 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
       snails:Array.from({length:20},(_,i)=>({...at(24+i),hunger:22,meals:1,entry:1})),
       loose:Array.from({length:18},(_,i)=>at(6+i,1)),algae:Array(26).fill(25.25),
     }
+    fashion.loose[0]={...at(6),buried:true}
     const full={...restored,fashion}
     for(const invalid of [{hermits:fashion.hermits.slice(1)},{snails:[...fashion.snails,fashion.snails[0]]},
       {loose:[at(2)]},{loose:[at(7,4)]},{algae:[-1]},{serial:42},
+      {loose:[{...at(6,8),buried:true}]},{loose:[{...at(6,1),buried:true}]},
       {snails:[{...fashion.snails[0],...at(35,1)}]},{last:{day:3,winners:32,score:99}}]){
       assert.equal((await put(cookie,6,{...full,fashion:{...fashion,...invalid}})).status,400)
     }

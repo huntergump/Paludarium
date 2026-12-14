@@ -65,14 +65,22 @@ main > header {
   align-items: center;
 }
 main h1, main h2 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 455; letter-spacing: -.04em }
+.brand { position: relative; font-size: clamp(26px, 2.12vw, 36px); --wordmark: calc(1.4em + 11px) }
 main h1 {
   display: flex;
   align-items: center;
   gap: 11px;
-  font-size: clamp(26px, 2.12vw, 36px);
+  font-size: inherit;
   text-shadow: 0 1px 12px #03140ea0;
 }
 h1 img { width: 1.4em; height: 1.4em; filter: drop-shadow(0 1px 7px #061b18a0) }
+#habitat-clock {
+  position: absolute; top: 100%; left: var(--wordmark);
+  display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  text-shadow: 0 1px 3px #02130f, 0 1px 9px #02130f;
+}
+#habitat-clock span { font-size: 13px; font-weight: 700; letter-spacing: .035em; font-variant-numeric: tabular-nums }
+#habitat-clock svg { width: 15px; height: 15px; stroke-width: 2; filter: drop-shadow(0 1px 3px #02130f) }
 .tools, .lighting, .row, :where(main) button { display: flex; align-items: center }
 .tools, #panel { pointer-events: auto }
 .tools { gap: 11px }
@@ -229,7 +237,10 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
 .quiet canvas { cursor: none }
 @media (max-width: 640px) {
   :root { --x: 15px; --y: 18px }
-  main h1 { font-size: 22px; gap: 6px }
+  .brand { font-size: 22px; --wordmark: calc(1.4em + 6px) }
+  main h1 { gap: 6px }
+  #habitat-clock span { font-size: 11px }
+  #habitat-clock svg { width: 13px; height: 13px }
   .tools { gap: 6px }
   .round { width: 37px; height: 37px }
   #sign-in { width: 37px; padding: 0 }
@@ -242,7 +253,7 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
   .lighting button { flex-direction: column; gap: 2px; height: 46px; min-width: 17vw; font-size: 11px }
 }
 @media (max-width: 359px) {
-  main h1 { font-size: 19px }
+  .brand { font-size: 19px; --wordmark: 0px }
   main h1 img { display: none }
   .lighting button { padding: 0 7px; gap: 4px }
 }

@@ -81,7 +81,7 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
     for(let i=0;i<arms;i++){
       const arm=paths[i],phase=2.41*i,angle=(i+.5)*tau/arms+o.yaw
       const x=sin(angle),z=cos(angle)
-      const holding=i===0 && o.carrying
+      const holding=i===0 && (o.carrying || o.holdingShell)
       const rake=(i===0 || i===7)?smooth(o.digging,0,.64)*(1-smooth(o.digging,1.95,2.87)):0
       const reach=rake || (holding?1:i===0?o.reach:0),wave=i===1?o.wave:0
       const sign=i<4?1:-1
@@ -94,7 +94,11 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
       tip.subVectors(o.target,o.position)
       if(rake)rimStone(sign,o.rubble,tip).sub(o.position)
       tip.applyQuaternion(o.inverseTilt)
-      if(holding)tip.lerp(point.set(.11,-.22,.22).applyAxisAngle(up,o.yaw),1-o.reach)
+      if(holding){
+        if(o.holdingShell)point.set(.32,-.21,.4)
+        else point.set(.11,-.22,.22)
+        tip.lerp(point.applyAxisAngle(up,o.yaw),1-o.reach)
+      }
       elbow.set(Math.cos(o.yaw),0,-Math.sin(o.yaw))
       free.copy(arm[0])
       for(let k=1;k<=segments;k++){

@@ -8,9 +8,10 @@ export const palette=[
 export const patterns=['ribbons','pearls','flames'] as const
 export const beaches=[0,1,2,18,25]
 export const floor=[19,6,7,8,26]
+export const sand=floor.filter(edge=>edge!==8) // Edge 8 is raised slate.
 export const exits=[13,14,15,16,20,27]
 export const ground=[...floor,...beaches,...exits]
-export const snailLimit=20,looseLimit=18,algaeCount=26
+export const snailLimit=20,looseLimit=18,looseReserve=8,algaeCount=26
 
 // A stable draw for an individual, independent of the order in which the
 // camera visits the residents or a school is restored.

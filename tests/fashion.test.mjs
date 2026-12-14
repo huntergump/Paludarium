@@ -6,8 +6,9 @@ import { HabitatClock } from '../src/world/clock.ts'
 import { ShellGame } from '../src/world/shellGame.ts'
 import { Lagoon, pipe } from '../src/world/shrimp.ts'
 import { Fashion } from '../src/world/fashion.ts'
-import { designers, floor, ground, matches, palette, snailLimit } from '../src/world/fashionData.ts'
+import { designers, floor, ground, looseReserve, matches, palette, sand, snailLimit } from '../src/world/fashionData.ts'
 import { fashionModels } from '../src/world/fashionModel.ts'
+import { octopusModel } from '../src/world/octopusModel.ts'
 import { Speech } from '../src/world/speech.ts'
 import { makeUniforms } from '../src/world/space.ts'
 import { crabPaths as paths, make, sight, water } from './residents.mjs'
@@ -154,6 +155,98 @@ test('a hungry hermit can eat a snail and wear that exact shell, with no duplica
   assert.equal(new Set(allIds(f)).size,allIds(f).length)
   model.group.updateMatrixWorld()
   model.group.traverse(m=>assert.ok(m.matrixWorld.elements.every(Number.isFinite)))
+})
+
+test('Octa carries the original shell on her arm, hides it in sand and a passing hermit can dig it up',()=>{
+  const {o,f}=family(),ids=allIds(f),start=f.snapshot()
+  const uniforms=makeUniforms(new Texture(),new Texture())
+  const wardrobe=fashionModels(f,uniforms),model=octopusModel(o,uniforms)
+  const until=condition=>{
+    for(let i=0;i<600 && !condition();i++)o.update(.04,false)
+    assert.ok(condition(),o.status)
+  }
+  until(()=>o.holdingShell)
+  const {item,pocket,pickup,delivery}=o.tidy
+  const id=item.shell,mesh=wardrobe.group.getObjectByName('Shell '+id)
+  assert.ok(sand.includes(pocket.site.edge))
+  assert.ok(pocket.position.distanceTo(item.position)>1.5)
+  for(const path of [pickup,delivery])for(let i=1;i<path.length;i++)
+    assert.ok(water.clear(path[i-1],path[i],o.reef.nav.radius))
+  const checkGrip=()=>{
+    model.update()
+    const tip=model.tip
+    wardrobe.update(tip)
+    assert.equal(wardrobe.group.getObjectByName('Shell '+id),mesh)
+    const point=tip.clone().applyQuaternion(o.tilt).add(o.position)
+    assert.ok(point.distanceTo(mesh.position)<.11)
+    assert.ok(!sight.blocked(o.position,point))
+  }
+  checkGrip()
+  assert.ok(item.position.distanceTo(mesh.position)<.24)
+  until(()=>o.act==='stash' && o.position.distanceTo(pickup.at(-1))>.65)
+  checkGrip()
+  assert.deepEqual(f.snapshot(),start)
+  const paused=mesh.position.clone()
+  o.update(0,false)
+  checkGrip()
+  assert.ok(paused.equals(mesh.position))
+  until(()=>o.burying>0)
+  checkGrip()
+  assert.ok(mesh.position.distanceTo(pocket.position)<.24)
+  const fun=o.fun
+  until(()=>item.buried)
+  wardrobe.update()
+  assert.ok(!wardrobe.group.getObjectByName('Shell '+id))
+  assert.ok(o.sweeping>0 && o.fun>fun)
+  assert.deepEqual(allIds(f),ids)
+  const save=f.snapshot(),other=family(6).f
+  other.restore(save,1)
+  assert.deepEqual(other.snapshot(),save)
+  const h=other.hermits[0],hidden=other.loose.find(s=>s.shell===id)
+  h.wants=id
+  h.hunger=0
+  other.choose(h)
+  assert.notEqual(h.target,id)
+  h.stop()
+  h.site={...hidden.site}
+  h.pose(0)
+  other.choose(h)
+  assert.equal(h.target,id)
+  h.stop()
+  other.seek(h,.1)
+  assert.equal(h.speech.text,'Buried treasure!')
+  other.seek(h,3)
+  assert.equal(h.shell,id)
+  assert.ok(!hidden.buried)
+  assert.deepEqual(new Set(allIds(other)),new Set(ids))
+})
+
+test('shell reservations survive new meals, games release them, and Octa leaves a choice in the open',()=>{
+  const {o,f}=family()
+  const first=o.findShell().item
+  const [a,b]=f.hermits
+  a.target=first.shell
+  const second=o.findShell().item
+  assert.notEqual(second,first)
+  b.wants=second.shell
+  const third=o.findShell().item
+  assert.ok(third!==first && third!==second)
+  third.meal={crab:b,from:b.position}
+  assert.ok(o.collect())
+  const {item}=o.tidy
+  assert.ok(![first,second,third].includes(item))
+  for(let i=0;i<500 && !o.holdingShell;i++)o.update(.05,false)
+  assert.ok(o.holdingShell)
+  for(let i=0;i<24;i++)f.drop(++f.serial,{edge:7,t:.4})
+  for(const shell of [item,first,second,third])assert.ok(f.loose.includes(shell))
+  assert.ok(!f.unclaimed(item))
+  const original=f.snapshot()
+  o.hideAt(o.position.clone(),'wood')
+  assert.ok(!o.tidy && f.unclaimed(item))
+  assert.deepEqual(f.snapshot(),original)
+  o.reveal(null)
+  f.loose.length=looseReserve
+  assert.equal(o.findShell(),undefined)
 })
 
 test('arrivals crawl from the pipe, graze on regrowing patches and stay within the population limit',()=>{

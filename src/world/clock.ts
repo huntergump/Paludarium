@@ -68,9 +68,12 @@ export class HabitatClock {
   get phase(){return dominant(this.daylight)}
   get lightPhase(){return dominant(this.sky)}
   get fixed(){return this.fixedHour!==undefined}
-  get time(){
+  get minutes(){
     // Fractional hours can land just below an exact minute after rollover.
-    const n=Math.min(1439,Math.floor(this.hour*60+1e-8))
+    return Math.min(1439,Math.floor(this.hour*60+1e-8))
+  }
+  get time(){
+    const n=this.minutes
     return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
   }
   fix(light?:Light){
