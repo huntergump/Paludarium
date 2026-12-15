@@ -1,6 +1,6 @@
 import {
   DoubleSide, Group, InstancedMesh, MathUtils, Mesh, Object3D, Quaternion, ShaderMaterial, SphereGeometry,
-  Vector3, type Raycaster,
+  Sphere, Vector3, type Frustum, type Raycaster,
 } from 'three'
 import { randomSource } from './habitat.ts'
 import { MeshData, sweep, V } from './mesh.ts'
@@ -186,6 +186,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
   const pump=mantle(head,material),eyes=face(head,material)
   const arms=armsModel(root,material,o)
   const tip=arms.paths[0].at(-1)!
+  const bounds=new Sphere(o.position,arms.radius)
   const jar=jarModel(group,o,uniforms)
   const dust=silt(group,uniforms)
   const food=reefModel(group,material,o)
@@ -193,7 +194,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
   let last=o.time
   const hit=(ray:Raycaster)=>ray.intersectObject(root,true)[0]
   const speechAnchor=(p:Vector3)=>head.localToWorld(p.set(0,.91,-.13))
-  function update(){
+  function update(view?:Frustum,reflection?:Frustum){
     const t=o.time,dt=t-last
     last=t
     const move=MathUtils.smoothstep(o.velocity.length(),.05,2.1)
@@ -229,7 +230,10 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
       glance.scale.y=1-.94*narrow
       glance.position.z=-.045*narrow
     }
-    arms.update(bob)
+    // Only skip the procedural rig. The reef, car, eyes and behaviour stay live.
+    // ArmContacts resets its grip history on re-entry after a long gap.
+    if(!view || view.intersectsSphere(bounds) || reflection?.intersectsSphere(bounds) ||
+      o.carrying || o.holdingShell || o.reach || o.wave || o.digging || o.jar)arms.update(bob)
     if(o.tidy)dust(o.sweeping*.83,o.tidy.pocket.position,.52)
     else dust(MathUtils.smoothstep(o.digging,.54,1.34)*(1-MathUtils.smoothstep(o.digging,1.6,2.9)),o.position)
     food(tip,dt)

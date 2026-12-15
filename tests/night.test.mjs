@@ -13,6 +13,7 @@ import { patches, pumpkinDoor, landEdges } from '../src/world/patches.ts'
 import { makeUniforms } from '../src/world/space.ts'
 import { Speech } from '../src/world/speech.ts'
 import { Journal } from '../src/world/journal.ts'
+import { HabitatClock } from '../src/world/clock.ts'
 
 function household(seed=75){
   const {o,gus,flies}=make(seed)
@@ -74,6 +75,35 @@ function lastSecond(){
   assert.equal(p.mode,'pounce')
   return {...family,a}
 }
+
+test('a saved pounce survives midnight or a pause but cannot cross an intervening daylight',()=>{
+  const save=lastSecond().n.snapshot()
+  for(const [seconds,paused,valid] of [[40,false,true],[340,false,false],[640,false,false],[640,true,true]]){
+    const {n,p}=household()
+    const clock=new HabitatClock()
+    clock.restore({mode:'cycle',day:1,hour:23.9,weather:'clear'},seconds,paused)
+    n.restore(structuredClone(save))
+    if(paused){
+      n.update(0,clock.day,clock.hour)
+      assert.equal(p.mode,'pounce')
+      assert.equal(p.hunts,0)
+    }
+    for(let j=0;j<12;j++){
+      clock.update(.05)
+      n.update(.05,clock.day,clock.hour)
+    }
+    assert.equal(p.hunts,Number(valid))
+    assert.equal(n.crickets[0].alive,!valid)
+    if(seconds===640 && !paused){
+      for(let j=0;j<1200 && p.night===1;j++){
+        clock.update(.05)
+        n.update(.05,clock.day,clock.hour)
+      }
+      assert.equal(p.night,2)
+      assert.equal(p.hunts,0)
+    }
+  }
+})
 
 test('a witness arriving at the last moment stops the catch',()=>{
   const {n,p,a,gandalf}=lastSecond()

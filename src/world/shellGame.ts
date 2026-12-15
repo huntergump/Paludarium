@@ -17,6 +17,9 @@ type Job=keyof typeof jobs
 type Save=NonNullable<Snapshot['crabs']>[number]
 const lanes:Lane[]=['tree','bank','sand']
 const bridge=(lane:Lane)=>lane==='tree'?4:lane==='sand'?7:1
+// Seconds from delivery. Patrol positions go stale sooner than structures.
+const lifetime={base:180,route:28,trap:120,recon:40,defence:55,airRecon:40,airDefence:55}
+const subjects=Object.keys(lifetime) as (keyof Report)[]
 const up=new Vector3(0,1,0)
 
 export class Sergeant {
@@ -30,6 +33,10 @@ export class Sergeant {
   known=0
   checked=0
   intel:Report={}
+  intelLeft:Partial<Record<keyof Report,number>>={}
+  spent?:Station
+  failures=0
+  failedLane?:Lane
   reports=0
   meals=0
   readonly position=new Vector3()
@@ -100,11 +107,18 @@ export class Sergeant {
     if(this.job==='intercept')return 'Cut them off'
     if(this.job==='recover' || this.loot==='own')return 'Salvage'
     if(this.job==='retreat')return 'Regroup'
+    if(this.flanking)return 'Flank the sentry'
     return plans[this.plan]
   }
   get away(){return this.position.x*this.side<0}
   get underwater(){return this.position.y<0}
   get hiding(){return this.pause>0 || this.job==='guard' && this.route.length===0}
+  get flanking(){return this.failures>=2 && (this.job==='raid' || this.job==='scout' || this.job==='haul')}
+  get sneaking(){return this.flanking && Math.abs(this.position.x)<9}
+  // After four failed sorties, hug cover through the crossing, then sprint.
+  // A guard already in pursuit, a trap or direct contact still counts.
+  get breakout(){return this.flanking && this.failures>=4}
+  get detectionScale(){return !this.sneaking?1:this.breakout?.21:.42}
   get status(){
     if(this.caged)return 'Caged · '+Math.floor(this.caged)+'s'
     if(this.shock)return 'Positively shocked'
@@ -194,7 +208,26 @@ export class Sergeant {
     }
   }
 
+  remember(report:Report){
+    // A courier may still be carrying a sighting of a trap we just sprang.
+    const fresh={...report}
+    if(fresh.trap && this.spent?.edge===fresh.trap.edge && this.spent.t===fresh.trap.t)delete fresh.trap
+    for(const key of subjects)if(fresh[key]!==undefined)this.intelLeft[key]=lifetime[key]
+    if(fresh.trap)this.lastTrap=fresh.trap.edge
+    Object.assign(this.intel,fresh)
+  }
+  private forget(dt:number){
+    for(const key of subjects){
+      const left=this.intelLeft[key]
+      if(left===undefined)continue
+      if(left>dt){this.intelLeft[key]=left-dt;continue}
+      delete this.intelLeft[key]
+      delete this.intel[key]
+      if(key==='trap')this.lastTrap=-1
+    }
+  }
   step(dt:number,ripple:(p:Vector3,jump?:boolean)=>void){
+    this.forget(dt)
     this.speech.update(dt)
     this.signal=Math.max(0,this.signal-dt)
     this.flinch=Math.max(0,this.flinch-dt)
@@ -210,11 +243,12 @@ export class Sergeant {
     if(this.dive){this.fall(dt,ripple);return false}
     this.pause=Math.max(0,this.pause-dt)
     const hiding=this.hiding
-    this.cover=damp(this.cover,hiding?1:0,10,dt)
+    this.cover=damp(this.cover,hiding?1:this.sneaking?.38:0,10,dt)
     this.peek=damp(this.peek,hiding && Math.sin(this.age*3.45)>.04?1:0,14,dt)
     const leg=this.route[0]
     const moving=leg && !this.pause && this.wait<=0 && this.cover<.45
-    const pace=this.job==='intercept'?2.43:this.job==='retreat'?2.12:this.moving?1.33:this.loot!=='none'?1.39:1.68
+    const sprint=this.breakout && (this.away || this.sneaking)
+    const pace=this.job==='intercept'?2.43:sprint?2.25:this.job==='retreat'?2.12:this.moving?1.33:this.loot!=='none'?1.39:1.68
     // Vlad is the quicker runner. Carmilla has the easier bank to defend.
     const speed=pace*(this.side<0?1.02:1)*(this.underwater?.95:1)*(.92+.16*Math.sin(this.age*7))
     this.speed=damp(this.speed,moving?speed:0,13,dt)
@@ -246,7 +280,8 @@ export class Sergeant {
     return {site:{...site},goal,job,lane,plan,loot,shells,captures,tags,sprung,trap,drop,balance,wait,pause,lastTrap,
       trapKind:this.trapKind,caged:this.caged,shock:this.shock,
       dive:this.dive,base:this.base,known:this.known,checked:this.checked,moves:this.moves,
-      intel:{...this.intel},reports:this.reports,meals:this.meals}
+      intel:{...this.intel},intelLeft:{...this.intelLeft},spent:this.spent,
+      failures:this.failures,failedLane:this.failedLane,reports:this.reports,meals:this.meals}
   }
   restore(save:Save){
     Object.assign(this.site,save.site)
@@ -255,7 +290,14 @@ export class Sergeant {
     this.known=save.known??0
     this.checked=save.checked??0
     this.moves=save.moves??0
-    this.intel=save.intel??{}
+    this.intel={}
+    this.spent=save.spent
+    this.intelLeft={}
+    this.remember(save.intel??{})
+    if(this.lastTrap!==-1 && !this.intel.trap)this.intelLeft.trap=12
+    Object.assign(this.intelLeft,save.intelLeft)
+    this.failures=save.failures??0
+    this.failedLane=save.failedLane
     this.reports=save.reports??0
     this.meals=save.meals??0
     this.go(save.job,save.goal,save.lane)
@@ -312,14 +354,15 @@ export class ShellGame {
   }
   brief(team:number,intel:Report){
     const c=this.pair[team],foe=this.pair[1-team]
-    c.intel={...intel}
+    const previous=c.known,avoid=c.lastTrap
+    c.remember(intel)
     c.reports++
-    if(intel.trap)c.lastTrap=intel.trap.edge
     if(intel.base!==undefined){
       c.known=intel.base
       c.checked=0
     }
     // Only re-plan an outbound raid. Never interrupt an escape, delivery or dive.
+    if(previous===c.known && (avoid===c.lastTrap || c.lastTrap!==bridge(c.lane)))return
     if(!c.dive && !(foe.caged && foe.drop) && (c.job==='scout' || c.job==='raid') && c.known>=0){
       const lane=bridge(c.lane)===c.lastTrap?c.lane==='bank'?'tree':'bank':c.lane
       c.go('raid',this.paths.station(foe.bases[c.known]),lane)
@@ -369,6 +412,19 @@ export class ShellGame {
       c.say(c.side<0?'Target acquired.':'Found you, Major.')
     }
   }
+  private flank(c:Sergeant,preferred:Lane){
+    // Repeated tags justify a detour. Work from the last report, without
+    // consulting a live enemy position. Keep a dry crab's route to water.
+    const choices=lanes.filter(l=>bridge(l)!==c.lastTrap && (l!=='sand' || c.balance>6))
+    if(c.balance>20 && choices.includes('sand'))return 'sand'
+    const sentry=c.intel.airDefence
+    const cost=(lane:Lane)=>{
+      const guarded=lane==='sand'?!!c.intel.defence:
+        sentry && (sentry[1]>4?'tree':'bank')===lane
+      return (guarded?3:0)+(lane===preferred?0:1)+(lane===c.failedLane?5:0)
+    }
+    return choices.sort((a,b)=>cost(a)-cost(b))[0]??preferred
+  }
   private raid(c:Sergeant,foe:Sergeant){
     if(c.drop){c.go('recover',c.drop);return}
     // A patrol can lose its prize to a second, already armed trap.
@@ -398,9 +454,13 @@ export class ShellGame {
       const tip=this.paths.point(foe.trap,this.point)
       tip.y+=.12
       if(tip.distanceTo(c.position)<12 && !this.sight.blocked(c.position,tip)){
-        c.lastTrap=foe.trap.edge
+        c.remember({trap:{...foe.trap}})
         lane=lane==='bank'?'tree':'bank'
       }
+    }
+    if(c.failures>=2){
+      lane=this.flank(c,lane)
+      c.say(c.failures>=4?'Low and fast.':c.side<0?'Plan C. Quietly.':'New route. Same objective.')
     }
     c.plan=this.random()<.28?3:lanes.indexOf(lane)
     if(c.known<0){
@@ -510,6 +570,8 @@ export class ShellGame {
           const won=c.loot==='stolen'
           if(won){
             c.captures++
+            c.failures=0
+            c.failedLane=undefined
             c.say(c.side<0?'Another for Vlad.':'Read it and weep.',0,true)
             foe.release('One shell. Expensed.')
           }else c.say('Base secure.')
@@ -534,7 +596,13 @@ export class ShellGame {
   }
   private tag(defender:Sergeant,raider:Sergeant,trapped:boolean){
     defender.tags++
+    raider.failures++
+    raider.failedLane=raider.lane
     if(trapped){
+      raider.spent=defender.trap
+      delete raider.intel.trap
+      // Drop the marker immediately, but briefly remember the bad crossing.
+      raider.intelLeft.trap=12
       defender.trap=undefined
       defender.sprung++
       raider.lastTrap=raider.site.edge

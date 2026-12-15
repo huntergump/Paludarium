@@ -1,5 +1,5 @@
 import {
-  BackSide, DoubleSide, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial,
+  BackSide, DoubleSide, Frustum, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial,
   SphereGeometry, Vector3, WebGLRenderTarget, type WebGLRenderer,
 } from 'three'
 import { atmosphere, type Uniforms } from './space'
@@ -11,9 +11,10 @@ import type { Scenery } from './scenery'
 export function reflections(renderer:WebGLRenderer, land:Scenery, u:Uniforms){
   const target=new WebGLRenderTarget(1024,512)
   const mirror=new PerspectiveCamera()
+  const frustum=new Frustum()
   const look=new Vector3()
   u.reflection.value=target.texture
-  return (camera:PerspectiveCamera)=>{
+  function prepare(camera:PerspectiveCamera){
     camera.getWorldDirection(look)
     mirror.position.copy(camera.position)
     mirror.position.y*=-1
@@ -23,13 +24,17 @@ export function reflections(renderer:WebGLRenderer, land:Scenery, u:Uniforms){
     mirror.projectionMatrix.elements[9]*=-1 // reflect the vertical lens shift too
     mirror.updateMatrixWorld()
     u.reflectionView.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
-    u.mirrorSide.value=camera.position.y>0?1:-1
+    return frustum.setFromProjectionMatrix(u.reflectionView.value)
+  }
+  function render(){
+    u.mirrorSide.value=mirror.position.y<0?1:-1
     land.clip(u.reflectionView.value,u.mirrorSide.value)
     renderer.setRenderTarget(target)
     renderer.render(land,mirror)
     renderer.setRenderTarget(null)
     u.mirrorSide.value=0
   }
+  return {prepare,render}
 }
 
 export function distantSky(uniforms:Uniforms) {

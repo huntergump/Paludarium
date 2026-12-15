@@ -302,6 +302,37 @@ test('Gus rests at varied shores and open water coordinates and can still hunt l
   }
 })
 
+test('a hungry Gus remembers visible feeding patches but ignores stale sightings and still dives when poked',()=>{
+  const pop=population(),g=new Bullfrog(pop,shore,()=>{},randomSource(42))
+  g.restore({...g.snapshot(),site:'pool',spot:[1.7,3.5,0],hunger:84},0)
+  for(const f of pop.flies)f.absent=500
+  const f=pop.flies[0]
+  f.absent=0
+  f.position.set(5.2,.45,4.1)
+  g.survey()
+  assert.equal(g.sightings.length,1)
+  const trip=g.ambush(g.rest.node)
+  assert.ok(trip && trip.to.point.distanceTo(f.position)<2.2)
+  assert.ok(Number.isFinite(trip.yaw))
+  g.time+=90
+  assert.equal(g.ambush(g.rest.node),undefined)
+  g.disturb('tap')
+  assert.equal(g.motion,'dive')
+})
+
+test('a hungry floater can turn to face a nearby fly without following it',()=>{
+  const pop=population(),g=new Bullfrog(pop,shore,()=>{},randomSource(17))
+  g.restore({...g.snapshot(),site:'pool',spot:[1.7,3.5,0],hunger:83},0)
+  for(const f of pop.flies)f.absent=500
+  const f=pop.flies[0]
+  f.absent=0
+  f.position.copy(g.rest.point).add(new Vector3(1.45,.7,0))
+  f.elapsed=f.duration+1
+  const anchor=g.rest.point.clone()
+  for(let j=0;j<90 && !g.meals;j++)g.update(.05,1,false)
+  assert.ok(g.meals===1 && g.rest.point.equals(anchor) && g.yaw>1)
+})
+
 test('meters and safe positions persist, quiet helps, hunger irritates and old saves load',()=>{
   const pop=population()
   const newFrog=()=>new Bullfrog(pop,shore,()=>{},randomSource(676))

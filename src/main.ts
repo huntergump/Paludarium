@@ -59,6 +59,19 @@ const canvas = document.querySelector('canvas')!
 const clock = new HabitatClock()
 const ui = controls(clock)
 
+// Reloads (including Clerk redirects) share the tab's visit. Keep this
+// separate from the habitat save so returning players get the same welcome.
+function newTabSession(){
+  const key='paludarium.welcome'
+  try{
+    if(sessionStorage.getItem(key))return false
+    sessionStorage.setItem(key,'shown')
+  }catch{
+    // Storage may be disabled. The habitat and guide still work.
+  }
+  return true
+}
+
 async function start() {
   const renderer = new WebGLRenderer({canvas, alpha:true, powerPreference:'high-performance'})
   const loader = new TextureLoader()
@@ -242,7 +255,11 @@ async function start() {
         return true
       }
       const who=this.inspect(ray)
-      if(!who)return stones.interact(ray)
+      if(!who){
+        const moved=stones.interact(ray)
+        if(moved)edited?.()
+        return moved
+      }
       if(typeof who==='object'){
         if(who.kind==='hermit'){
           const h=fashion.hermits[who.index]
@@ -258,6 +275,7 @@ async function start() {
         }
         return true
       }
+      edited?.()
       if(who==='vlad' || who==='carmilla')heist.pair[who==='vlad'?0:1].salute()
       else if(who==='pumpkin')garden.pumpkin.tap()
       else if(who==='gandalf')gandalf.tap()
@@ -292,11 +310,12 @@ async function start() {
     dirty = true
   }
   size()
-  if(session?.state){
-    stones.restore(session.state.stones)
-    view.restore(session.state.camera)
-  }
-  if(session)autosave(session,()=>({
+  if(session?.state)stones.restore(session.state.stones)
+  const welcome=newTabSession()
+  if(welcome || !session?.state)ui.select('ambient')
+  else view.restore(session.state.camera)
+  if(welcome)ui.showGuide()
+  const edited=session && autosave(session,()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
     dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),
@@ -376,8 +395,10 @@ async function start() {
     crabs.update(elapsed)
     const g=gandalf.position
     uniforms.climber.value.set(g.x,g.y,g.z,0)
+    water.visible=lens.setFromProjectionMatrix(projection).intersectsBox(water.geometry.boundingBox!)
+    const reflection=water.visible?reflect.prepare(view.camera):undefined
     frog.update()
-    octopus.update()
+    octopus.update(lens,reflection)
     wardrobe.update(octopus.tip)
     chameleon.update()
     challenge.update(view.camera,width,height)
@@ -392,8 +413,7 @@ async function start() {
     insects.update(clock.seconds)
     ui.mix(view.camera,clock.daylight,uniforms.rain.value,population.flies,gus,octa.jar,garden.crickets)
     spray.update(uniforms.time.value,lastBubbles)
-    water.visible=lens.setFromProjectionMatrix(projection).intersectsBox(water.geometry.boundingBox!)
-    if(water.visible)reflect(view.camera)
+    if(water.visible)reflect.render()
     land.clip(projection)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
       ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot)

@@ -197,5 +197,5 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
     membrane.computeVertexNormals()
     positions.needsUpdate=normal.needsUpdate=cups.instanceMatrix.needsUpdate=true
   }
-  return {update,paths,grips:contacts.grips}
+  return {update,paths,grips:contacts.grips,radius:g.boundingSphere.radius}
 }

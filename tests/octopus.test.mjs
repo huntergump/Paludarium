@@ -12,6 +12,28 @@ import { radii } from '../src/world/armContacts.ts'
 import { coves, pickSand } from '../src/world/jarHunt.ts'
 import { make, shore, sight } from './residents.mjs'
 
+test('Octa skips hidden arm work, but solves reflections, carried items and re-entry',()=>{
+  const {o}=make()
+  const model=octopusModel(o,makeUniforms(new Texture(),new Texture()))
+  let calls=0
+  const update=model.arms.update
+  model.arms.update=bob=>{calls++;update(bob)}
+  const far={intersectsSphere:()=>false}
+  const near={intersectsSphere:s=>s.center.equals(o.position) && s.radius>=3.6}
+  for(let i=0;i<15;i++){o.update(.05,false);model.update(far,far)}
+  assert.equal(calls,0)
+  model.update(far,near)
+  assert.equal(calls,1)
+  o.update(.05,false)
+  model.update(near)
+  assert.equal(calls,2)
+  o.update(.05,false)
+  o.carrying=true
+  model.update(far)
+  assert.equal(calls,3)
+  assert.ok(model.arms.paths.every(path=>path.every(p=>Number.isFinite(p.length()))))
+})
+
 for(const site of ['pool','shelf']){
   test('a '+site+' prank reaches Gus before annoying him, then respects his cooldown',()=>{
     const {o,gus}=make()

@@ -24,7 +24,7 @@ export class Bullfrog {
   readonly position=new Vector3()
   readonly mouth=new Vector3()
   readonly tongue=new Vector3()
-  readonly hunger=new Hunger(480)
+  readonly hunger=new Hunger(540)
   readonly speech=new Speech()
   private nextMusing=0
   private target=new Vector3()
@@ -41,11 +41,14 @@ export class Bullfrog {
   private glance=0
   private nextCall=Infinity
   private nextMeal=3
+  private nextSurvey=0
+  private sightings:{point:Vector3,time:number,visits:number}[]=[]
   private quiet=0
   private wasEvening=false
   private motionTime=0
   private hitTested=false
   private preyId=0
+  private missed?:Vector3
   private caught?:Fly
   private rest:Rest
   private destination:Rest
@@ -162,6 +165,7 @@ export class Bullfrog {
   }
 
   restore(saved:Save,elapsed:number){
+    this.sightings.length=0
     this.speech.clear()
     this.nextMusing=0
     const {shore}=this
@@ -265,9 +269,59 @@ export class Bullfrog {
     else this.addLeg('dive',entry,node,.94)
   }
 
-  private choose(from:Vector3){
+  // Remember patches of activity, never the future path of an individual fly.
+  private survey(){
+    this.nextSurvey=this.time+.85
+    const eye=this.direction.copy(this.position)
+    eye.y+=.42
+    this.sightings=this.sightings.filter(s=>this.time-s.time<85)
+    for(const f of this.flies.flies){
+      const p=f.position
+      if(!f.alive || f.carried || p.y>2.6 || p.distanceToSquared(eye)>144 ||
+        this.shore.surfaces.cast(eye,p,this.time))continue
+      const near=this.sightings.find(s=>s.point.distanceToSquared(p)<1.44)
+      if(near){
+        near.time=this.time
+        near.visits=Math.min(10,near.visits+1)
+        near.point.lerp(p,.3)
+      }else this.sightings.push({point:p.clone(),time:this.time,visits:1})
+    }
+  }
+
+  private ambush(from:Vector3){
+    const {shore,time}=this
+    const spots=this.sightings.filter(s=>time-s.time<75 && Math.abs(s.point.x-from.x)<15)
+    const score=(s:typeof spots[number])=>s.visits+12*Math.exp((s.time-time)/9)
+    spots.sort((a,b)=>score(b)-score(a))
+    for(const {point:p} of spots.slice(0,4)){
+      const candidates=shore.banks.filter(b=>b.point.distanceToSquared(p)<4.4)
+      if(p.y<1.05){
+        for(const a of [0,-.9,.9,1.9,-1.9]){
+          const pool=shore.water(p.x-Math.sin(a)*1.45,p.z-Math.cos(a)*1.45)
+          if(pool)candidates.push(pool)
+        }
+      }
+      for(const to of candidates){
+        const d=this.direction.subVectors(p,to.point)
+        const gap=Math.hypot(d.x,d.z)
+        if(gap<.94 || gap>2.04 || d.y<-.25 || d.y>1.15 || to.point.distanceTo(this.rest.point)<1.5)continue
+        const yaw=Math.atan2(d.x,d.z)
+        const lip=d.multiplyScalar(.66/gap).add(to.point)
+        lip.y=to.point.y+.17
+        if(this.shore.surfaces.cast(lip,p,time))continue
+        const path=shore.route(from,to.node)
+        if(path && (to.site==='shelf' || shore.refuge(to.node)))return {to,path,yaw}
+      }
+    }
+  }
+
+  private choose(from:Vector3):{to:Rest,path:Vector3[],yaw?:number}|undefined{
     const {shore,random}=this
     if(this.crankiness>=100)return shore.refuge(from)
+    if(!this.startled && this.hunger.value>=55){
+      const spot=this.ambush(from)
+      if(spot)return spot
+    }
     const land=!this.startled && this.site==='pool' && random()<.72
     const banks=land?shore.banks.filter(b=>Math.abs(b.point.x-from.x)<17):[]
     for(let i=0;i<30;i++){
@@ -290,7 +344,7 @@ export class Bullfrog {
     this.legs=[]
     const {to,path}=trip
     this.destination=to
-    this.restingYaw=this.heading(to)
+    this.restingYaw=trip.yaw??this.heading(to)
     // Vary depth between the entry columns where there is room to do so.
     if(path.length===2 && from.distanceTo(to.node)>4 && to.site!=='mud'){
       const mid=from.clone().lerp(to.node,.5)
@@ -391,7 +445,8 @@ export class Bullfrog {
     // Only commit to prey visible from the near lip, in the forward cone.
     let best=reach+.17
     for(const f of this.flies.flies){
-      if(!f.alive || (f.flying && f.elapsed<f.duration*.92))continue
+      if(!f.alive || f.carried || (f.flying && f.elapsed<f.duration*.92))continue
+      if(f.id===this.preyId && this.missed && f.position.distanceToSquared(this.missed)<.04)continue
       const v=this.direction.subVectors(f.position,this.mouth).applyAxisAngle(up,-this.yaw)
       const d=v.length()
       if(d>best || v.z<.13 || v.y<-.42 || v.y>1.07 || Math.abs(v.x)>v.z+.31)continue
@@ -399,9 +454,28 @@ export class Bullfrog {
       best=d
       this.target.copy(f.position)
       this.preyId=f.id
+      this.missed=undefined
       this.strikeTime=0
       this.hitTested=false
     }
+  }
+
+  // A hungry floater can pivot on the spot. Never slide planted feet or
+  // follow the fly through a rock. The normal tongue test still decides.
+  private turnToFood(dt:number){
+    let best=2.25,turn=0
+    for(const f of this.flies.flies){
+      if(!f.alive || f.carried || f.position.y>1.06)continue
+      const d=this.direction.subVectors(f.position,this.position)
+      const gap=Math.hypot(d.x,d.z)
+      if(gap<.89 || gap>best)continue
+      const yaw=angle(Math.atan2(d.x,d.z)-this.yaw)
+      if(Math.abs(yaw)<.06)return
+      if(this.shore.surfaces.cast(this.mouth,f.position,this.time))continue
+      turn=yaw
+      best=gap
+    }
+    this.restingYaw=angle(this.restingYaw+MathUtils.clamp(turn,-dt*2.8,dt*2.8))
   }
 
   private pose(dt:number){
@@ -438,7 +512,7 @@ export class Bullfrog {
         if(forward.z>.76 && Math.abs(forward.x)<forward.z)this.target.copy(f.position)
       }
       const d=this.direction.subVectors(this.target,this.position)
-      gaze=MathUtils.clamp(Math.atan2(d.x,d.z)-this.yaw,-.52,.52)
+      gaze=MathUtils.clamp(angle(Math.atan2(d.x,d.z)-this.yaw),-.52,.52)
       this.extension=pulse(s,.32,.49,.51,.71)
     }
     this.position.y-=.075*this.squat
@@ -456,11 +530,12 @@ export class Bullfrog {
         this.speech.say('Yup...',{delay:.53})
         this.meals++
         this.today++
-        this.hunger.feed(32)
+        this.hunger.feed(40)
         const before=this.crankiness
         this.crankiness=Math.max(0,this.crankiness-24)
         this.moodChanged(before)
       }else{
+        this.missed=this.target.clone()
         this.speech.say('Uggh...',{duration:1.42,delay:.13})
         const escaped=this.flies.flies.find(f=>f.id===this.preyId && f.alive)
         escaped?.speech.say('Fast food!',{delay:.88,tone:'reply'})
@@ -508,6 +583,8 @@ export class Bullfrog {
     }
     this.pose(dt)
     if(this.hunting || this.calling)return
+    if(this.site!=='mud' && this.hunger.value>=48 && t>=this.nextSurvey)this.survey()
+    if(this.hunger.value>=55 && this.site==='pool')this.turnToFood(dt)
     if(this.site==='mud'){
       if(this.crankiness===0)this.depart()
     }else if(this.crankiness>=100 || t>=this.nextMove){

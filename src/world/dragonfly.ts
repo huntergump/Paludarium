@@ -212,7 +212,7 @@ export class AirCrew {
     const tip=above(foe.position,.126)
     if(!c.caged && !d.cool && (d.perch || d.order==='swoop') &&
        foe.away && !foe.dive && !foe.underwater && !foe.hiding &&
-       foe.job!=='retreat' && this.visible(d,tip,d.vision*(.58+.23*d.risk))){
+       foe.job!=='retreat' && this.visible(d,tip,d.vision*(.58+.23*d.risk)*(d.order==='swoop'?1:foe.detectionScale))){
       if(d.order==='swoop' && this.visible(d,tip,.27)){
         if(this.game.defend(d.team,true))this.award(d,c,'swoop')
       }else this.go(d,'swoop',tip)

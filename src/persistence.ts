@@ -1,3 +1,4 @@
+import { Checkpoints } from './checkpoints'
 import { snapshot, type Snapshot } from './save'
 import { account, type Account } from './account'
 
@@ -37,44 +38,16 @@ export async function openHabitat():Promise<Session|undefined>{
   }
 }
 
-// Ignore normal clock progression and the automatic camera tour when
-// checking for edits. Include their precise values whenever we do save.
-function signature(state:Snapshot){
-  const {clock,camera,settings,stones,gus,octa,gandalf}=state
-  // A moving meter alone shouldn't write a new revision every 1.5 seconds.
-  const resident=gus && {...gus,quiet:undefined,hunger:Math.floor((gus.hunger??0)/10),
-    crankiness:Math.floor((gus.crankiness??0)/10)}
-  const trickster=octa && {...octa,spot:undefined,cooldown:undefined,beds:undefined,
-    hunger:Math.floor(octa.hunger/10),fun:Math.floor(octa.fun/10)}
-  const climber=gandalf && {...gandalf,perch:undefined,left:undefined,leaf:!!gandalf.leaf,
-    best:Math.floor(gandalf.best/30),unseen:Math.floor(gandalf.unseen/30),
-    hunger:Math.floor(gandalf.hunger/10),embarrassment:Math.floor(gandalf.embarrassment/10)}
-  const crabs=state.crabs?.map(({shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job,reports,meals,trapKind,caged,shock})=>
-    [shells,captures,tags,sprung,loot,trap,drop,base,known,checked,job==='move',reports,meals,trapKind,!!caged,!!shock])
-  const air=state.dragonflies?.map(d=>[d.seed,d.team,d.tasks,d.meals,Math.floor(d.hunger/10),d.intel])
-  const shrimp=state.shrimp?.map(s=>[s.seed,s.team,s.role,s.tasks,s.meals,s.returning,
-    Math.floor(s.loyalty/10),Math.floor(s.hunger/10),s.intel,s.deal?.state,s.deal?.pokes,
-    s.deal && Math.ceil(s.deal.left/10)])
-  const f=state.fashion
-  const j=state.journal
-  const g=state.garden
-  const garden=g && [g.serial,g.tour,g.alibi,g.night,g.mode,g.hunts,g.crickets.map(c=>[c.meals,Math.floor(c.alertness/10)])]
-  const journal=j && [j.day,j.last?.day,j.buried,j.streak,Math.floor(j.unseen/30),j.contract?.deal.state]
-  const fashion=f && [f.day,f.serial,f.hermits.map(h=>[h.shell,h.heard.length,h.meals,h.wants,h.wins,
-    Math.floor(h.confidence/10),Math.floor(h.hunger/10)]),f.snails.map(s=>[s.shell,s.meals]),
-    f.loose.filter(s=>s.buried).map(s=>s.shell)]
-  return JSON.stringify([settings,stones,resident,trickster,climber,crabs,shrimp,air,fashion,garden,journal,clock.mode,clock.weather,
-    clock.day,clock.fixedHour,camera.mode==='manual'?camera:camera.mode])
-}
-
 export function autosave(session:Session,read:()=>Snapshot){
-  let previous=!session.state?.journal || session.state.clock.mode==='fixed'?'':signature(read())
+  const checkpoints=new Checkpoints(session.state)
   let busy=false,queued=false,conflict=false,retryAt=0
   async function flush(leaving=false){
     if(conflict)return
     if(busy){queued ||= leaving;return}
-    const state=read(), next=signature(state)
-    if(!leaving && (Date.now()<retryAt || (previous===next && session.revision)))return
+    const now=Date.now()
+    if(!leaving && now<retryAt)return
+    const state=read(), next=checkpoints.key(state)
+    if(!leaving && !retryAt && session.revision && !checkpoints.due(next,state.settings.paused,now))return
     busy=true
     try{
       const revision=session.revision
@@ -101,18 +74,20 @@ export function autosave(session:Session,read:()=>Snapshot){
         status('Another tab has a newer save. Reload to continue from it.')
         return
       }
-      previous=next
+      checkpoints.commit(next,now)
+      retryAt=0
       status('')
     }catch{
       status('Unable to save changes. Retrying shortly.')
       retryAt=Date.now()+15000
-      previous=''
     }finally{
       busy=false
       if(queued){queued=false;void flush(true)}
     }
   }
+  window.addEventListener('online',()=>{if(retryAt && !document.hidden){retryAt=Date.now();void flush()}})
   window.setInterval(()=>{if(!document.hidden)void flush()},1500)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush(true)})
   window.addEventListener('pagehide',()=>{if(!document.hidden)void flush(true)})
+  return ()=>checkpoints.edited()
 }

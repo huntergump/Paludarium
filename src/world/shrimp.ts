@@ -430,7 +430,7 @@ export class Lagoon {
   private defence(s:Shrimp,c:Sergeant,foe:Sergeant){
     const p=s.position,d=p.distanceTo(foe.position)
     if(foe.away && foe.underwater && !foe.dive && foe.job!=='retreat' &&
-        this.visible(p,foe.position,s.vision+1.65)){
+        this.visible(p,foe.position,foe.sneaking?Math.max(1.68,6*foe.detectionScale):s.vision+1.65)){
       if(d<1.68){
         this.swoop(s,foe)
         return

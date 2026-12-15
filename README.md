@@ -16,6 +16,7 @@ Use Node.js 24, npm and a WebGL 2 browser. Install with `npm ci`, then start wit
 
 - `npm test` checks signed sessions, identity mapping, guest migration, save conflicts, movement, habitat time, weather, interactions, spatial audio and camera bounds. It includes a five-minute simulated swim.
 - `npm run build` type-checks and builds into `dist/`.
+- `node --experimental-strip-types tools/review-habitat.mjs 3 30 75 3 99` runs three dawn-to-dawn cycles per seed with the full cast. See the [gameplay and performance review](docs/game-performance-review.md) for the comparison and measurement notes.
 - `npm run dev` runs the same API locally with a separate PGlite database under `tmp/development.pglite`. It imports the old browser save on the first guest visit. `npm run preview` serves a static, guest-only build with local storage.
 
 ## Hosting and saves
@@ -32,13 +33,16 @@ Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` in `.env.local` for Vite and in the web 
 - A guest's save belongs to a hashed HttpOnly cookie. On sign-in, `POST /api/habitat` verifies the bearer token and provisions the account. If the account has no save, the guest habitat moves to its UUID and the guest cookie is cleared. Existing account saves always take precedence and a separate guest save stays on the device.
 - `GET /api/habitat` returns the snapshot, revision and elapsed seconds. `PUT /api/habitat` takes a validated snapshot and the last known revision. Signed-in requests use a fresh session token. A stale write gets HTTP 409. Check **Settings → World** for save errors.
 
+Routine progress is saved about every 12 seconds while running. Player choices, captures, cricket disappearances, deals and day changes can trigger an earlier save on the next 1.5-second check. The app also attempts a final save when the tab is hidden or closed.
+
 ### Future idea — family habitats
 
 Consider letting several people care for the same habitat from separate accounts. A membership table could link each person's user UUID to the shared habitat UUID. Decide which settings stay personal, such as camera position, and how to handle simultaneous changes to the shared environment.
 
 ## Explore
 
-- Select the **ⓘ** button in the top right for **Games & rivalries**. Read about the residents’ games and secret deals, then select **Daily standings** to see the scores. Press **Esc** or click outside the guide to return to the habitat.
+- A fresh tab opens **Games & rivalries** over the **Ambient** tour at 1×. Reloading the same tab resumes the saved camera without reopening the guide. A saved pause or reduced-motion setting still applies.
+- Press **Esc** or click outside the guide to watch the habitat. Use **ⓘ** in the top right to reopen it, or select **Daily standings** in the guide to see the scores.
 
 - Press **0** to follow Pumpkin. **View home** on her card shows the hollow gourd on the west bluff. Press **C** to follow a cricket and repeat to cycle through the colony. Both views also appear under **Settings → Camera**.
 - Press **9** to follow a dragonfly. Press it again to switch. The **Air recon** and **Air guard** buttons on each crab’s card jump straight to their recruits.
@@ -91,6 +95,7 @@ Sergeant Major Vlad wears purple and orange on the west bank. Sergeant Major Car
 - **Capture** a shell by stealing it from the rival's basket and getting it home. Shells counts the current stash. Captures counts completed thefts, even when the rival steals a shell back. A basket displays up to nine shells and carries the entire stash.
 - **Move HQ.** The first successful theft with no outstanding recovery triggers a move. On later captures the winner may keep a good position. Watch for both claws raising a basket with a purple or scarlet pennant. Each side has five sites spanning Moss bank, Fern crown, the submerged Sand hollow, Reed island and the Outer bluff. The old site is empty while the basket travels. A raid can take a shell once the basket is set down.
 - **Scout.** Each crab remembers where it last saw the rival's basket. Seeing the basket in transit or finding an empty ledge prompts a search. Spotting the planted pennant through a clear line of sight can save a long detour. Switch sides to compare their reports.
+- **Flank the sentry.** Shrimp and dragonflies add to one map per side. Patrol sightings fade independently, and a sprung trap loses its marker immediately. After two failed sorties the raider considers another crossing and creeps low past the sentries. After four it also sprints through enemy territory. A successful delivery resets the tactic.
 - **Defend** the home half of the cove by tagging an intruder or springing a snap leaf, cage or static trap. Each defender has one trap slot. The intruder has to go home and leaves any stolen shell where the tag happened. The defender can retrieve it. Only an empty base with no shell left to recover sends its owner out to find a replacement.
 - A [brass cage](docs/extraction.jpg) holds a raider until the rival banks a stolen shell or a rescuer reaches the latch. Dragonflies fly to land and tree cages. Shrimp open submerged ones. If the relevant crew is empty, a wild volunteer can join on arrival. Only one cage can be in play at once so the two crabs can’t lock each other up.
 - Static traps flash a lightning bolt, then a burst of inked sparks. The startled crab shakes it off and heads home.
@@ -117,7 +122,7 @@ Two flowering banks and two submerged gardens near the ends of the habitat offer
 
 - Pumpkin takes one daylight walk from the west bluff to the far eastern bough. She weighs the quality of the greens, recent grazing and the likelihood of an audience before picking lunch. She waits until a neighbour has a clear view to take a bite. If she has to wait, the rustle can draw a wild dragonfly. Check **Daily standings** for her witness.
 - Pip, Clover, Morse, Dot, Fennel and Trill hide among the leaves by day. At night they forage on ledges and branches. Listen for the different pitches as their wings move. The Wildlife slider controls their calls.
-- The night outing runs on habitat time, starting at 19:30 and ending by dawn. Midnight leaves the same outing in progress. Pumpkin needs an isolated cricket and a clear approach. A witness with a view of either animal can foil the attempt right up to the last moment. If she succeeds, she slips home immediately.
+- The night outing runs on habitat time, starting at 19:30 and ending by dawn. Midnight leaves the same outing in progress. If the habitat reopens after daylight has passed, Pumpkin abandons the old hunt. She needs an isolated cricket and a clear approach. A witness with a view of either animal can foil the attempt right up to the last moment. If she succeeds, she slips home immediately.
 - Each disappearance raises the survivors’ **Murder mystery alertness**. They seek company, compare theories and ask passing residents for tips. The alarm fades over time. A lost cricket leaves a vacancy for the whole next day. For example, after a loss on Day 4, a new name enters the colony on Day 6.
 - The clock records new cases for each day. The cricket card remembers the latest missing name even after a newcomer arrives. Closing the habitat advances calendar time according to the clock settings. It never invents a catch or an eyewitness while the simulation is closed.
 
@@ -193,7 +198,7 @@ Three wild shrimp forage for floating algae and tuck themselves into pockets bes
 - `shore.ts` checks the actual triangles of low rocks and fallen wood for a broad, stable footprint, headroom, a clear jump and a navigable dive. Gus glides between safe columns using the swim planner and can surface at continuously sampled positions. Five shared mud patches in `habitat.ts` supply both the substrate shader and the retreat planner.
 - At the surface Gus treads gently, limiting each hind leg's reach near rock and wood. On land the rig samples the solid surface under each pad and toe, rotates or tucks the foot near edges and keeps the contact points fixed through a lunge.
 - `world/speech.ts` holds one temporary line per creature. Advance it with simulation time and register the speaker's 3D anchor with `dialogue.ts`. The layer projects the anchor into the current camera, checks visibility and keeps nearby balloons apart. Lines pause with the scene and stay out of saves.
-- `hunger.ts` gives each resident its own time to reach 100% hunger. Gus takes eight active minutes from full to empty. A catch reduces hunger by 32 points and crankiness by 24. After 20 quiet seconds crankiness subsides, although hunger over 55% raises his baseline. Call `gus.disturb('visitor')` for an intrusive encounter with a future creature.
+- Gus takes nine active minutes from full to empty. A catch reduces hunger by 40 points and crankiness by 24. At 55% hunger he favours banks or pools where he recently saw flies, and can pivot in place while afloat. After 20 quiet seconds crankiness subsides, although hunger over 55% raises his baseline. Call `gus.disturb('visitor')` for an intrusive encounter with a future creature.
 - Saves remember his resting location, heading, meters, quiet period and catches. On reload Gus settles at a validated resting spot. Hunger and mood advance while away unless paused. Older saves map his original temper to crankiness, and inspection never resumes automatically.
 - `scenery.ts` checks the banks and distant forest against the main camera, reflection and sunlight views independently. It reuses the habitat vertices and leaves the original indexed geometry intact for navigation. The reflection pass rests when the entire water surface is out of view.
 - `src/sound.ts` synthesizes the waterfall, wind, leaf rustles, rainfall, distant whistles, night chirps, underwater bubbles and wing tone locally. `acoustics.ts` pans and attenuates the four waterfall ledges and the louder pool splash independently as the camera moves. It also tracks the strongest audible flyer. Perched flies are silent.

@@ -1,0 +1,136 @@
+// Run with node --experimental-strip-types tools/review-habitat.mjs [days] [ticks/second] [seeds ...]
+// The real residents and collision geometry, with no user input, GPU or database.
+import { crabPaths, layout, make, sight, water } from '../tests/residents.mjs'
+import { randomSource } from '../src/world/habitat.ts'
+import { HabitatClock } from '../src/world/clock.ts'
+import { Chameleon } from '../src/world/chameleon.ts'
+import { LandMap } from '../src/world/land.ts'
+import { survey } from '../src/world/scramble.ts'
+import { ShellGame } from '../src/world/shellGame.ts'
+import { Lagoon, sidelines } from '../src/world/shrimp.ts'
+import { AirCrew } from '../src/world/dragonfly.ts'
+import { Fashion } from '../src/world/fashion.ts'
+import { Journal } from '../src/world/journal.ts'
+import { NightGarden } from '../src/world/nightGarden.ts'
+import { habitatDay, snapshot } from '../src/save.ts'
+
+const [days=3,hz=15,...seeds]=process.argv.slice(2).map(Number)
+if(![days,hz,...seeds].every(v=>Number.isSafeInteger(v)&&v>0))throw Error('Expected positive integer days, frequency and seeds')
+if(hz<14)throw Error('Use at least 14 ticks/second to stay within the frame delta limit')
+const land=new LandMap(layout.trails,survey(layout),sight.field)
+const mean=xs=>xs.reduce((sum,x)=>sum+x,0)/xs.length
+const pct=(value,n)=>Math.round(1000*value/n)/10
+const dt=1/hz
+function run(seed){
+  const {flies,gus,o,stones}=make(seed)
+  const g=new Chameleon(land,flies,gus,o,randomSource(seed+777))
+  const game=new ShellGame(crabPaths,sight,()=>{},randomSource(seed))
+  const lagoon=new Lagoon(water,sight,game,o,randomSource(seed+235))
+  const air=new AirCrew(game,sight,flies,randomSource(seed+112))
+  const fashion=new Fashion(lagoon,g,sight,1,randomSource(seed+653))
+  const garden=new NightGarden(fashion,g,sight,1,randomSource(seed+359))
+  fashion.air=air
+  fashion.garden=garden
+  const clock=new HabitatClock(randomSource(seed+991))
+  clock.hour=6
+  const book=new Journal(fashion,g,1)
+  const comment=sidelines(game,sight,gus,g)
+  const p=garden.pumpkin
+  const tags=()=>game.pair[0].tags+game.pair[1].tags
+  const records=()=>[gus.meals,g.meals,o.meals,o.pokes,...game.pair.map(c=>c.captures),...game.pair.map(c=>c.tags),
+    ...game.pair.map(c=>c.sprung),p.hunts,...fashion.hermits.map(h=>h.changes)]
+  const read=()=>({
+    format:1,settings:{motion:true,paused:false,bubbles:true,waterfall:100,wildlife:100,quietTalk:false},
+    camera:{mode:'habitat',x:0,y:6,turn:0,zoom:1,tour:0},stones:stones.snapshot(),clock:clock.snapshot(),
+    gus:gus.snapshot(),gandalf:g.snapshot(),octa:o.snapshot(),crabs:game.snapshot(),shrimp:lagoon.snapshot(),
+    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),
+  })
+  let last=records(),sinceCapture=0,captures=0
+  for(let cycle=1;cycle<=days;cycle++){
+    const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
+    const count=(key,x=1)=>totals[key]=(totals[key]??0)+Number(x)
+    let biggestGap=0,maxCage=0,peakBubbles=0,waterTags=0,airTags=0,frogAttempts=0,climberAttempts=0
+    for(let i=0;i<hz*n;i++){
+      clock.update(dt)
+      const {day,hour,isNight}=clock
+      book.newDay(day)
+      game.update(dt)
+      const before=tags()
+      lagoon.update(dt)
+      const after=tags()
+      waterTags+=after-before
+      air.update(dt)
+      airTags+=tags()-after
+      garden.update(dt,day,hour)
+      fashion.update(dt,day)
+      stones.update(dt)
+      flies.update(dt,clock.rain,isNight)
+      g.newDay(day)
+      const frogAiming=gus.hunting,climberAiming=g.hunting
+      gus.update(dt,day,isNight || clock.phase==='dusk')
+      o.update(dt,isNight || clock.phase==='dusk')
+      g.update(dt,day,isNight)
+      if(!frogAiming && gus.hunting)frogAttempts++
+      if(!climberAiming && g.hunting)climberAttempts++
+      book.observe()
+      comment(dt)
+      if(i%hz!==0)continue
+      const scores=game.pair[0].captures+game.pair[1].captures
+      sinceCapture=scores===captures?sinceCapture+1:0
+      captures=scores
+      biggestGap=Math.max(biggestGap,sinceCapture)
+      const active=lagoon.shrimp.filter(s=>s.alive)
+      const insects=air.members.filter(d=>d.alive)
+      const night=garden.night
+      if(p.alibi===cycle)witnesses.add(p.witness)
+      const bugs=garden.crickets.filter(c=>c.alive)
+      const animals=[p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...active,...insects,...flies.flies.filter(f=>f.alive)]
+      const visible=animals.filter(a=>a.speech.visible)
+      count('talk',visible.length)
+      count('important',visible.filter(a=>a.speech.important).length)
+      peakBubbles=Math.max(peakBubbles,visible.length)
+      count('night',night)
+      count('cricketChat',night && bugs.some(c=>c.chatter))
+      count('cricketAlone',night?mean(bugs.map(c=>Number(!bugs.some(b=>b!==c && b.position.distanceTo(c.position)<5)))):0)
+      count('air',insects.filter(d=>d.team!==-1).length/4)
+      count('water',active.filter(d=>d.team!==-1).length/4)
+      for(const s of active)if(s.deal)deals.add(s.seed+':'+s.deal.state)
+      for(const [i,c] of game.pair.entries()){
+        maxCage=Math.max(maxCage,c.caged)
+        count('land'+i,!c.underwater)
+        count('caged',!!c.caged)
+      }
+      count('gusFullHunger',gus.hunger.value>=99.9)
+      count('gusFloating',gus.site==='pool' && !gus.motion)
+      count('gusAshore',gus.site==='shelf' && !gus.motion)
+      count('gandalfFullHunger',g.hunger.value>=99.9)
+      count('octaFullHunger',o.hunger.value>=99.9)
+      count('blanket',g.hat>.1)
+      count('sleep',o.act==='sleep')
+      count('walking',p.mode==='cross')
+      count('hunting',p.sneaking)
+      count('nightBuds',night && bugs.some(c=>c.position.y>2))
+      count('centre',mean(animals.filter(a=>!flies.flies.includes(a)).map(a=>Number(Math.abs(a.position.x)<12))))
+      if(i%(hz*5)===0){
+        const state=read()
+        const result=snapshot.safeParse(state)
+        if(!result.success)process.exitCode=1
+        for(const issue of result.error?.issues??[])bad[issue.path.join('.')]=issue.message
+        sizes.push(Buffer.byteLength(JSON.stringify({revision:10000,state})))
+      }
+    }
+    const end=records()
+    const [frog,climber,octa,pokes,v,c,tv,tc,sv,sc,losses,...changes]=end.map((q,j)=>q-last[j])
+    last=end
+    const percentages=Object.fromEntries(Object.entries(totals).filter(([k])=>!['talk','important'].includes(k))
+      .map(([k,v])=>[k,pct(v,['cricketAlone','cricketChat','nightBuds'].includes(k)?totals.night:n)]))
+    // Cycles start at dawn. Keep the journal's midnight result separate.
+    const lastScore=book.last && [book.last.gus,book.last.gandalf]
+    console.log(JSON.stringify({seed,cycle,hz,frog,climber,frogAttempts,climberAttempts,lastScore,
+      octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,
+      witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
+      meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
+      meanSpeech:+(totals.talk/n).toFixed(2),quiet:+(totals.important/n).toFixed(2),peakBubbles,...percentages}))
+  }
+}
+for(const seed of seeds.length?seeds:[75,3,99])run(seed)

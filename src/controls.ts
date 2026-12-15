@@ -100,7 +100,7 @@ export function controls(clock:HabitatClock) {
       levels(saved.waterfall,saved.wildlife)
       readClock(true)
     },
-    select,readClock,mix,readTemper:meter('#deal-meter'),showToday:()=>{},
+    select,showGuide,readClock,mix,readTemper:meter('#deal-meter'),showToday:()=>{},
     dismiss:()=>{},closeUp:false,
     playing:false,
     cancelGame:()=>{},
@@ -259,12 +259,13 @@ export function controls(clock:HabitatClock) {
     wake()
   }
   const closeJournal=()=>{showJournal(false);clockButton.focus()}
-  get('#info').onclick=()=>{
+  function showGuide(){
     toggle(false)
     showJournal(false)
     guide.showModal()
     get('#habitat-guide .stories').scrollTop=0
   }
+  get('#info').onclick=showGuide
   get('#close-guide').onclick=()=>guide.close()
   get('#guide-standings').onclick=()=>{
     guide.close()

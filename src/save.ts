@@ -21,6 +21,11 @@ const report=z.strictObject({
   airRecon:z.optional(flight),airDefence:z.optional(flight),
 })
 export type Report=z.infer<typeof report>
+const remaining=z.optional(range(0,180))
+const intelLeft=z.strictObject({
+  base:remaining,route:remaining,trap:remaining,recon:remaining,defence:remaining,
+  airRecon:remaining,airDefence:remaining,
+})
 export const habitatDay=12*60
 const deal=z.strictObject({
   state:z.enum(['active','retreat','immune','failed']),
@@ -131,6 +136,8 @@ const sergeant=z.strictObject({
   checked:z.optional(z.int().check(z.gte(0),z.lt(1<<sites.length))),
   job:z.enum(['brief','set','guard','raid','haul','retreat','recover','search','return','intercept','patrol','move','scout']),
   intel:z.optional(report),reports:z.optional(count),meals:z.optional(count),
+  intelLeft:z.optional(intelLeft),spent:z.optional(station),
+  failures:z.optional(count),failedLane:z.optional(lane),
   lane,loot:z.enum(['none','stolen','own','new']),
   shells:count,captures:count,tags:count,sprung:count,plan:z.int().check(z.gte(0),z.lte(5)),
   balance:range(-60,60),wait:range(0,10),pause:range(0,6),dive:range(0,4),lastTrap:z.int().check(z.gte(-1),z.lte(16)),

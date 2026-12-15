@@ -19,6 +19,53 @@ function until(g,done,seconds=60){
   assert.ok(done(),g.pair.map(c=>c.status).join(' / '))
 }
 
+test('the scouting board merges air and water reports and expires each sighting independently',()=>{
+  const g=game(),v=g.pair[0],trap={edge:7,t:.83}
+  g.brief(0,{defence:[1,-3],trap,route:'sand'})
+  v.wait=100
+  v.step(22,()=>{})
+  g.brief(0,{airRecon:[4,2]})
+  assert.deepEqual(v.intel,{defence:[1,-3],trap,route:'sand',airRecon:[4,2]})
+  const resumed=game()
+  resumed.restore(structuredClone(g.snapshot()))
+  const c=resumed.pair[0]
+  c.step(36,()=>{})
+  assert.deepEqual(c.intel,{trap,airRecon:[4,2]})
+  c.step(67,()=>{})
+  assert.deepEqual(c.intel,{})
+  assert.equal(c.lastTrap,-1)
+})
+
+test('a failed raider remembers the spent trap and picks a different viable crossing',()=>{
+  const g=game(),[v,c]=g.pair
+  const trap=c.trap={edge:4,t:.77}
+  g.brief(0,{trap})
+  v.failures=1
+  v.lane='tree'
+  at(v,trap,'raid')
+  g.tag(c,v,true)
+  g.brief(0,{trap})
+  assert.equal(v.intel.trap,undefined)
+  assert.equal(v.failures,2)
+  const restored=game()
+  restored.restore(g.snapshot())
+  const raider=restored.pair[0]
+  raider.balance=-10
+  assert.equal(restored.flank(raider,'tree'),'bank')
+  restored.brief(0,{trap})
+  assert.equal(raider.intel.trap,undefined)
+  at(raider,{edge:1,t:.57},'raid')
+  assert.ok(raider.flanking && raider.sneaking)
+  const low=raider.detectionScale
+  raider.failures=4
+  assert.ok(raider.breakout && raider.detectionScale>0 && raider.detectionScale<low)
+  raider.loot='stolen'
+  at(raider,paths.station(raider.home),'haul')
+  restored.arrive(raider,restored.pair[1])
+  assert.equal(raider.failures,0)
+  assert.equal(raider.detectionScale,1)
+})
+
 test('each crossing connects both forts, including a change of route halfway home',()=>{
   for(const [lane,edge] of [['bank',1],['tree',4],['sand',7]]){
     let last=paths.nodes[0]

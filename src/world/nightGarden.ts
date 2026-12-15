@@ -346,12 +346,14 @@ export class NightGarden {
   }
   private spider(dt:number,hour:number){
     const p=this.pumpkin
+    // Midnight does not split an outing. An absence spanning daylight does.
+    const nightId=hour<4.5?this.day-1:this.day
     p.time+=dt
     p.hunger=Math.min(100,p.hunger+dt*.073)
     const hunting=p.sneaking && p.mode!=='retreat'
     if(hunting){
       p.budget=Math.max(0,p.budget-dt)
-      if(!this.night || !p.budget)this.back()
+      if(!this.night || p.night!==nightId || !p.budget)this.back()
     }else if(this.night && !p.inside && !p.sneaking && p.mode!=='chew')this.back()
     const pace=p.mode==='stalk'?1.09:p.mode==='prowl'?1.32:p.mode==='retreat'?2.36:2.03
     p.porch=MathUtils.damp(p.porch,p.inside?1:0,5,dt)
@@ -360,7 +362,6 @@ export class NightGarden {
     p.position.z-=.32*p.porch
     p.position.y+=.138*p.porch
     if(p.inside){
-      const nightId=hour<5?this.day-1:this.day
       if(this.night && p.night<nightId && p.time>2){
         p.night=nightId
         p.tries=0

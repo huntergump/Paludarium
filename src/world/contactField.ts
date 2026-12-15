@@ -7,7 +7,7 @@ type Solid={geometry:BufferGeometry,faces?:Face[]}
 // triangles in the forest than can be reached by any one arm.
 export class ContactField {
   private solids:Solid[]=[]
-  private tiles=new Map<number,Face[]>()
+  private tiles=new Map<number,{wide:Face[],near:Face[]}>()
   private closest=new Vector3()
   private delta=new Vector3()
   private normal=new Vector3()
@@ -36,8 +36,12 @@ export class ContactField {
       }
       for(const f of solid.faces)if(region.intersectsBox(f.box))tile.push(f)
     }
-    this.tiles.set(key,tile)
-    return tile
+    // Hundreds of arm points probe the same cells with a much shorter
+    // radius than the body and grip sweeps. Keep exactly the same face order.
+    region.expandByScalar(-.43)
+    const lists={wide:tile,near:tile.filter(face=>region.intersectsBox(face.box))}
+    this.tiles.set(key,lists)
+    return lists
   }
 
   // Local signed clearance. Callers advance from a free point in steps
@@ -45,7 +49,8 @@ export class ContactField {
   distance(p:Vector3,range=.66,out?:Vector3){
     const x=Math.floor(p.x*2),y=Math.floor(p.y*2),z=Math.floor(p.z*2)
     const key=(x*256+y)*256+z
-    const faces=this.tiles.get(key)??this.tile(x,y,z,key)
+    const lists=this.tiles.get(key)??this.tile(x,y,z,key)
+    const faces=range<=.24?lists.near:lists.wide
     let best=range*range,alignment=0,found=false
     for(let i=0;i<faces.length;i++){
       const {triangle,box,normal}=faces[i]
