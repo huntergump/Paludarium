@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { CurvePath, LineCurve3, QuadraticBezierCurve3, Vector3 } from 'three'
 import { bed, mudHoles, type Habitat } from './habitat.ts'
 import { Navigation } from './navigation.ts'
 import type { FlightSurfaces } from './perches.ts'
@@ -111,6 +111,27 @@ export class Shore {
 
   route(start:Vector3,end:Vector3){
     return this.nav.plan(start,end)
+  }
+
+  // Cut the corner only where the whole frog fits. Travel the checked
+  // chords by distance, keeping the original waypoint in tight passages.
+  swimTrack(path:Vector3[]){
+    const track=new CurvePath<Vector3>()
+    let last=path[0]
+    function line(p:Vector3){
+      if(last.distanceToSquared(p)>1e-12)track.add(new LineCurve3(last,p))
+      last=p
+    }
+    for(let i=1;i<path.length-1;i++){
+      const a=path[i-1],b=path[i],c=path[i+1]
+      const span=Math.min(1.45,.35*a.distanceTo(b),.35*c.distanceTo(b))
+      const inset=(p:Vector3)=>p.clone().sub(b).setLength(span).add(b)
+      const bend=new QuadraticBezierCurve3(inset(a),b,inset(c)).getPoints(6)
+      if(bend.every((p,j)=>!j || this.space.clear(bend[j-1],p,radius)))bend.forEach(line)
+      else line(b)
+    }
+    line(path.at(-1)!)
+    return track
   }
 
   refuge(from:Vector3){

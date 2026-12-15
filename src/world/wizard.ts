@@ -1,8 +1,8 @@
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import { MeshData, V } from './mesh.ts'
 import { cloth, line, prop, thread } from './keepsakes.ts'
 import type { Uniforms } from './space.ts'
-import type { LandMap } from './land.ts'
+import type { Climber, LandMap } from './land.ts'
 
 const {sin,cos,PI}=Math
 const navy=0x0b124a,blue=0x153bae,gold=0xffbd26,light=0xffe984
@@ -16,11 +16,22 @@ function star(g:MeshData,point:(x:number,y:number)=>Vector3,r:number,angle:numbe
   }
 }
 
+const blanketWidth=2.42
+const blanketCentre=(map:LandMap)=>map.limbs.get('loft')!.length-2.05
+
+// The cloth extends beyond the spot where he stops to put on the hat.
+export function onBlanket(branch:Climber){
+  if(branch.trail!=='loft')return 0
+  const edge=blanketWidth/2-Math.abs(branch.at-blanketCentre(branch.map))
+  return MathUtils.smoothstep(edge,0,.58)
+}
+
 export function blanket(map:LandMap,u:Uniforms){
   const g=new MeshData(),b=map.limbs.get('loft')!
+  const centre=blanketCentre(map)
   // Over the branch, then two uneven tails, with frayed cutouts in the hem.
   function fabric(x:number,v:number,side=1){
-    const p=new Vector3(),r=b.frame(b.length-2.05-x,p)+.041
+    const p=new Vector3(),r=b.frame(centre-x,p)+.041
     const a=Math.min(1,v/.16)*PI/2
     const hang=Math.max(0,v-.16)/.84
     const folds=.078*sin(9*x+v)+.034*sin(17*x-2*v)
@@ -33,7 +44,7 @@ export function blanket(map:LandMap,u:Uniforms){
   const torn=(x:number)=>cuts.reduce((v,[c,w,d])=>v-d*Math.max(0,1-Math.abs(x-c)/w),1)
   for(const s of [-1,1]){
     for(let i=0;i<=84;i++)for(let j=0;j<=36;j++){
-      const x=(i/84-.5)*2.42,v=j/36*torn(x)
+      const x=(i/84-.5)*blanketWidth,v=j/36*torn(x)
       const color=i<2 || i>82 || j===34?gold:j===32 || j===35 || i===3 || i===81?navy:blue
       const k=g.point(fabric(x,v,s),color,cloth,0,v*v,.88+.25*cos(9*x+v))
       if(i && j)g.quad(k-38,k-37,k,k-1)

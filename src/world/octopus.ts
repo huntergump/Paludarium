@@ -30,7 +30,7 @@ const names:Record<Act,string>={
 
 export const colors={
   Curious:0xff7950, Gleeful:0xff5377, Mischievous:0xba72ff, Hungry:0xe69f34,
-  Sleepy:0x708da5, Sheepish:0x56cabc, Bored:0x7199d5,
+  Sleepy:0xffed37, Sheepish:0x56cabc, Bored:0x7199d5,
 }
 
 // An uninterrupted glance beats a moving disguise. A blink, an intervening

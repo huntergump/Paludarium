@@ -101,7 +101,7 @@ export function controls(clock:HabitatClock) {
       readClock(true)
     },
     select,readClock,mix,readTemper:meter('#deal-meter'),showToday:()=>{},
-    dismiss:()=>{},
+    dismiss:()=>{},closeUp:false,
     playing:false,
     cancelGame:()=>{},
     get placing(){return !setup.hidden},

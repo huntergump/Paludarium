@@ -49,11 +49,17 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   const fingers = new Map<number,Vector2>()
   const range = document.querySelector<HTMLInputElement>('#zoom')!
   const label = document.querySelector<HTMLOutputElement>('#level')!
+  const magnifier = document.querySelector<HTMLButtonElement>('#close-up')!
+  const marker = document.querySelector<SVGElement>('#follow-marker')!
+  const inspection = document.querySelector<HTMLElement>('#inspection')!
+  const projected = new Vector3()
   const angle = document.querySelector<HTMLInputElement>('#angle')!
   const degrees = document.querySelector<HTMLOutputElement>('#degrees')!
-  let zoom=1,target=1,yaw=0,turn=0,jarLift=0
-  let drag=false, orbit=false, startX=0,startY=0,pressedAt=0
+  let zoom=1,target=1,yaw=0,turn=0,cameraLift=0
+  let drag=false, pinch=false, orbit=false, startX=0,startY=0,pressedAt=0
   let previous:Snapshot['camera']|undefined
+  let freeMode:Snapshot['camera']['mode']='habitat'
+  let onRight=false
   let searchView:Snapshot['camera']|undefined
   let width=1, pixelsHigh=1, revision=-1, tour=0
   function resize(w:number,h:number) {
@@ -70,7 +76,6 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     if(inspect){
       const who=objects.inspect(ray)
       if(who){
-        if(!closeUp() && ui.camera!=='gus' && ui.camera!=='octa' && ui.camera!=='gandalf')previous=snapshot()
         if(typeof who==='object'){
           ui[who.kind]=who.index
           ui.select(who.kind)
@@ -108,20 +113,40 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   function manual(){
     if(ui.camera!=='manual')ui.select('manual')
   }
+  function smallResident(){return ui.crab>=0 || ui.camera==='shrimp' || ui.camera==='dragonfly' || ui.camera==='fly' || ui.onFoot || ui.onWatch}
+  function tracking(){return smallResident() || ui.camera==='gus' || ui.camera==='octa' || ui.camera==='gandalf'}
+  function closeUp(on:boolean){
+    if(ui.closeUp===on)return
+    ui.closeUp=on
+    magnifier.ariaPressed=String(on)
+    magnifier.title=on?'Return to follow zoom':'Show close-up'
+  }
+  magnifier.onclick=()=>closeUp(!ui.closeUp)
+  // The resident stays under the lens when zooming. Only a deliberate pan
+  // or turn releases the camera. The magnifier has its own temporary zoom.
+  function userZoom(z:number,x?:number,y?:number){
+    if(tracking()){
+      closeUp(false)
+      adjust(z)
+    }else{
+      manual()
+      adjust(z,x,y)
+    }
+  }
+  const zoomBase=()=>ui.closeUp?Math.min(5,zoom):target
   angle.oninput=()=>{manual();rotate(angle.valueAsNumber)}
-  range.oninput=()=>{manual();adjust(range.valueAsNumber)}
+  range.oninput=()=>userZoom(range.valueAsNumber)
   canvas.addEventListener('wheel',event=>{
     event.preventDefault()
     if(ui.placing)return
-    manual()
-    adjust(target*Math.exp(-event.deltaY*(event.deltaMode===1?.035:.001)),event.clientX,event.clientY)
+    userZoom(zoomBase()*Math.exp(-event.deltaY*(event.deltaMode===1?.035:.001)),event.clientX,event.clientY)
   },{passive:false})
   canvas.oncontextmenu=e=>e.preventDefault()
   canvas.onpointerdown=event=>{
     if(event.button!==0 && event.button!==2)return
     canvas.setPointerCapture(event.pointerId)
     fingers.set(event.pointerId,new Vector2(event.clientX,event.clientY))
-    drag=fingers.size>1
+    drag=pinch=fingers.size>1
     orbit=event.shiftKey || event.button===2
     pressedAt=event.timeStamp
     startX=event.clientX
@@ -138,16 +163,18 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       return
     }
     if(!drag && Math.hypot(x-startX,y-startY)<4)return
-    manual()
+    if(pinch && fingers.size!==2)return
     drag=true
     canvas.classList.add('dragging')
     if(fingers.size===2){
       const other=Array.from(fingers.values()).find(p=>p!==last)!
       const ratio=Math.hypot(other.x-x,other.y-y)/Math.max(last.distanceTo(other),1)
-      adjust(target*ratio,(other.x+x)/2,(other.y+y)/2)
+      userZoom(zoomBase()*ratio,(other.x+x)/2,(other.y+y)/2)
     } else if(orbit) {
+      manual()
       rotate(turn-(x-last.x)*.16)
     } else {
+      manual()
       focus.x-=(x-last.x)*height/(pixelsHigh*zoom*Math.cos(yaw))
       focus.y+=(y-last.y)*height/(pixelsHigh*zoom)
     }
@@ -160,18 +187,19 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       if(inspect || !orbit)pick(ev.clientX,ev.clientY,inspect)
     }
     fingers.delete(ev.pointerId)
+    if(!fingers.size)drag=pinch=false
     canvas.classList.remove('dragging')
   }
   canvas.onpointercancel=ev=>{
     fingers.delete(ev.pointerId)
+    if(!fingers.size)drag=pinch=false
     canvas.classList.remove('dragging')
   }
   canvas.onkeydown=event=>{
     if(ui.placing)return
-    if(['+','=','-','q','e'].includes(event.key.toLowerCase()) || event.key.startsWith('Arrow'))manual()
-    if(event.key==='+' || event.key==='=')adjust(target+.25)
-    if(event.key==='-')adjust(target-.25)
-    if(event.key==='0')ui.select('habitat')
+    if(['q','e'].includes(event.key.toLowerCase()) || event.key.startsWith('Arrow'))manual()
+    if(event.key==='+' || event.key==='=')userZoom(zoomBase()+.25)
+    if(event.key==='-')userZoom(zoomBase()-.25)
     if(event.key==='ArrowLeft')focus.x-=2/target
     if(event.key==='ArrowRight')focus.x+=2/target
     if(event.key==='ArrowDown')focus.y-=1/target
@@ -181,17 +209,23 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     if(event.key==='Enter')pick(width*.5,pixelsHigh*.6)
   }
 
-  function closeUp(){return ui.crab>=0 || ui.camera==='shrimp' || ui.camera==='dragonfly' || ui.camera==='fly' || ui.onFoot || ui.onWatch}
   function update(dt:number,octaZoom=5,openingJar=false,climberZoom=5,crabZoom=5) {
     const mode=ui.camera
-    const crab=closeUp()
-    const resident=crab||mode==='gus'||mode==='octa'||mode==='gandalf'
+    const crab=smallResident()
+    const resident=tracking()
     const following=mode==='amber'||mode==='coral'||resident
     if(revision!==ui.revision){
       revision=ui.revision
+      if(resident){
+        previous??=freeView()
+      }else{
+        if(!ui.playing)previous=undefined
+        closeUp(false)
+        freeMode=mode==='ambient'||mode==='aquarium'||mode==='habitat'?mode:'manual'
+      }
       if(mode!=='manual'){
         pointer.set(0,0)
-        adjust(resident?5:following?3.3:mode==='aquarium'?2.32:1)
+        if(!resident)adjust(following?3.3:mode==='aquarium'?2.32:1)
         rotate(0)
         if(mode==='ambient')tour=0
         if(!following)focus.set(0,mode==='aquarium'?-3.45:homeY)
@@ -201,10 +235,11 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
         }
       }
     }
-    if(ui.placing)octaZoom=1
-    if(mode==='octa' && target!==octaZoom)adjust(octaZoom)
-    if(mode==='gandalf' && target!==climberZoom)adjust(climberZoom)
-    let lift=0,extra=0
+    const closeZoom=crab?crabZoom:mode==='octa'?octaZoom:mode==='gandalf'?climberZoom:5
+    const desired=ui.placing?1:ui.closeUp?closeZoom:target
+    const narrow=width<=700
+    let lift=0
+    let subject:Vector3|undefined
     if(ui.placing){
       // Keep the waterline for context and the selected jar above the picker.
       const p=follow(3)
@@ -226,20 +261,24 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       else if(crab)lift=3.6+MathUtils.smoothstep(p.y,-3,4)*3.9
       // Look over the foreground foliage into the deeper hiding spots.
       if(mode==='octa' && openingJar){
-        extra=4.6*MathUtils.smoothstep(-p.z,-3.5,2.5)
+        lift+=4.6*MathUtils.smoothstep(-p.z,-3.5,2.5)
       }
-      focus.set(p.x,(p.y-z*(1.06+lift+extra-.55*homeY))/(1-z*.45))
-      if(crab){
-        if(width<700)focus.y-=4.1/crabZoom
-        else focus.x-=Math.min(4.6,342/pixelsHigh*11)/crabZoom
+      // At habitat scale keep the natural waterline and avoid a large
+      // perspective shift when the subject changes depth.
+      if(!narrow)lift*=MathUtils.smoothstep(desired,1,3)
+      focus.set(p.x,(p.y-z*(1.06+lift-.55*homeY))/(1-z*.45))
+      if(resident){
+        subject=p
+        // Keep the subject above the bottom sheet, including on the sand.
+        if(narrow)focus.y-=5.7*(1-z)/(1-z*.45)/desired
+        else focus.x-=Math.min(4.6,342/pixelsHigh*11)/desired
       }
     }
-    jarLift=MathUtils.damp(jarLift,extra,8,dt)
-    lift+=jarLift
+    cameraLift=MathUtils.damp(cameraLift,lift,9,dt)
     const motion=ui.motion && !ui.paused && !following && mode!=='ambient' && !ui.playing
-    zoom=MathUtils.damp(zoom,crab?crabZoom:target,crab?6:13,dt)
+    zoom=MathUtils.damp(zoom,desired,crab?6:13,dt)
     const aspect=width/pixelsHigh
-    const limit=cameraBounds(aspect,target,turn)
+    const limit=cameraBounds(aspect,desired,turn)
     if(Number(angle.max)!==limit.maxTurn) {
       angle.min=String(-limit.maxTurn)
       angle.max=String(limit.maxTurn)
@@ -249,43 +288,57 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     const frame=cameraBounds(aspect,zoom,MathUtils.radToDeg(yaw))
     const maxYaw=MathUtils.degToRad(frame.maxTurn)
     yaw=clamp(yaw,-maxYaw,maxYaw)
-    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,crab?-14:resident?-9:-9+8/target,22-12/target))
-    const pace=drag?32:crab?(crabZoom<4?30:14):ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
+    const bottom=!resident?-9+8/desired:narrow?-15:MathUtils.lerp(-2,crab?-14:-9,MathUtils.smoothstep(desired,1,3))
+    focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,bottom,22-12/desired))
+    const pace=drag?32:crab && ui.closeUp?(crabZoom<4?30:14):ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
     pan.lerp(focus,1-Math.exp(-dt*pace))
     pan.x=clamp(pan.x,frame.left,frame.right)
     if(motion)gaze.lerp(pointer,1-Math.exp(-dt*3.1))
     else gaze.multiplyScalar(Math.exp(-dt*8))
     const swing=clamp(yaw+gaze.x*.025,-maxYaw,maxYaw)
-    frameCamera(camera,width,pixelsHigh,pan.x,pan.y,swing,zoom,gaze.y*.18+lift)
+    frameCamera(camera,width,pixelsHigh,pan.x,pan.y,swing,zoom,gaze.y*.18+cameraLift)
+    const mark=subject && crab && zoom<3 && !ui.closeUp
+    marker.toggleAttribute('hidden',!mark)
+    if(subject){
+      projected.copy(subject).project(camera)
+      const x=(1+projected.x)*width*.5,y=(1-projected.y)*pixelsHigh*.5
+      if(mark)marker.style.transform=`translate(${Math.round(x)-10}px,${Math.round(y-22-8*zoom)}px)`
+      // At the west glass the camera runs out of room to pan. Move the
+      // card out of the way, with a margin to avoid flipping on every step.
+      const right=!narrow && x<(onRight?420:360)
+      if(right!==onRight)inspection.classList.toggle('on-right',onRight=right)
+    }
     return camera.projectionMatrix.elements[5]*.5
   }
+  function freeView():Snapshot['camera']{
+    return {mode:freeMode,x:focus.x,y:focus.y,zoom:target,turn,tour}
+  }
   function snapshot():Snapshot['camera']{
-    if(ui.camera==='pumpkin'||ui.camera==='cricket'||ui.camera==='octa'||ui.camera==='gus'||ui.camera==='gandalf'||ui.camera==='vlad'||ui.camera==='carmilla'||ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'||ui.camera==='hermit'||ui.camera==='snail')return previous??{mode:'habitat',x:0,y:homeY,turn:0,zoom:1,tour:0}
-    const mode=ui.camera==='amber'||ui.camera==='coral'?'manual':ui.camera
-    return {mode,x:focus.x,y:focus.y,zoom:target,turn,tour}
+    return tracking() && previous?previous:freeView()
   }
   ui.dismiss=()=>{
-    if(closeUp() && !previous){ui.select('habitat');return}
-    if((!closeUp() && ui.camera!=='gus' && ui.camera!=='octa' && ui.camera!=='gandalf') || !previous)return
-    ui.select(previous.mode)
-    adjust(previous.zoom)
-    rotate(previous.turn)
-    tour=previous.tour
-    focus.set(previous.x,previous.y)
-    revision=ui.revision
+    if(!tracking())return
+    closeUp(false)
+    if(!previous){ui.select('habitat');return}
+    returnTo(previous)
     previous=undefined
+  }
+  function returnTo(saved:Snapshot['camera']){
+    ui.select(saved.mode)
+    revision=ui.revision
+    freeMode=saved.mode
+    adjust(saved.zoom)
+    rotate(saved.turn)
+    tour=saved.tour
+    focus.set(saved.x,saved.y)
   }
   function restore(saved:Snapshot['camera']){
     if(saved.mode==='gus')return // A legacy follow camera should never reveal a resident.
     if(ui.playing && saved.mode==='habitat')searchView=saved
-    ui.select(saved.mode)
-    revision=ui.revision
-    adjust(saved.mode==='ambient'?1:saved.zoom)
-    rotate(saved.turn)
-    tour=saved.tour
-    focus.set(saved.x,saved.y)
+    closeUp(false)
+    returnTo(saved.mode==='ambient'?{...saved,zoom:1}:saved)
     zoom=target
-    jarLift=0
+    cameraLift=0
     yaw=MathUtils.degToRad(turn)
     gaze.set(0,0)
     pointer.set(0,0)

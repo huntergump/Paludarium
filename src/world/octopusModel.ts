@@ -7,7 +7,7 @@ import { MeshData, sweep, V } from './mesh.ts'
 import { atmosphere, type Uniforms } from './space.ts'
 import { armsModel } from './octopusArms.ts'
 import { colors, type Octopus } from './octopus.ts'
-import { rimStone } from './reef.ts'
+import { den, rimStone } from './reef.ts'
 import { beetle } from './beetle.ts'
 import { silt } from './silt.ts'
 import { jarModel } from './jarModel.ts'
@@ -182,6 +182,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
   group.add(root)
   root.add(head)
   const material=paint(uniforms)
+  const yellow=rgb(colors.Sleepy)
   const pump=mantle(head,material),eyes=face(head,material)
   const arms=armsModel(root,material,o)
   const tip=arms.paths[0].at(-1)!
@@ -207,8 +208,11 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
     head.rotation.x+=handling*.19-.35*gulp
     head.rotation.z+=handling*(o.jar?.lean??0)*2.25
     head.scale.set(1+.14*o.camo,1-.34*o.camo,1+.09*o.camo)
-    material.uniforms.skin.value.lerp(rgb(colors[o.mood]),1-Math.exp(-dt*4))
-    material.uniforms.camo.value=o.camo
+    // Match the paint as she slips through the sunroof. Sleeping still
+    // flattens her silhouette, but the rock texture would bury the yellow.
+    const inside=o.act==='hide'?0:1-MathUtils.smoothstep(o.position.distanceTo(den),.48,1.12)
+    material.uniforms.skin.value.lerp(rgb(colors[o.mood]),1-Math.exp(-dt*4)).lerp(yellow,inside)
+    material.uniforms.camo.value=o.camo*(1-inside)
     const cover=material.uniforms.cover
     cover.value=MathUtils.damp(cover.value,o.cover==='wood'?-1:o.cover==='moss'?1:0,6,dt)
     uniforms.octa.value.set(o.position.x,o.position.y,o.position.z,o.camo)

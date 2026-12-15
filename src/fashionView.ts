@@ -96,7 +96,7 @@ export function fashionView(f:Fashion,ui:ReturnType<typeof controls>){
     focus.copy(animal.position)
     focus.y+=hermit?.22:.16
     subject.copy(focus)
-    if(hermit && h.partner && !h.fitting){
+    if(ui.closeUp && hermit && h.partner && !h.fitting){
       const gap=h.position.distanceTo(h.partner)
       if(gap<3.6){
         focus.lerp(h.partner,Math.min(.44,Math.max(0,3.6-gap)))

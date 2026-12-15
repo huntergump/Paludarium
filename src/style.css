@@ -176,10 +176,23 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
   padding: 17px 19px 20px; border-radius: 22px; background-color: #081f1bdd;
 }
 .identity { display: flex; align-items: center; gap: 11px }
+#follow-marker {
+  position: fixed; top: 0; left: 0; pointer-events: none; width: 20px; height: 13px;
+  fill: none; stroke: #102720; stroke-width: 6; stroke-linejoin: round; stroke-linecap: round;
+}
+#follow-marker path:last-child { stroke: #fffbe2; stroke-width: 2.5 }
+main:has(#journal:not([hidden]), #habitat-guide[open]) #follow-marker { visibility: hidden }
+@media (min-width: 701px) {
+  #inspection.on-right { left: auto; right: var(--x) }
+}
 .identity > svg { flex: none; width: 36px; height: 32px; color: #d5eba1 }
 .identity small { display: block; font-size: 11px; font-weight: 500; margin-top: 3px; color: #c6d6ce }
-#dismiss { margin: -8px -8px 0 auto; align-self: flex-start; flex: none; width: 34px; height: 34px }
-#dismiss svg { width: 18px }
+.identity button { margin-top: -8px; align-self: flex-start; flex: none; width: 34px; height: 34px }
+.identity button svg { width: 18px }
+#close-up { margin-left: auto }
+#close-up[aria-pressed=true] { background: #fffdf2; color: #16362a }
+#close-up[aria-pressed=true] path:last-child { display: none }
+#dismiss { margin-inline: -10px -8px }
 .vitals { margin-top: 16px; display: grid; gap: 12px }
 .need { display: grid; grid-template-columns: 1fr auto; font-size: 13px; row-gap: 6px; --color: #f9d375 }
 #personality { --color: #ff987c }

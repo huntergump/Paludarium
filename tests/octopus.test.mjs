@@ -83,9 +83,18 @@ test('a day includes real land travel, renewable meals, litter removal, play and
   assert.ok(reef.beds.some(b=>b.regrow>0))
   assert.equal(o.act,'sleep')
   assert.ok(o.position.distanceTo(den)<.001)
+  const rig=octopusModel(o,makeUniforms(new Texture(),new Texture()))
+  let pigment
+  rig.group.traverse(m=>{if(m.material?.uniforms?.skin)pigment=m.material.uniforms})
+  assert.ok(o.camo>.95 && pigment.camo.value===0)
+  const yellow=pigment.skin.value.clone()
+  assert.ok(yellow.x>.9 && yellow.y>.8 && yellow.z<.3)
   for(let i=0;i<110;i++)o.update(.05,false)
   assert.notEqual(o.act,'sleep')
   assert.ok(o.position.y>den.y+1)
+  rig.update()
+  assert.ok(pigment.skin.value.distanceTo(yellow)>.2)
+  assert.equal(pigment.camo.value,o.camo)
   const saved=o.snapshot(),copy=make().o
   copy.restore(saved,0)
   for(const key of ['fun','meals','streak','best','pokes','spotted'])assert.equal(copy[key],saved[key])

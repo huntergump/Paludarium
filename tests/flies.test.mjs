@@ -350,6 +350,48 @@ test('Gus spreads both hind feet in open water, treads gently and folds them int
   assert.ok(right.position.x-left.position.x<1.35)
 })
 
+test('a floating bellow inflates the throat without bouncing the torso',()=>{
+  const pop=population()
+  for(const f of pop.flies)f.absent=500
+  const frog=new Bullfrog(pop,shore,()=>{},randomSource(42))
+  frog.restore({...frog.snapshot(),site:'pool',spot:[.88,4.95,0]},0)
+  const waterline=frog.position.y
+  let loud=0
+  for(let i=0;i<500;i++){
+    frog.update(1/60,1,true)
+    loud=Math.max(loud,frog.throat)
+    assert.ok(Math.abs(frog.position.y-waterline)<=.021)
+  }
+  assert.ok(loud>.95)
+})
+
+test('a swim carries through bends with a paired kick, glide and slower recovery',()=>{
+  const frog=new Bullfrog(population(),shore,()=>{},randomSource(42))
+  frog.restore({...frog.snapshot(),site:'pool',spot:[.88,4.95,0]},0)
+  const rig=frogModel(frog,makeUniforms(new Texture(),new Texture()))
+  const left=rig.group.getObjectByName('left hind foot'),right=rig.group.getObjectByName('right hind foot')
+  frog.disturb('tap')
+  let fast=0,slow=Infinity,wide=0,streamlined=false
+  const last=new Vector3()
+  for(let i=0;i<900 && frog.motion;i++){
+    last.copy(frog.position)
+    const gliding=frog.motion==='glide'
+    frog.update(1/60,1,false)
+    if(!gliding || frog.motion!=='glide')continue
+    rig.update()
+    const speed=last.distanceTo(frog.position)*60
+    assert.equal(water.obstacle(frog.position,.8),null)
+    assert.ok(left.position.z===right.position.z && left.position.x===-right.position.x)
+    if(frog.sweep>.8)wide=Math.max(wide,right.position.x)
+    if(frog.kick>.98 && frog.sweep===0 && right.position.x<.32 && right.position.z< -1.5)streamlined=true
+    fast=Math.max(fast,speed)
+    slow=Math.min(slow,speed)
+  }
+  assert.ok(slow>.8 && fast>2*slow)
+  assert.ok(wide>.7 && streamlined)
+  assert.equal(frog.motion,undefined)
+})
+
 test('all four pads find the real surface at different headings and stay put during a strike',()=>{
   const {frog}=ambush()
   const rig=frogModel(frog,makeUniforms(new Texture(),new Texture()))

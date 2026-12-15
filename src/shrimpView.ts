@@ -142,7 +142,7 @@ export function shrimpView(lagoon:Lagoon,flies:Fly[],ui:ReturnType<typeof contro
         'A lookout for '+c.name+'. Tags trespassers in a single swoop. Also handles cage extractions.')
       label(task,wild?'Flies caught · '+s.meals+'   /   '+count+' dragonflies':
         Object.keys(s.intel).length?'Field notes · '+notes(s.intel):s.tasks+' tasks · '+s.rescues+' rescues'+rank)
-      if(s.order==='rescue' && c && s.position.distanceTo(c.position)<3){
+      if(ui.closeUp && s.order==='rescue' && c && s.position.distanceTo(c.position)<3){
         focus.lerp(c.position,.55)
         return 6
       }
@@ -155,6 +155,7 @@ export function shrimpView(lagoon:Lagoon,flies:Fly[],ui:ReturnType<typeof contro
     terms(s)
     label(task,wild?'Algae meals · '+s.meals+'   /   '+count+' shrimp in the lagoon':
       s.carrying?'Field notes · '+notes(s.intel):s.tasks+' assignments completed'+rank)
+    if(!ui.closeUp)return 1
     if(s.order==='bargain'){
       focus.lerp(octa.position,.44)
       return Math.min(4.5,7*aspect)

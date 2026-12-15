@@ -11,6 +11,9 @@
     <main>
       <canvas aria-label="A forest pool with a waterfall, ferns and submerged driftwood" aria-describedby="guide" tabindex="0"></canvas>
       <div class="shade"></div>
+      <svg id="follow-marker" viewBox="0 0 20 13" aria-hidden="true" hidden>
+        <path d="M3 3 10 9 17 3"/><path d="M3 3 10 9 17 3"/>
+      </svg>
       <div id="dialogue"></div>
       <template id="balloon">
         <div class="balloon" hidden role="img">
@@ -141,7 +144,7 @@
             <label class="row">Pointer motion<input type="checkbox" role="switch" id="motion" checked /></label>
             <p id="guide">Drag to pan, scroll to zoom or Shift-drag to turn. Press 1 for the full habitat, 2 to dive or 3 for a quiet tour.</p>
             <button id="reset">Reset view</button>
-            <p>Click a resident to interact. Right-click or touch and hold to inspect. Press Esc to return.</p>
+            <p>Click a resident to interact. Right-click or touch and hold to follow at your current zoom. Use the magnifier for a close-up. Press Esc to return.</p>
           </section>
           <section id="world" hidden>
             <div class="row"><span>Habitat clock</span><output id="time"></output></div>
@@ -293,6 +296,9 @@
             <ellipse cx="18" cy="16" rx="4" ry="9"/><path d="M14 12C0 3 0 30 14 16M22 12C36 3 36 30 22 16M16 8L12 4M20 8L24 4"/>
           </g></svg>
           <div><h2 id="resident-name">Grandpa Gus</h2><small id="gus-status"></small></div>
+          <button type="button" id="close-up" aria-label="Close-up" aria-pressed="false" title="Show close-up">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path d="M10 7v6"/></svg>
+          </button>
           <button id="dismiss" aria-label="Close inspection" title="Return to previous view (Esc)">
             <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>

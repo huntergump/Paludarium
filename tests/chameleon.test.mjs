@@ -4,6 +4,7 @@ import { Texture, Vector3 } from 'three'
 import { LandMap, perches } from '../src/world/land.ts'
 import { Chameleon } from '../src/world/chameleon.ts'
 import { chameleonModel } from '../src/world/chameleonModel.ts'
+import { onBlanket } from '../src/world/wizard.ts'
 import { randomSource } from '../src/world/habitat.ts'
 import { makeUniforms } from '../src/world/space.ts'
 import { survey } from '../src/world/scramble.ts'
@@ -22,14 +23,22 @@ test('Gandalf relaxes at the star blanket and packs his hat before taking a step
   c.restore({...c.snapshot(),trail:'loft',perch:15.8,hunger:10,embarrassment:40},0)
   for(let i=0;i<60;i++)c.update(.05,1)
   assert.ok(c.sheltered && c.hat===1 && c.embarrassment<40)
+  assert.equal(onBlanket(c.branch),1)
   assert.ok(c.start(2))
   const start=c.distance
   for(let i=0;i<12;i++)c.update(.05,1)
   assert.ok(c.hat>0 && c.hat<1)
+  assert.equal(onBlanket(c.branch),1)
   assert.equal(c.distance,start)
   for(let i=0;i<60;i++)c.update(.05,1)
   assert.equal(c.hat,0)
   assert.notEqual(c.distance,start)
+  c.branch.restore({trail:'loft',at:14.9})
+  assert.ok(onBlanket(c.branch)>0 && onBlanket(c.branch)<1)
+  c.branch.restore({trail:'loft',at:13})
+  assert.equal(onBlanket(c.branch),0)
+  c.branch.restore({trail:'orchid',at:15.8})
+  assert.equal(onBlanket(c.branch),0)
 })
 
 test('independent eyes and planted diagonal grips follow the curved wood through a freeze and a turn',()=>{

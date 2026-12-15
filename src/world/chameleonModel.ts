@@ -1,4 +1,4 @@
-import { blanket, hat } from './wizard.ts'
+import { blanket, hat, onBlanket } from './wizard.ts'
 import {
   CatmullRomCurve3, DoubleSide, Group, MathUtils, Mesh, Quaternion, ShaderMaterial, SphereGeometry,
   Vector3, type Raycaster,
@@ -140,7 +140,7 @@ function coil(){
 
 function paint(uniforms:Uniforms){
   return new ShaderMaterial({
-    side:DoubleSide,uniforms:{...uniforms,mood:{value:new Vector3()},cover:{value:0},stoneBlend:{value:0},famished:{value:false}},
+    side:DoubleSide,uniforms:{...uniforms,mood:{value:new Vector3()},cover:{value:0},stoneBlend:{value:0},famished:{value:false},robe:{value:0}},
     vertexShader:`
       attribute vec3 tint;
       attribute vec4 detail;
@@ -162,7 +162,7 @@ function paint(uniforms:Uniforms){
     fragmentShader:atmosphere+`
       uniform vec3 sun,mood;
       uniform bool famished;
-      uniform float mirrorSide,cover,stoneBlend;
+      uniform float mirrorSide,cover,stoneBlend,robe;
       varying vec3 base,p,n,local;
       varying float kind;
       void main(){
@@ -180,9 +180,9 @@ function paint(uniforms:Uniforms){
           vec2 q=local.xy+local.z*vec2(.47,.27);
           float fine=noise(q*164.);
           float grain=noise(q*29.);
+          float bar=smoothstep(.18,.44,sin(q.x*34.+2.*sin(q.y*10.)+grain*1.37));
           if(kind>7.5){
-            float stripe=sin(q.x*34.+2.*sin(q.y*10.)+grain*1.37);
-            c=mix(c,vec3(.027,.428,.39),smoothstep(.18,.44,stripe)*.79);
+            c=mix(c,vec3(.027,.428,.39),bar*.79);
             c=mix(c,vec3(1.,.77,.18),smoothstep(.72,.8,grain)*.93);
           }
           float pale=smoothstep(.5,.95,base.r);
@@ -195,9 +195,13 @@ function paint(uniforms:Uniforms){
           // Ochre bars and a saffron crest stay visible through every
           // mood and on every surface until a real meal breaks the lock.
           if(famished){
-            float bar=smoothstep(.18,.44,sin(q.x*34.+2.*sin(q.y*10.)+grain*1.37));
             c=mix(vec3(1.,.56,.065),vec3(.60,.145,.055),kind>7.5?bar:.36);
             c=c*(.73+.4*grain)+vec3(.17,.26,.21)*pale;
+          }else if(robe>0.){
+            // Keep his own bars underneath the blanket's blue and gold.
+            vec3 blue=mix(vec3(.12,.39,.99),vec3(.06,.14,.63),kind>7.5?bar:.18);
+            float gold=max(smoothstep(.55,.76,base.r),smoothstep(.71,.78,grain));
+            c=mix(c,mix(blue,vec3(1.,.86,.17),gold)*(.84+.32*grain),robe);
           }
           // Staggered pebble scales and a stippled highlight along the sunward edge.
           vec2 cell=q*43.;
@@ -369,6 +373,7 @@ export function chameleonModel(c:Chameleon,uniforms:Uniforms){
     tail.position.x-=.46
     material.uniforms.mood.value.set(c.camo,c.blush,c.embarrassment/155)
     material.uniforms.famished.value=c.famished
+    material.uniforms.robe.value=onBlanket(c.branch)
     material.uniforms.cover.value=c.cover
     material.uniforms.stoneBlend.value=c.stoneBlend
     inverse.copy(c.gaze).invert()

@@ -11,7 +11,7 @@ const pulse=(t:number,a:number,b:number,c:number,d:number)=>smooth(t,a,b)*(1-smo
 const reach=1.38
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 type Motion='jump'|'return'|'dive'|'rise'|'glide'|'bury'|'emerge'
-type Leg={kind:Motion,from:Vector3,to:Vector3,duration:number}
+type Leg={kind:Motion,from:Vector3,to:Vector3,duration:number,track?:ReturnType<Shore['swimTrack']>}
 type Save=NonNullable<Snapshot['gus']>
 type Reaction=-1|0|1
 
@@ -62,6 +62,7 @@ export class Bullfrog {
   pitch=0
   turn=0
   kick=0
+  sweep=0
   sprawl=0
   planted=0
   tread=0
@@ -253,9 +254,9 @@ export class Bullfrog {
     }
   }
 
-  private addLeg(kind:Motion,from:Vector3,to:Vector3,duration:number){
+  private addLeg(kind:Motion,from:Vector3,to:Vector3,duration:number,track?:Leg['track']){
     if(!this.legs.length)this.motionTime=0
-    this.legs.push({kind,from,to,duration})
+    this.legs.push({kind,from,to,duration,track})
   }
   private depart(){
     const {point,entry,node,site}=this.rest
@@ -297,10 +298,14 @@ export class Bullfrog {
       const a=this.shore.route(from,mid),b=this.shore.route(mid,to.node)
       if(a?.length===2 && b?.length===2)path.splice(1,0,mid)
     }
+    // Keep the route's travel time (including a little time per turn)
+    // so a pursuit still gets the same window to catch up.
+    let duration=0
     for(let i=1;i<path.length;i++){
       const distance=path[i-1].distanceTo(path[i])
-      if(distance>.001)this.addLeg('glide',path[i-1],path[i],.2+distance/(this.startled?3.9:2.8))
+      if(distance>.001)duration+=.2+distance/(this.startled?3.9:2.8)
     }
+    if(duration)this.addLeg('glide',from,to.node,duration,this.shore.swimTrack(path))
     this.startled=false
     if(to.site==='mud')this.addLeg('bury',to.node,to.point,1.28)
     else{
@@ -309,18 +314,12 @@ export class Bullfrog {
     }
   }
   private travel(dt:number,evening:boolean){
-    const {from,to,kind,duration}=this.legs[0]
+    const {from,to,kind,duration,track}=this.legs[0]
     this.motionTime+=dt
     const t=Math.min(1,this.motionTime/duration)
     const d=this.direction.subVectors(to,from)
     const jump=kind==='jump' || kind==='return'
-    const gliding=kind==='glide'
     const oldY=this.position.y
-    let facing=this.yaw
-    if(jump || gliding)facing=Math.atan2(d.x,d.z)
-    if(this.legs.length===1 && (kind==='return'||kind==='rise'||kind==='bury'))
-      facing+=angle(this.restingYaw-facing)*smooth(t,.54,.93)
-    this.yaw+=angle(facing-this.yaw)*(1-Math.exp(-dt*15))
     this.turn*=Math.exp(-dt*9)
     this.blink=pulse(this.time-this.nextBlink,0,.08,.13,.32)
     this.throat=this.voice
@@ -328,7 +327,7 @@ export class Bullfrog {
       kind==='rise' && this.destination.site==='pool'?smooth(t,.56,1):0
     this.planted=kind==='jump'?1-smooth(t,0,.16):kind==='return'?smooth(t,.87,1):0
     this.squat=0
-    this.pitch=0
+    this.sweep=0
     if(jump){
       const u=smooth(t,.16,.87)
       if(kind==='jump')leap(this.position,from,to,u)
@@ -337,14 +336,37 @@ export class Bullfrog {
       this.squat=pulse(t,0,.1,.14,.26)+pulse(t,.77,.87,.89,1)*.64
       this.kick=pulse(u,0,.26,.63,1)
     }else{
-      const u=smooth(t,0,1)
-      this.position.lerpVectors(from,to,u)
-      const stroke=pulse(t,0,.19,.76,1)
-      this.pitch=-Math.atan2(d.y,Math.max(.55,Math.hypot(d.x,d.z)))*stroke
-      this.kick=(.55-.45*Math.cos(this.motionTime*7.5))*stroke
+      // Both feet push together, trail behind the body through the
+      // glide, then fold slowly. A bend does not restart the kick.
+      const beats=track?Math.max(1,Math.round(duration/1.06)):1
+      const phase=t*beats%1
+      this.kick=pulse(phase,.035,.34,.59,1)
+      this.sweep=pulse(phase,0,.2,.22,.49)
+      if(track){
+        // Integrate the surge from each kick. Keep forward speed positive
+        // through recovery and look slightly ahead to lead with the nose.
+        const cycle=2*Math.PI*phase
+        const u=t+(.46*(1-Math.cos(cycle))-.27*Math.sin(cycle))/(2*Math.PI*beats)
+        track.getPoint(u,this.position)
+        track.getPoint(Math.min(1,u+.56/track.getLength()),d)
+        d.sub(this.position).normalize()
+        const pitch=-Math.asin(MathUtils.clamp(d.y,-.83,.83))
+        this.pitch=MathUtils.damp(this.pitch,pitch-.042*this.kick,8,dt)
+      }else{
+        this.position.lerpVectors(from,to,smooth(t,0,1))
+        const tilt=kind==='dive'?.91:kind==='rise'?-.72:kind==='bury'?.48:-.54
+        const rest=kind==='rise' && this.destination.site==='pool'?-.112:0
+        const pitch=tilt*pulse(t,0,.29,.63,1)+rest*smooth(t,.7,1)
+        this.pitch=MathUtils.damp(this.pitch,pitch,12,dt)
+      }
       if(kind==='bury')this.dust=smooth(t,.47,1)
       if(kind==='emerge')this.dust=1-smooth(t,.06,.58)
     }
+    let facing=this.yaw
+    if((jump || track) && Math.hypot(d.x,d.z)>.01)facing=Math.atan2(d.x,d.z)
+    if(this.legs.length===1 && (kind==='return'||kind==='rise'||kind==='bury'))
+      facing+=angle(this.restingYaw-facing)*smooth(t,.14,.8)
+    this.yaw+=angle(facing-this.yaw)*(1-Math.exp(-dt*(track?7:15)))
     if((oldY<0)!==(this.position.y<0))this.ripple(this.position,.17,oldY>=0)
     if((kind==='dive' && t<=dt/duration) || (kind==='rise' && t>=1))this.ripple(this.position,.095)
     if(t<1)return
@@ -390,13 +412,14 @@ export class Bullfrog {
     this.position.copy(this.rest.point)
     this.yaw=this.restingYaw
     this.pitch=float?-.112+.016*Math.sin(t*2):0
-    this.kick=this.squat=this.jaw=this.eyes=this.extension=0
+    this.kick=this.sweep=this.squat=this.jaw=this.eyes=this.extension=0
     this.breath=Math.sin(t*3.2)*.5+.5
     this.throat=this.voice
     this.dust=this.site==='mud'?Math.max(0,this.dust-dt*.62):0
     if(this.site==='mud'){this.blink=Math.max(.12,this.blink);return}
     if(float){
-      this.position.y+=.016*Math.sin(t*2.1)+.014*Math.sin(t*3.6)+.26*this.throat
+      // The vocal sac expands under the jaw without lifting his whole body.
+      this.position.y+=.012*Math.sin(t*2.1)+.008*Math.sin(t*3.6)
       this.position.x+=.053*Math.sin(t*.8)
     }
     let gaze=this.glance

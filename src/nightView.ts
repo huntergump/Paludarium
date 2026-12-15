@@ -46,7 +46,7 @@ export function nightView(garden:NightGarden,ui:ReturnType<typeof controls>){
       if(home){focus.copy(door);focus.y+=.84;return 5.35}
       focus.copy(p.position)
       if(p.inside){focus.y+=.58;return 5.35}
-      if(p.target>=0){
+      if(ui.closeUp && p.target>=0){
         const prey=crickets[p.target].position
         const gap=p.position.distanceTo(prey)
         focus.lerp(prey,.45)
@@ -61,7 +61,7 @@ export function nightView(garden:NightGarden,ui:ReturnType<typeof controls>){
       'Stick together until the trail goes cold.':'The case is still open.'):'The case file is empty. The rumours aren’t.')
     ui.readMeters(c.hunger,'Murder mystery alertness',c.alertness)
     focus.copy(c.position)
-    if(c.chatter){
+    if(ui.closeUp && c.chatter){
       const friend=crickets.find(b=>b!==c && b.alive && b.chatter && b.position.distanceTo(c.position)<3.7)
       if(friend){
         focus.lerp(friend.position,.5)

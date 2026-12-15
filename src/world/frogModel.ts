@@ -301,7 +301,7 @@ function leg(parent:Group,material:ShaderMaterial,s:number,hind:boolean){
   let bank:Vector3|undefined,bankYaw=0,weight=0
   let contact:ReturnType<typeof footing>|undefined
   return (frog:Bullfrog)=>{
-    const {kick:k,squat:crouch,planted}=frog
+    const {kick:k,squat:crouch,planted,sweep}=frog
     const sprawl=hind?frog.hindSpread(s):frog.sprawl
     const stroke=s*frog.tread
     let yaw=heading,pitch=.068+k*.42
@@ -310,6 +310,15 @@ function leg(parent:Group,material:ShaderMaterial,s:number,hind:boolean){
       bend.set(s*(.592+.158*k),-.185-.027*k+crouch*.06,.026-1.02*k)
       end.set(s*(.52+.075*k),-.344-.028*k+.072*crouch,-.73-.855*k)
       yaw+=s*1.94*k
+      if(frog.motion==='glide' || frog.motion==='rise' || frog.motion==='dive'){
+        // Fan the webs out for the push, then bring the ankles together
+        // and streamline the extended legs. Mirror the same stroke on both sides.
+        bend.x+=s*(.12*sweep-.25*k)
+        end.x+=s*(.37*sweep-.31*k)
+        end.y+=.18*k
+        yaw+=s*(.33*sweep+.15*k)
+        pitch+=.39*sweep-.4*k
+      }
       // At the surface the knees open out and the webbed feet trail aft.
       bend.lerp(target.set(s*(.958+.024*stroke),-.177,-.345+.047*stroke),sprawl)
       end.lerp(target.set(s*(1.215+.059*stroke),-.592+.061*stroke,-.985+.05*stroke),sprawl)
@@ -321,6 +330,13 @@ function leg(parent:Group,material:ShaderMaterial,s:number,hind:boolean){
       bend.set(s*.605,-.228+crouch*.068,.141-reach*.39)
       end.set(s*.472,-.384+crouch*.075-k*.092,.538-reach*.71)
       yaw+=s*reach*1.45
+      if(frog.motion==='glide' || frog.motion==='rise' || frog.motion==='dive'){
+        // Fold the forearms back against his sides while coasting.
+        bend.x-=s*.075*k
+        end.z-=.45*k
+        end.y+=.28*k
+        yaw+=s*1.53*k
+      }
       bend.lerp(target.set(s*.697,-.18,.178),sprawl)
       end.lerp(target.set(s*(.755-.022*stroke),-.374-.037*stroke,.496+.035*stroke),sprawl)
       yaw+=(s*(.93-.09*stroke)-yaw)*sprawl

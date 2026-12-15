@@ -122,8 +122,6 @@ export function perchChallenge(c:Chameleon,ui:ReturnType<typeof controls>){
       zoom=MathUtils.clamp(Math.min(21*(w-(narrow?0:325))/h/(Math.abs(target.x-c.position.x)+4),
         20/(Math.abs(target.y-c.position.y)+3.6)),1,zoom)
     }
-    if(narrow)focus.y-=4.2/zoom
-    else if(c.challenge>=0 || w<1120)focus.x-=315/h*11.3/zoom
     return zoom
   }
   function update(camera:Camera,w:number,h:number){
