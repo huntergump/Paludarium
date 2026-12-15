@@ -38,6 +38,8 @@ Consider letting several people care for the same habitat from separate accounts
 
 ## Explore
 
+- Select the **ⓘ** button in the top right for **Games & rivalries**. Read about the residents’ games and secret deals, then select **Daily standings** to see the scores. Press **Esc** or click outside the guide to return to the habitat.
+
 - Press **0** to follow Pumpkin. **View home** on her card shows the hollow gourd on the west bluff. Press **C** to follow a cricket and repeat to cycle through the colony. Both views also appear under **Settings → Camera**.
 - Press **9** to follow a dragonfly. Press it again to switch. The **Air recon** and **Air guard** buttons on each crab’s card jump straight to their recruits.
 - In **Settings → World**, switch on **Quieter speech bubbles** to keep reactions, promotions and milestones visible while browsing. Zoom to 3× for the usual chatter.

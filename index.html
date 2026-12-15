@@ -79,6 +79,12 @@
             <span>Sign in</span>
           </button>
           <div id="user-button" class="round" hidden></div>
+          <button type="button" class="round" id="info" aria-label="Games and rivalries" aria-haspopup="dialog" aria-controls="habitat-guide" title="Games and rivalries">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.25"/><path d="M10.75 11H12v5.5m-1.5 0h3"/>
+              <circle cx="12" cy="7.7" r="1.15" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
           <button type="button" class="round" id="sound" aria-label="Mute sound" aria-pressed="true" title="Mute sound (M)">
             <svg viewBox="0 0 24 24">
               <path d="M11 4 5.7 8.6H2.8v6.8h2.9L11 20z"/>
@@ -186,43 +192,100 @@
           <label class="row pause">Pause scene<input type="checkbox" role="switch" id="pause" /></label>
         </section>
       </header>
+      <dialog id="habitat-guide" aria-labelledby="guide-title">
+        <div class="guide-heading">
+          <h2 id="guide-title">Games &amp; rivalries</h2>
+          <button type="button" id="close-guide" aria-label="Close guide" autofocus>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="stories" tabindex="0" role="region" aria-label="Habitat stories">
+          <section>
+            <svg viewBox="0 0 32 30" aria-hidden="true" style="color:#d5b1ff"><use href="#octa-drawing"/></svg>
+            <h3>Octa’s sneak attacks</h3>
+            <p>Octa sneaks up on Grandpa Gus and sometimes risks poking Gandalf. Each unseen poke adds to her streak. If her target spots her, it’s back to zero.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#ffada2"><use href="#shrimp-drawing"/></svg>
+            <h3>The shrimp deal</h3>
+            <p>Octa gives a captured shrimp one day to make Gus so cranky he hides in the mud. If the shrimp lands the final poke, it’s off her menu for life.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#a1e2ff"><use href="#fly-drawing"/></svg>
+            <h3>The fly race</h3>
+            <p>Who catches more flies before midnight, Gandalf the chameleon or Gus the bullfrog? Gus insists he couldn’t care less. He’s keeping count.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#b6e896"><use href="#gandalf-drawing"/></svg>
+            <h3>Gandalf’s disappearing act</h3>
+            <p>Gandalf tries to beat his longest stretch unseen. Hunger draws him out of cover, and one embarrassed blush can give him away.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#ffca75"><use href="#crab-drawing"/></svg>
+            <h3>Spy vs. Spy</h3>
+            <p>Vampire crabs Vlad and Carmilla raid each other’s bases. Stolen shells only score once carried home. A tag or trap makes the thief drop the loot and retreat.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#84e1cf"><use href="#dragonfly-drawing"/></svg>
+            <h3>The spy crews</h3>
+            <p>Shrimp patrol the water and dragonflies cover the air. Both crabs recruit scouts to map enemy bases and guards to tag thieves. Either can free a caged crab.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#f4acd3"><use href="#shell-drawing"/></svg>
+            <h3>Shell fashion</h3>
+            <p>Five hermit crabs try on shells to win compliments for today’s favourite colours. The most confident crab at midnight wins. Octa buries discarded shells.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#ff9d64"><use href="#pumpkin-drawing"/></svg>
+            <h3>The cricket mystery</h3>
+            <p>Pumpkin the tarantula eats greens in public. At night she hunts lone crickets when no one’s watching. The survivors swap theories and stick together.</p>
+          </section>
+        </div>
+        <div class="guide-footer">
+          <p>Right-click or long-press <strong>Octa</strong> to play hide &amp; seek or hide a food jar. Choose <strong>Gandalf</strong> to challenge him to reach a perch unseen.</p>
+          <button type="button" id="guide-standings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+            Daily standings
+          </button>
+        </div>
+      </dialog>
       <aside id="inspection" hidden aria-labelledby="resident-name">
         <div class="identity">
           <svg id="gus-icon" viewBox="0 0 32 28" aria-hidden="true">
                 <path d="M5 13Q2 5 9 5Q12 5 13 8H19Q20 5 23 5Q30 5 27 13C35 20 23 24 16 24S-3 20 5 13Z"/>
                 <path d="M7 10L11 11M25 10L21 11M7 19Q16 15 25 19M14 14h.2M18 14h.2"/>
               </svg>
-          <svg id="octa-icon" viewBox="0 0 32 30" aria-hidden="true" hidden>
+          <svg id="octa-icon" viewBox="0 0 32 30" aria-hidden="true" hidden><g id="octa-drawing">
             <path d="M10 16C6 9 9 2 16 2S26 9 22 16Q25 21 29 17M10 16Q7 21 3 17M12 17Q8 29 3 23M20 17Q24 29 29 23M15 18Q16 26 11 27M17 18Q16 26 21 27"/>
             <path d="M12 11h1.5m5 0H20M14 14q2 2 4 0"/>
-          </svg>
+          </g></svg>
           <svg id="crab-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="crab-drawing">
             <path d="M8 14Q18 10 28 14C28 26 8 26 8 14ZM8 15Q-1 12 4 4L6 9L11 6Q13 10 8 13M28 15Q37 12 32 4L30 9L25 6Q23 10 28 13M9 17L5 16L2 20M11 20L6 21L5 25M27 17L31 16L34 20M25 20L30 21L31 25M14 12V10M22 12V10"/>
             <circle cx="14" cy="8" r="1.6"/><circle cx="22" cy="8" r="1.6"/>
           </g></svg>
-          <svg id="gandalf-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+          <svg id="gandalf-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="gandalf-drawing">
             <path d="M10 17Q17 5 23 10L21 4Q31 5 35 16Q32 19 25 18L21 21H12a6 6 0 1 1 0-6 4 4 0 1 1-5 0M17 15l-3 5 3 4m9-7-4 4 3 3M12 25h19"/>
             <circle cx="28" cy="12" r="3"/><path d="M28 12h.1"/>
-          </svg>
-          <svg id="pumpkin-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+          </g></svg>
+          <svg id="pumpkin-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="pumpkin-drawing">
             <path d="M16 6q-12-4-14 10t15 11q16 3 17-11T19 6M18 5q-2-3 3-4M15 6C7 8 6 25 16 27M21 6c8 3 10 18-1 21"/>
             <circle cx="15" cy="17" r="1.5"/><circle cx="21" cy="17" r="1.5"/>
-          </svg>
+          </g></svg>
           <svg id="cricket-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
             <path d="M3 21l20-9c8-3 11 7 4 8L3 21Zm20-8Q25 3 34 5m-9 7Q32 6 35 10M18 18 12 8 5 26h6m7-9-3 10h4m5-7 3 6h4"/>
             <circle cx="26" cy="15" r="1"/>
           </svg>
-          <svg id="dragonfly-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+          <svg id="dragonfly-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="dragonfly-drawing">
             <g fill="currentColor" stroke="currentColor" stroke-linejoin="round">
               <path fill-opacity=".28" d="M17 9C-5-6-3 10 17 10C-4 12 0 24 17 12M19 9C41-6 39 10 19 10C40 12 36 24 19 12"/>
               <circle cx="16.5" cy="4" r="1.8"/><circle cx="19.5" cy="4" r="1.8"/>
               <path d="M18 28Q15 5 18 5Q21 5 18 28"/>
             </g>
-          </svg>
-          <svg id="shrimp-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+          </g></svg>
+          <svg id="shrimp-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="shrimp-drawing">
             <path d="M32 10Q11 1 6 11Q2 17 10 23L6 27L18 26L14 21Q7 14 17 15Q30 19 32 10ZM16 7L15 15M9 9L12 16M5 14L10 17M7 20L11 19M17 16L19 20M21 16L24 20M25 16L29 19M29 9Q23 1 13 3"/>
             <circle cx="26" cy="11.6" r="1"/>
-          </svg>
+          </g></svg>
           <svg id="shell-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="shell-drawing">
             <path d="M5 22C-1 12 5 3 14 3c8 0 12 6 12 14l-6 6H6c-4 0-5 3-2 4h25c4 0 5-3 4-6l-4-5-3 1M18 24c-8-1-14-8-10-14 4-5 12-3 12 3s-9 6-8 1c0-2 3-2 3 0M29 16l-1-5m3 6 3-5"/>
           </g></svg>

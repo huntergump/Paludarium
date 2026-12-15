@@ -109,7 +109,7 @@ h1 img { width: 1.4em; height: 1.4em; filter: drop-shadow(0 1px 7px #061b18a0) }
   stroke-width: 1.75;
   fill: none;
 }
-.round, .lighting, #panel, #journal, #inspection, #notice {
+.round, .lighting, #panel, #journal, #habitat-guide, #inspection, #notice {
   background: var(--glass);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
@@ -257,9 +257,16 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
 @media (max-width: 389px) {
   .lighting button { flex-direction: column; gap: 2px; height: 46px; min-width: 17vw; font-size: 11px }
 }
-@media (max-width: 359px) {
-  .brand { font-size: 19px; --wordmark: 0px }
+@media (max-width: 410px) {
+  .brand { --wordmark: 0px; font-size: 20px }
   main h1 img { display: none }
+}
+@media (max-width: 365px) {
+  .brand { font-size: 19px }
+  .tools { gap: 3px }
+  .round, #sign-in { width: 33px; height: 33px }
+}
+@media (max-width: 359px) {
   .lighting button { padding: 0 7px; gap: 4px }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
@@ -271,6 +278,50 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
 .views { gap: 8px; margin-bottom: 11px }
 .views button { border: var(--fine-line); height: 69px; gap: 6px; border-radius: 15px; flex-direction: column }
 #panel [aria-pressed=true], #journal [aria-pressed=true] { color: #16362a; background-color: #fffdf2 }
+#habitat-guide {
+  color: inherit; padding: 0; border-radius: 24px;
+  width: min(848px, 100% - 2 * var(--x)); max-height: calc(100dvh - 2 * var(--y));
+  background: #092420f7; box-shadow: 0 18px 70px #03151070;
+}
+#habitat-guide[open] { display: flex; flex-direction: column }
+#habitat-guide::backdrop { background: #02161366 }
+.guide-heading, .guide-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 20px; padding: 18px 28px; flex: none;
+}
+.guide-heading { border-bottom: var(--fine-line) }
+.guide-heading h2 { font-size: 29px }
+#close-guide { width: 36px; height: 36px; margin-right: -8px; flex: none }
+#close-guide svg { width: 18px }
+.stories {
+  display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 32px;
+  padding-inline: 28px; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #829386 transparent;
+}
+.stories:focus-visible { outline: 2px solid #bce5bf; outline-offset: -3px }
+.stories section { position: relative; padding: 17px 0 17px 47px }
+.stories section:nth-child(n+3) { border-top: 1px solid #ffffff21 }
+.stories svg { position: absolute; top: 15px; left: 0; width: 34px; height: 30px; stroke-width: 1.9 }
+.stories h3 { font-size: 15px; margin: 0 0 5px }
+.stories p, .guide-footer p { margin: 0; color: #d3e3da; font-size: 13.5px; line-height: 1.55; font-weight: 500 }
+.guide-footer { border-top: var(--fine-line); background: #06181470; gap: 30px }
+.guide-footer strong { color: #fffdf2 }
+#guide-standings { flex: none; gap: 8px; padding: 11px 17px; background: #fffdf2; color: #162921 }
+#guide-standings svg { width: 18px; height: 18px }
+#guide-standings:hover { background: #bce5bf }
+@media (max-width: 720px) {
+  .guide-heading, .guide-footer { padding: 12px 19px }
+  .guide-heading h2 { font-size: 23px }
+  .stories { grid-template-columns: 1fr; padding-inline: 19px }
+  .stories section + section { border-top: 1px solid #ffffff21 }
+  .guide-footer { flex-direction: column; gap: 12px }
+  .guide-footer p { font-size: 12.5px }
+}
+@media (max-height: 500px) {
+  #habitat-guide[open] { display: block; overflow-y: auto }
+  .guide-heading { position: sticky; top: 0; z-index: 1; background: #092420 }
+  .stories { overflow: visible }
+}
 #journal {
   position: absolute; top: calc(100% + 35px); left: 0; pointer-events: auto;
   width: min(362px, 100%); max-height: calc(100dvh - 2 * var(--y) - 90px);
@@ -299,7 +350,8 @@ main p { color: #d2dcd4; line-height: 1.6; font-size: 13px; font-weight: 500; ma
 #quests dt { color: #d1e3db }
 #quests dd { margin: 0; text-align: right }
 #contract-note { font-size: 11px; margin: 6px 0 0; color: #afd9c9 }
-main:has(#journal:not([hidden])) #inspection { visibility: hidden }
+/* Individual map markers set their own SVG visibility. Fade the whole card. */
+main:has(#journal:not([hidden]), #habitat-guide[open]) #inspection { visibility: hidden; opacity: 0 }
 @media(max-width: 1310px) and (max-height: 810px) {
   main:has(#journal:not([hidden])) .lighting { visibility: hidden }
 }
@@ -328,7 +380,7 @@ main:has(#journal:not([hidden])) #inspection { visibility: hidden }
   .segments button,.views button { font-size: 12px }
 }
 
-main:has(#jar-setup:not([hidden])) :is(.lighting,#inspection,#settings) { display: none }
+main:has(#jar-setup:not([hidden])) :is(.lighting,#inspection,#settings,#info) { display: none }
 main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 #jar-setup { position: fixed; inset: 0; pointer-events: none }
 #jar-instructions, #jar-picker {

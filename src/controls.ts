@@ -24,6 +24,7 @@ export function controls(clock:HabitatClock) {
   const get = <T extends HTMLElement>(selector:string) => document.querySelector<T>(selector)!
   const panel = get('#panel')
   const journal=get('#journal'),clockButton=get('#habitat-clock')
+  const guide=get<HTMLDialogElement>('#habitat-guide')
   const settings = get('#settings')
   const expand = get('#expand')
   const motion = get<HTMLInputElement>('#motion')
@@ -258,6 +259,23 @@ export function controls(clock:HabitatClock) {
     wake()
   }
   const closeJournal=()=>{showJournal(false);clockButton.focus()}
+  get('#info').onclick=()=>{
+    toggle(false)
+    showJournal(false)
+    guide.showModal()
+    get('#habitat-guide .stories').scrollTop=0
+  }
+  get('#close-guide').onclick=()=>guide.close()
+  get('#guide-standings').onclick=()=>{
+    guide.close()
+    showJournal(true)
+  }
+  guide.onclick=e=>{
+    if(e.target!==guide)return
+    const {left,right,top,bottom}=guide.getBoundingClientRect()
+    if(e.clientX<left || e.clientX>right || e.clientY<top || e.clientY>bottom)guide.close()
+  }
+  guide.onclose=wake
   clockButton.onclick=()=>showJournal(journal.hidden)
   get('#close-journal').onclick=closeJournal
   settings.onclick = () => toggle(panel.hidden)
@@ -271,7 +289,7 @@ export function controls(clock:HabitatClock) {
     clearTimeout(idle)
     if (document.fullscreenElement || camera==='ambient') {
       idle = window.setTimeout(()=>{
-        if (panel.hidden && journal.hidden) document.body.classList.add('quiet')
+        if (panel.hidden && journal.hidden && !guide.open) document.body.classList.add('quiet')
       },2700)
     }
   }
@@ -292,6 +310,7 @@ export function controls(clock:HabitatClock) {
   document.addEventListener('pointerdown',wake)
   document.addEventListener('focusin',wake)
   document.addEventListener('keydown', e=>{
+    if(guide.open)return
     if(e.target instanceof Element && e.target!==document.body){
       if(!e.target.closest('main') || e.target.closest('#user-button, input[type=text], textarea, [contenteditable]'))return
     }
