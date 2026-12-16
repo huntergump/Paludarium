@@ -67,8 +67,9 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     assert.equal((await put(cookie,2,{...state,gus:{...gus,...invalid}})).status,400)
   }
   const octa={spot:[1.7,-3.26,3.3],fun:45,hunger:17,meals:3,pokes:4,streak:2,best:3,
-    games:3,wins:1,spotted:1,cooldown:123,beds:[0,0,94]}
-  for(const invalid of [{fun:101},{streak:-1},{beds:[216]},{spot:[80,0,0]}]){
+    games:3,wins:1,spotted:1,cooldown:123,beds:[0,0,94],jar:{x:50,z:6.84,age:5,told:false}}
+  for(const invalid of [{fun:101},{streak:-1},{beds:[216]},{spot:[80,0,0]},
+    {jar:{...octa.jar,x:65}},{jar:{...octa.jar,age:-1}},{jar:{...octa.jar,eaten:true}}]){
     assert.equal((await put(cookie,2,{...state,gus,octa:{...octa,...invalid}})).status,400)
   }
   const gandalf={perch:8.57,left:true,hunger:14,embarrassment:61,unseen:3.15,best:54,leaf:0,
@@ -139,6 +140,8 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     fashion.hermits[1].site.edge=32
     const journal={day:3,start:[4,5],unseen:76.1,streak:3,buried:1,contract:{seed:49,deal:contract},
       last:{day:2,gus:2,gandalf:4,captures:[0,1],confidence:[91,73,91,66,72],unseen:29,streak:1,buried:2}}
+    journal.highlights=[[150,'deal',49],[410,'missing',4]]
+    journal.last.highlights=[[721,'salad',0]]
     journal.last.alibi='Gus'
     journal.last.missing=4
     const garden={serial:6,mode:'retreat',site:{edge:29,t:.42},goal:{edge:22,t:.704},
@@ -153,6 +156,8 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
       assert.equal((await put(cookie,6,{...full,garden:{...garden,...invalid}})).status,400)
     }
     for(const invalid of [{start:[-1,5]},{last:{...journal.last,day:3}},
+      {highlights:[[1440,'jar',0]]},{highlights:[[15,'invented',0]]},{highlights:[[10,'missing',0]]},
+      {highlights:Array(25).fill([10,'jar',0])},
       {last:{...journal.last,confidence:[102,80,66,77,68]}},{buried:-3}]){
       assert.equal((await put(cookie,6,{...full,journal:{...journal,...invalid}})).status,400)
     }

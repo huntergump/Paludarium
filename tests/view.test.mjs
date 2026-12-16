@@ -1,8 +1,78 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
-import { viewpoint } from '../src/world/view.ts'
+import { PerspectiveCamera, Vector3, Vector4 } from 'three'
+import { frameCamera, viewpoint } from '../src/world/view.ts'
+import { AmbientDirector } from '../src/world/ambient.ts'
+import { cropCamera } from '../src/world/cutaway.ts'
 import { placeBalloon } from '../src/dialogue.ts'
+
+test('a cropped follow pass aligns with the full image at any zoom, lens shift and turn',()=>{
+  const source=new PerspectiveCamera(60,1,.35,115),crop=source.clone()
+  for(const [w,h,zoom] of [[1440,900,1],[3440,1260,1],[1440,900,5],[412,900,2]]){
+    frameCamera(source,w,h,3,-2,.21,zoom,1)
+    const rect=new Vector4(32,105,275,230)
+    cropCamera(source,crop,rect,w,h)
+    for(const p of [new Vector3(6,0,2),new Vector3(2,-5,-1)]){
+      const a=p.clone().project(source),b=p.clone().project(crop)
+      assert.ok(Math.abs((a.x+1)*w-(b.x+1)*rect.z-2*rect.x)<1e-7)
+      assert.ok(Math.abs((a.y+1)*h-(b.y+1)*rect.w-2*rect.y)<1e-7)
+      assert.equal(a.z,b.z)
+    }
+  }
+})
+
+test('Ambient anticipates the last poke and stays on Gus through his dive',()=>{
+  const gus={position:new Vector3(6,0,1),crankiness:81}
+  const deal={state:'active',rest:18}
+  const octa={gus,accomplice:{deal}}
+  const director=new AmbientDirector({branch:{}},{lagoon:{octa,game:{pair:[]}}})
+  assert.equal(director.update(.1),undefined)
+  deal.rest=8
+  assert.ok(director.update(.1).equals(gus.position))
+  deal.state='retreat'
+  gus.position.set(12,-7,3)
+  assert.ok(director.update(.1).equals(gus.position))
+  octa.accomplice=undefined
+  assert.ok(director.update(2).equals(gus.position))
+  assert.equal(director.update(3),undefined)
+})
+
+test('Ambient eases into a prank, holds the reaction, respects pause and releases on a pan',t=>{
+  globalThis.document={querySelector:()=>({toggleAttribute(){}})}
+  t.after(()=>{delete globalThis.document})
+  const o={act:'stalk',gus:{position:new Vector3(24,0,0)}}
+  const director=new AmbientDirector({branch:{}},{lagoon:{octa:o,game:{pair:[]}}})
+  const ui={camera:'ambient',revision:1,crab:-1,paused:false,select(mode){this.camera=mode;this.revision++}}
+  const canvas={addEventListener(){}}
+  const view=viewpoint(canvas,ui,()=>{}, {},()=>{},director)
+  view.resize(1440,900)
+  let x=0
+  for(let i=0;i<200;i++){
+    view.update(.05)
+    const next=view.snapshot()
+    assert.ok(Math.abs(next.x-x)<=.181)
+    assert.equal(next.zoom,1)
+    x=next.x
+  }
+  assert.ok(x>23)
+  ui.paused=true
+  o.act='explore'
+  const still=view.snapshot()
+  for(let i=0;i<200;i++)view.update(.05)
+  assert.deepEqual(view.snapshot(),still)
+  ui.paused=false
+  for(let i=0;i<60;i++)view.update(.05)
+  assert.ok(view.snapshot().x>23)
+  for(let i=0;i<100;i++)view.update(.05)
+  assert.ok(view.snapshot().x<20)
+  canvas.onkeydown({key:'ArrowLeft'})
+  view.update(.05)
+  o.act='poke'
+  const manual=view.snapshot()
+  for(let i=0;i<100;i++)view.update(.05)
+  assert.equal(manual.mode,'manual')
+  assert.deepEqual(view.snapshot(),manual)
+})
 
 test('comic balloons point inward near edges and never stack on top of another speaker',()=>{
   const first=placeBalloon(260,90,100,55,300,false,[])

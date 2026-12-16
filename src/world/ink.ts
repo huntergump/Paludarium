@@ -1,9 +1,10 @@
 import {
-  DepthTexture, DoubleSide, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry,
+  DepthTexture, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry,
   Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
 import { atmosphere, type Uniforms } from './space'
 import type { Scenery } from './scenery'
+import { cropCamera, obstruction } from './cutaway.ts'
 
 // Cache the solar depth pass. The leaves sway only a few centimetres,
 // so the shadows can be baked at their neutral pose.
@@ -217,7 +218,8 @@ export function painted(uniforms:Uniforms) {
 
 // Perspective-correct depth differences outline overlapping surfaces. Sampling
 // both sides of a pixel avoids outlining a continuous sloped surface.
-export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,uniforms:Uniforms) {
+export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,uniforms:Uniforms,land:Scenery) {
+  const crop=camera.clone(),projection=new Matrix4(),blocked=obstruction(renderer)
   const target=new WebGLRenderTarget(1,1,{depthTexture:new DepthTexture(1,1)})
   const pixel=new Vector2()
   const focus=new Vector4(0,0,0,0),projected=new Vector3()
@@ -279,6 +281,7 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
   function print(scene:Scene,following=false,crab?:Vector3,grounded=false){
     focus.w=0
     target.scissorTest=false
+    target.viewport.set(0,0,target.width,target.height)
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.setRenderTarget(null)
@@ -293,15 +296,29 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     original.copy(c)
     if(crab)c.set(crab.x,crab.y,crab.z,0)
     projected.set(c.x,c.y,c.z).applyMatrix4(camera.matrixWorldInverse)
-    const scale=-.5*h*camera.projectionMatrix.elements[5]/projected.z*(grounded?.52:crab?.37:1)
+    const depth=-projected.z,radius=grounded?.52:crab?.37:1
+    if(depth<=camera.near+radius){c.copy(original);return}
+    const scale=.5*h*camera.projectionMatrix.elements[5]/depth*radius
     projected.applyMatrix4(camera.projectionMatrix)
     const x=(1+projected.x)*.5,y=(1+projected.y)*.5,r=Math.ceil(scale*2.4)+10
+    const l=Math.max(0,Math.floor(x*w)-r),b=Math.max(0,Math.floor(y*h)-r)
+    const right=Math.min(w,Math.floor(x*w)+r),top=Math.min(h,Math.floor(y*h)+r)
+    if(right<=l || top<=b){c.copy(original);return}
+    renderer.setRenderTarget(target)
+    if(camera.zoom<1.1 && !blocked(camera,x,y,depth,radius)){
+      renderer.setRenderTarget(null)
+      c.copy(original)
+      return
+    }
     focus.set(x,y,w/scale,h/scale)
-    target.scissor.set(Math.floor(x*w)-r,Math.floor(y*h)-r,2*r,2*r)
+    target.scissor.set(l,b,right-l,top-b)
+    target.viewport.copy(target.scissor)
+    cropCamera(camera,crop,target.viewport,w,h)
+    land.clip(projection.multiplyMatrices(crop.projectionMatrix,crop.matrixWorldInverse))
     target.scissorTest=true
     c.w=grounded?3:crab?2:1
     renderer.setRenderTarget(target)
-    renderer.render(scene,camera)
+    renderer.render(scene,crop)
     c.copy(original)
     renderer.setRenderTarget(null)
     renderer.autoClear=false

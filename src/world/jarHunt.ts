@@ -41,6 +41,11 @@ export function pickSand(ray:Ray,reef:Reef){
 // Room for the body, lifted lid, discarded lid and reaching arm.
 // Overhangs above that space make good hiding places.
 const envelope=[[0,.52,0,.57],[0,1.2,0,.62],[0,1.87,0,.6],[.98,1.86,-.33,.57],[1.18,.7,-.34,.57]]
+export function clearOfJar(p:Vector3,r:number,base:Vector3){
+  const dx=p.x-base.x,dz=p.z-base.z
+  return Math.hypot(dx,dz)>=r+.57 && Math.hypot(dx-1.22,dz+.34)>=r+.5
+}
+
 export function planJar(reef:Reef,from:Vector3,stones:ReturnType<typeof pebbles>,gus:Vector3,x:number,z:number){
   if(!Number.isFinite(x+z) || x<bounds.left+2 || x>bounds.right-2 || z<bounds.back+2 || z>bounds.front-.65)return
   const y=bed(x,z),base=V(x,y,z)
@@ -49,8 +54,7 @@ export function planJar(reef:Reef,from:Vector3,stones:ReturnType<typeof pebbles>
   if(center.distanceTo(from)<1.85 || center.distanceTo(gus)<1.62 ||
     Math.hypot(x-burrow[0],z-burrow[1])<1.22 || reef.nav.space.obstacle(visit,.52))return
   for(const {mesh,r} of stones.stones){
-    const p=mesh.position
-    if(Math.hypot(p.x-x,p.z-z)<r+.57 || Math.hypot(p.x-x-1.22,p.z-z+.34)<r+.5)return
+    if(!clearOfJar(mesh.position,r,base))return
   }
   const eye=V(x-.42,-3,23)
   const lid=V(x,y+rim,z)

@@ -155,8 +155,7 @@ export class Chameleon {
     this.branch.restore({trail,at:perch})
     this.sign=left?-1:1
     this.turn=left?Math.PI:0
-    this.hunger.value=hunger
-    this.hunger.advance(Math.min(60,elapsed))
+    this.hunger.resume(hunger,elapsed)
     this.lastGus=this.gus.today
     this.milestone=Math.floor(this.unseen/30)*30+30
     this.tuck=this.leaf?1:0

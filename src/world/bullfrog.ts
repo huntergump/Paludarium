@@ -187,14 +187,14 @@ export class Bullfrog {
     this.today=saved.today
     this.crankiness=saved.crankiness??Math.min(100,(saved.temper??0)*40)
     this.quiet=saved.quiet??0
-    this.hunger.value=saved.hunger??25
+    this.hunger.resume(saved.hunger??25,elapsed)
     if(this.site==='mud' && elapsed>=this.crankiness/2.5){
       const buried=this.crankiness/2.5
-      this.metabolism(buried)
+      this.settle(buried)
       elapsed-=buried
       this.destination=this.rest=shore.water(this.rest.point.x,this.rest.point.z)!
     }
-    this.metabolism(elapsed)
+    this.settle(elapsed)
     // A return visit picks up today's mood without replaying missed calls.
     this.reaction=this.pendingCroak=0
     this.callTime=Infinity
@@ -202,8 +202,7 @@ export class Bullfrog {
     this.pose(0)
   }
 
-  private metabolism(dt:number){
-    this.hunger.advance(dt)
+  private settle(dt:number){
     const alone=Math.max(0,dt-this.quiet)
     this.quiet=Math.max(0,this.quiet-dt)
     if(this.site==='mud' && !this.motion){
@@ -558,7 +557,8 @@ export class Bullfrog {
     this.strikeTime+=dt
     this.callTime+=dt
     const before=this.crankiness
-    this.metabolism(dt)
+    this.hunger.advance(dt)
+    this.settle(dt)
     this.moodChanged(before)
     // Let an active call or swallow finish before responding.
     if(this.pendingCroak && !this.hunting && !this.calling)this.croak(this.pendingCroak)

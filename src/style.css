@@ -344,6 +344,19 @@ main:has(#journal:not([hidden]), #habitat-guide[open]) #follow-marker { visibili
 #close-journal { width: 34px; height: 34px; margin-right: -7px }
 #close-journal svg { width: 18px }
 #journal .segments { margin: 9px 0 1px }
+#journal-content { display: flex; gap: 18px; border-bottom: var(--fine-line); margin-top: 5px }
+#journal-content button { padding: 8px 1px; font-size: 13px; color: #b1cbc4; border-radius: 0 }
+#journal-content button[aria-pressed=true] { color: #ffde91; background: none; box-shadow: inset 0 -2px currentColor }
+#highlights { margin: 0; padding: 0; list-style: none; line-height: 1.5 }
+#highlights li { padding: 12px 0 8px }
+#highlights li + li { border-top: 1px solid #ffffff1c }
+#highlights li[data-icon] { display: grid; grid-template-columns: 38px 29px 1fr; gap: 9px; align-items: center }
+#highlights time { color: #bad4ca; font-size: 12px }
+#highlights svg { width: 28px; height: 26px; color: #b6e896; stroke-width: 1.9 }
+#highlights [data-icon=octa] svg { color: #d5b1ff }
+#highlights [data-icon=shrimp] svg { color: #ffada2 }
+#highlights [data-icon=fly] svg { color: #a1e2ff }
+#highlights [data-icon=crab] svg, #highlights [data-icon=pumpkin] svg { color: #ffca75 }
 #results section { padding-top: 12px }
 #results section + section { margin-top: 11px; border-top: var(--fine-line) }
 #journal h3 { display: flex; align-items: center; gap: 9px; font-size: 14px; margin: 0 0 8px }

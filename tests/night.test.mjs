@@ -107,11 +107,18 @@ test('a saved pounce survives midnight or a pause but cannot cross an intervenin
 
 test('a witness arriving at the last moment stops the catch',()=>{
   const {n,p,a,gandalf}=lastSecond()
+  const before=a.alertness
   gandalf.position.copy(a.position).add(new Vector3(0,1,0))
   for(let i=0;i<10;i++)n.update(.05,1,23.9)
   assert.ok(a.alive && !n.missing)
   assert.equal(p.hunts,0)
   assert.notEqual(p.mode,'pounce')
+  assert.ok(p.bluff>2 && p.speech.visible && p.speed===0)
+  assert.ok(a.alertness>before && a.speech.text.includes('leaf'))
+  assert.equal(p.meals,0)
+  for(let i=0;i<60;i++)n.update(.05,1,23.9)
+  assert.equal(p.bluff,0)
+  assert.ok(a.alive)
 })
 
 test('an isolated loss raises alertness and leaves a vacancy for one whole intervening day',()=>{
@@ -122,8 +129,10 @@ test('an isolated loss raises alertness and leaves a vacancy for one whole inter
   assert.ok(!a.alive && n.missing.id===a.id && a.returnDay===3)
   assert.equal(n.crickets.filter(c=>c.alive).length,5)
   assert.ok(n.crickets.slice(1).every(c=>c.alertness>=90))
+  book.observe(1439)
   book.newDay(2)
   assert.equal(book.last.missing,a.id)
+  assert.deepEqual(book.last.highlights,[[1439,'missing',a.id]])
   const {n:copy}=household(15)
   copy.restore(n.snapshot())
   for(let i=0;i<1500;i++)copy.update(.05,2,1)

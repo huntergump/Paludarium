@@ -10,7 +10,8 @@ export function milestones(state:Snapshot){
     gandalf?.attempts,gandalf?.clears,octa?.games,octa?.wins,
     crabs?.map(c=>c.captures),garden?.hunts,garden?.serial,garden?.alibi,
     shrimp?.filter(s=>s.deal).map(s=>[s.seed,s.deal!.state,s.deal!.pokes]),
-    journal?.contract?.deal.state,
+    journal?.contract?.deal.state,journal?.highlights?.at(-1),
+    octa?.jar && [octa.jar.x,octa.jar.z,octa.jar.told],
   ])
 }
 

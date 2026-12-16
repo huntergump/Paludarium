@@ -11,6 +11,8 @@ import { Lagoon, sidelines } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
+import { AmbientDirector } from '../src/world/ambient.ts'
+import { viewpoint } from '../src/world/view.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
 import { habitatDay, snapshot } from '../src/save.ts'
 
@@ -21,6 +23,33 @@ const land=new LandMap(layout.trails,survey(layout),sight.field)
 const mean=xs=>xs.reduce((sum,x)=>sum+x,0)/xs.length
 const pct=(value,n)=>Math.round(1000*value/n)/10
 const dt=1/hz
+
+// Project the same events through both the free tour and the live director.
+// Only test framing here. A resident in frame may still be behind a leaf.
+function ambientReview(g,fashion){
+  const field={toggleAttribute(){}}
+  globalThis.document={querySelector:()=>field}
+  const views=[undefined,new AmbientDirector(g,fashion)].map(director=>{
+    const ui={camera:'ambient',revision:1,crab:-1,paused:false}
+    const view=viewpoint({addEventListener(){}},ui,()=>{}, {},()=>{},director)
+    view.resize(1440,900)
+    return view
+  })
+  delete globalThis.document
+  let shots={}
+  return {
+    step(){for(const view of views)view.update(dt)},
+    event(kind,p){
+      const hit=shots[kind]??={tour:0,directed:0,total:0}
+      hit.total++
+      views.forEach((view,i)=>{
+        const {x,y,z}=p.clone().project(view.camera)
+        if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))<1)hit[i?'directed':'tour']++
+      })
+    },
+    results(){const result=shots;shots={};return result},
+  }
+}
 function run(seed){
   const {flies,gus,o,stones}=make(seed)
   const g=new Chameleon(land,flies,gus,o,randomSource(seed+777))
@@ -36,6 +65,8 @@ function run(seed){
   const book=new Journal(fashion,g,1)
   const comment=sidelines(game,sight,gus,g)
   const p=garden.pumpkin
+  const review=ambientReview(g,fashion)
+  const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
   const records=()=>[gus.meals,g.meals,o.meals,o.pokes,...game.pair.map(c=>c.captures),...game.pair.map(c=>c.tags),
     ...game.pair.map(c=>c.sprung),p.hunts,...fashion.hermits.map(h=>h.changes)]
@@ -54,6 +85,8 @@ function run(seed){
       clock.update(dt)
       const {day,hour,isNight}=clock
       book.newDay(day)
+      const beforeV=vlad.captures,beforeC=carmilla.captures,pranks=o.pokes,alibi=p.alibi
+      const bluff=p.bluff,hat=g.hat,contract=o.accomplice?.deal,phase=contract?.state
       game.update(dt)
       const before=tags()
       lagoon.update(dt)
@@ -63,6 +96,7 @@ function run(seed){
       airTags+=tags()-after
       garden.update(dt,day,hour)
       fashion.update(dt,day)
+      review.step()
       stones.update(dt)
       flies.update(dt,clock.rain,isNight)
       g.newDay(day)
@@ -72,7 +106,15 @@ function run(seed){
       g.update(dt,day,isNight)
       if(!frogAiming && gus.hunting)frogAttempts++
       if(!climberAiming && g.hunting)climberAttempts++
-      book.observe()
+      book.observe(clock.minutes)
+      if(vlad.captures>beforeV)review.event('delivery',vlad.position)
+      if(carmilla.captures>beforeC)review.event('delivery',carmilla.position)
+      if(o.pokes>pranks)review.event('prank',o.position)
+      if(phase==='active' && contract.state==='retreat')review.event('finalPoke',gus.position)
+      if(contract?.state==='immune')review.event('immunity',gus.position)
+      if(hat<1 && g.hat===1)review.event('hat',g.position)
+      if(p.alibi!==alibi)review.event('lunch',p.position)
+      if(!bluff && p.bluff)review.event('bluff',p.position)
       comment(dt)
       if(i%hz!==0)continue
       const scores=game.pair[0].captures+game.pair[1].captures
@@ -127,7 +169,7 @@ function run(seed){
     // Cycles start at dawn. Keep the journal's midnight result separate.
     const lastScore=book.last && [book.last.gus,book.last.gandalf]
     console.log(JSON.stringify({seed,cycle,hz,frog,climber,frogAttempts,climberAttempts,lastScore,
-      octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,
+      octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
       meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
       meanSpeech:+(totals.talk/n).toFixed(2),quiet:+(totals.important/n).toFixed(2),peakBubbles,...percentages}))

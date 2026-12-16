@@ -10,7 +10,7 @@ import { den, doorstep, facing, nursery, type Mussels, type Reef, type Step, typ
 import { Speech } from './speech.ts'
 import { frogScale } from './shore.ts'
 import { FoodJar } from './foodJar.ts'
-import { JarHunt, planJar, type JarSite } from './jarHunt.ts'
+import { clearOfJar, JarHunt, planJar, type JarSite } from './jarHunt.ts'
 import type { ShellTrip } from './shellStash.ts'
 
 type Save=NonNullable<Snapshot['octa']>
@@ -127,6 +127,8 @@ export class Octopus {
     this.reef=reef
     this.gus=gus
     this.stones=stones
+    // Leave the confirmed patch usable even if a pebble rolls past later.
+    stones.clearance.free=(p,r)=>!this.vessel || clearOfJar(p,r,this.vessel.base)
     this.ripple=ripple
     this.random=random
   }
@@ -164,18 +166,19 @@ export class Octopus {
   }
 
   snapshot():Save{
+    const jar=this.vessel
     const exit=this.jar?this.walk:this.back
     const p=this.act==='hide'?this.returnNode:exit.at(-1)?.point??this.position
     return {spot:[p.x,p.y,p.z],hunger:this.hunger.value,fun:this.fun,meals:this.meals,
       streak:this.streak,best:this.best,pokes:this.pokes,spotted:this.spotted,games:this.games,wins:this.wins,
       cooldown:Math.max(0,this.nextPrank-this.time),
+      ...(jar && !jar.eaten && {jar:{x:jar.base.x,z:jar.base.z,age:Math.min(5,this.hidden?.age??0),told:!!this.jar}}),
       beds:this.reef.beds.map(b=>Math.ceil(b.regrow))}
   }
 
   restore(save:Save,elapsed:number){
     const {hunger,fun,meals,streak,best,pokes,spotted,wins,games}=save
-    this.hunger.value=hunger
-    this.hunger.advance(Math.min(180,elapsed))
+    this.hunger.resume(hunger,elapsed)
     Object.assign(this,{meals,streak,best,pokes,spotted,games,wins})
     this.fun=Math.max(0,fun-Math.min(180,elapsed)*.21)
     this.nextPrank=Math.max(8,save.cooldown-elapsed)
@@ -183,6 +186,20 @@ export class Octopus {
     const p=new Vector3(...save.spot)
     if(this.reef.nav.plan(p,doorstep))this.position.copy(p)
     else if(den.distanceTo(p)<.1)this.position.copy(doorstep)
+    const jar=save.jar
+    if(!jar)return
+    // She may have been bracing the glass at save time. In that case
+    // restart from open water rather than placing a jar inside her.
+    const start=this.position.clone()
+    if(!this.previewJar(jar.x,jar.z)){
+      this.position.copy(doorstep)
+      if(!this.previewJar(jar.x,jar.z)){
+        this.position.copy(start)
+        return
+      }
+    }
+    if(!this.hideJar(jar.told))this.preview=undefined
+    if(this.hidden)this.hidden.age=jar.age
   }
 
   private enjoy(amount:number){

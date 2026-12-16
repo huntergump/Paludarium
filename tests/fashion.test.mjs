@@ -34,6 +34,37 @@ function heard(f,h,colours){
   h.poll(f.seed,f.day)
 }
 
+test('highlights track transitions once, survive a reload and never replay at midnight',()=>{
+  const {f,o,game}=family()
+  const race={tally:2,today:1,unseen:9,hat:0}
+  const book=new Journal(f,race,1)
+  race.today=2
+  book.observe(80)
+  assert.equal(book.today().highlights,undefined)
+  race.today++
+  book.observe(102)
+  game.pair[1].captures++
+  o.pokes++
+  book.observe(210)
+  o.accomplice={seed:47,deal:{state:'active',pokes:1,rest:0,left:120}}
+  book.observe(310)
+  const copy=new Journal(f,race,1,structuredClone(book.snapshot()))
+  copy.observe(312)
+  o.accomplice.deal.state='immune'
+  o.accomplice=undefined
+  copy.observe(511)
+  copy.observe(580)
+  const rows=[[102,'gandalf',0],[210,'carmilla',0],[210,'boop',0],[310,'deal',47],[511,'immune',47]]
+  assert.deepEqual(copy.today().highlights,rows)
+  copy.newDay(3)
+  race.today=race.tally=0
+  copy.observe(0)
+  assert.equal(copy.today().highlights,undefined)
+  for(let i=0;i<30;i++){game.pair[0].captures++;copy.observe(i)}
+  assert.equal(copy.today().highlights.length,24)
+  assert.deepEqual(copy.last.highlights,rows)
+})
+
 test('midnight archives the last played day with daily captures, personal bests and a frozen deal',()=>{
   const {f,o,game}=family()
   const race={tally:3,today:5,unseen:93}

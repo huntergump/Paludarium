@@ -122,6 +122,7 @@ test('a day includes real land travel, renewable meals, litter removal, play and
   for(const key of ['fun','meals','streak','best','pokes','spotted'])assert.equal(copy[key],saved[key])
   assert.equal(copy.hunger.value,saved.hunger)
   copy.restore(saved,240)
+  assert.equal(copy.hunger.value,Math.min(100,saved.hunger+6000/465))
   assert.ok(copy.reef.beds.every(b=>!b.regrow))
 })
 
@@ -242,6 +243,40 @@ test('previewing a jar is reversible and rejects inaccessible or occupied sand',
   o.preview=undefined
   assert.equal(o.hideJar(),false)
   assert.deepEqual(o.snapshot(),start)
+})
+
+test('only confirmed, uneaten jars survive a reload and a hint never grants the meal',()=>{
+  const {o}=make(),{x,z}=coves.at(-1)
+  assert.ok(o.previewJar(x,z))
+  assert.equal(o.snapshot().jar,undefined)
+  assert.ok(o.hideJar(false))
+  for(let i=0;i<44;i++)o.update(.05,false)
+  const save=o.snapshot(),copy=make().o
+  assert.equal(o.stones.clearance.free(o.vessel.base,.4),false)
+  assert.ok(save.jar.age>2 && !save.jar.told)
+  copy.restore(save,600)
+  assert.ok(copy.secret && !copy.jar && copy.reef.nav.obstacle)
+  assert.deepEqual(copy.snapshot().jar,save.jar)
+  assert.equal(copy.stones.clearance.free(copy.vessel.base,.4),false)
+  assert.ok(copy.tellOcta())
+  const search=make().o
+  search.restore(copy.snapshot(),0)
+  assert.ok(search.jar && !search.secret && !search.jar.eaten)
+  for(let i=0;i<1800 && search.jar.time<4;i++)search.update(.05,false)
+  assert.ok(search.jar.time>=4)
+  const retry=make().o
+  retry.restore(search.snapshot(),0)
+  assert.equal(retry.meals,save.meals)
+  assert.ok(retry.jar && retry.jar.base.equals(o.vessel.base))
+  for(let i=0;i<1800 && !retry.jar.eaten;i++)retry.update(.05,false)
+  assert.ok(retry.jar.eaten)
+  assert.equal(retry.snapshot().jar,undefined)
+  const final=make().o
+  final.restore(retry.snapshot(),0)
+  assert.ok(!final.vessel && final.meals===save.meals+1)
+  const invalid=make().o
+  invalid.restore({...save,jar:{...save.jar,x:59}},0)
+  assert.ok(!invalid.vessel && !invalid.preview && !invalid.reef.nav.obstacle)
 })
 
 test('each hiding spot requires a search and an unobstructed view before opening',()=>{

@@ -27,10 +27,12 @@ export function pebbles(space:SwimSpace,sight:Sight,material:ShaderMaterial){
   })
   const axis=new Vector3()
   const next=new Vector3()
+  const clearance={free:(_p:Vector3,_radius:number)=>true}
   function allowed(id:number,p:Vector3,positions?:Vector3[]){
     const r=stones[id].r
     return p.x>bounds.left+r && p.x<bounds.right-r && p.z>bounds.back+r && p.z<bounds.front-r &&
-      !space.solid(p,r) && stones.every(({mesh,r:other},j)=>id===j || p.distanceTo(positions?.[j]??mesh.position)>r+other)
+      clearance.free(p,r) && !space.solid(p,r) &&
+      stones.every(({mesh,r:other},j)=>id===j || p.distanceTo(positions?.[j]??mesh.position)>r+other)
   }
   function snapshot():Snapshot['stones']{
     return stones.map(({mesh:{position:p,quaternion:q}})=>[p.x,p.z,q.x,q.y,q.z,q.w])
@@ -91,5 +93,5 @@ export function pebbles(space:SwimSpace,sight:Sight,material:ShaderMaterial){
       if(v.length()<.035)v.setScalar(0)
     })
   }
-  return {group,stones,push,pick,interact,update,snapshot,restore}
+  return {group,stones,push,pick,interact,update,snapshot,restore,clearance}
 }

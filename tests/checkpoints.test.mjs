@@ -30,6 +30,7 @@ test('captures, deals, disappearances, competitions and player changes bypass th
     s=>s.crabs[0].captures++,s=>s.clock.day++,s=>s.garden.hunts++,s=>s.garden.serial++,
     s=>s.shrimp[0].deal={state:'active',pokes:0},s=>s.camera.mode='manual',
     s=>s.clock.fixedHour=12,s=>s.settings.wildlife=75,
+    s=>s.octa={jar:{x:1,z:2,age:0,told:false}},s=>s.journal.highlights=[[720,'hat',0]],
   ]){
     const s=state(),policy=new Checkpoints(s,0)
     change(s)

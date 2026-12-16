@@ -140,13 +140,14 @@ export class Pumpkin extends Walker {
   night=-1
   hunts=0
   tries=0
+  bluff=0
   choice=0
   target=-1
   witness=''
   constructor(paths:CrabPaths){super(paths,pumpkinDoor,.157)}
   get inside(){return this.mode==='home'}
   get sneaking(){return ['prowl','stalk','pounce','retreat'].includes(this.mode)}
-  get status(){return actions[this.mode]}
+  get status(){return this.bluff?'Checking the produce':actions[this.mode]}
   tap(){this.speech.say(this.sneaking?'Sleepwalking.':'Strictly vegetarian.',{important:true})}
 }
 
@@ -162,6 +163,7 @@ export class NightGarden {
   private random:()=>number
   private serial=cricketCount
   private nextLook=0
+  private rustleNight=-1
   private gossip=6
   private story=0
   private lastCall=0
@@ -319,6 +321,19 @@ export class NightGarden {
     this.back()
     p.speech.say('Must have been the wind.',{tone:'quiet',important:true,delay:.45})
   }
+  private pretend(c:Cricket){
+    const p=this.pumpkin
+    if(p.bluff || !c.alive || c.hidden)return
+    this.rustleNight=p.night
+    p.speed=0
+    p.bluff=2.8
+    p.speech.say(['Just checking the produce…','Looks a little wilted.','Nice leaf. Very leafy.'][(this.day+p.tries)%3],
+      {important:true,duration:2.2})
+    c.alertness=Math.min(100,c.alertness+9)
+    c.wait=Math.min(c.wait,3)
+    if(!c.speech.text)c.speech.say('Did that leaf move?',{delay:1.18,tone:'reply'})
+    this.gossip=Math.min(5,this.gossip)
+  }
   private hunt(){
     const p=this.pumpkin
     if(p.mode==='prowl'){
@@ -328,11 +343,19 @@ export class NightGarden {
         p.tries++
         p.target=candidate.index
         this.change('stalk',candidate.site)
-      }else if(!p.walking && p.time>3)this.hideAgain()
+      }else if(!p.walking && p.time>3){
+        // Even on a busy night, a guarded patch can foil the first approach.
+        const watched=this.rustleNight!==p.night && this.crickets.find(c=>c.alive && !c.hidden &&
+          this.sees(p.position,c.position,3.8) && !this.alone(c))
+        if(watched)this.pretend(watched)
+        this.hideAgain()
+      }
       return
     }
     const c=this.crickets[p.target]
-    if(!c || c.walking || !this.alone(c) || this.sight.blocked(p.position,c.position)){
+    const witnessed=c && !this.alone(c)
+    if(!c || c.walking || witnessed || this.sight.blocked(p.position,c.position)){
+      if(witnessed)this.pretend(c)
       this.hideAgain()
       return
     }
@@ -357,7 +380,8 @@ export class NightGarden {
     }else if(this.night && !p.inside && !p.sneaking && p.mode!=='chew')this.back()
     const pace=p.mode==='stalk'?1.09:p.mode==='prowl'?1.32:p.mode==='retreat'?2.36:2.03
     p.porch=MathUtils.damp(p.porch,p.inside?1:0,5,dt)
-    const wait=p.porch>.09 || p.mode==='retreat' && p.time<1.3
+    p.bluff=this.night?Math.max(0,p.bluff-dt):0
+    const wait=p.bluff>0 || p.porch>.09 || p.mode==='retreat' && p.time<1.3
     p.step(dt,wait?0:pace*(.94+.15*Math.sin(this.time*7)),p.sneaking)
     p.position.z-=.32*p.porch
     p.position.y+=.138*p.porch
@@ -377,7 +401,7 @@ export class NightGarden {
     else if(p.mode==='chew' && p.time>5)this.back()
     else if((p.mode==='return' || p.mode==='retreat') && !p.walking)this.change('home')
     this.nextLook-=dt
-    if(this.nextLook>0)return
+    if(this.nextLook>0 || p.bluff)return
     this.nextLook=p.mode==='pounce'?.06:.28
     if(p.mode==='dine' && !p.walking)this.demonstrate()
     if(p.mode==='prowl' || p.mode==='stalk' || p.mode==='pounce')this.hunt()

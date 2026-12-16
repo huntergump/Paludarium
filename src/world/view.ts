@@ -1,5 +1,6 @@
 import { MathUtils, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import type { controls } from '../controls'
+import type { AmbientDirector } from './ambient.ts'
 import type { Snapshot } from '../save.ts'
 
 const clamp = MathUtils.clamp
@@ -41,7 +42,7 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
     follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
       inspect:(ray:Raycaster)=>boolean|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|{kind:'cricket'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}},
-    splash: (p: Vector3) => void) {
+    splash: (p: Vector3) => void, director?:AmbientDirector) {
   const camera = new PerspectiveCamera(fov,1,.35,115)
   const pointer = new Vector2(), gaze = new Vector2()
   const focus = new Vector2(0,homeY), pan = focus.clone()
@@ -227,7 +228,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
         pointer.set(0,0)
         if(!resident)adjust(following?3.3:mode==='aquarium'?2.32:1)
         rotate(0)
-        if(mode==='ambient')tour=0
+        if(mode==='ambient'){tour=0;director?.reset()}
         if(!following)focus.set(0,mode==='aquarium'?-3.45:homeY)
         if(mode==='habitat' && ui.playing && searchView){
           focus.set(searchView.x,searchView.y)
@@ -249,7 +250,16 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       if(!ui.paused)tour+=dt
       const limit=cameraBounds(width/pixelsHigh,1,0)
       const x=Math.min(35,limit.right*.88)*Math.sin(tour*.027), y=homeY+.65*Math.cos(tour*.057)
-      focus.set(x,y)
+      const scene=director?.update(ui.paused?0:dt)
+      // Ease toward the action and back onto the moving tour at 1×.
+      // Limit the commanded travel as well as damping the actual camera.
+      if(director && dt>0){
+        const dx=(scene?.x??x)-focus.x
+        const dy=(scene?clamp(scene.y,1.2,7):y)-focus.y
+        const step=ui.paused?0:Math.min(dt*1.25,dt*(scene?3.6:2.1)/Math.max(.01,Math.hypot(dx,dy)))
+        focus.x+=dx*step
+        focus.y+=dy*step
+      }else if(!director)focus.set(x,y)
       rotate(6*Math.sin(tour*.049))
     }else if(following){
       // Compensate for the target's depth in the shifted perspective lens.
@@ -330,6 +340,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     adjust(saved.zoom)
     rotate(saved.turn)
     tour=saved.tour
+    director?.reset()
     focus.set(saved.x,saved.y)
   }
   function restore(saved:Snapshot['camera']){

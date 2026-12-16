@@ -46,7 +46,12 @@
             <button id="today" aria-pressed="true">Today</button>
             <button id="yesterday" aria-pressed="false">Previous day</button>
           </div>
+          <div id="journal-content" role="group" aria-label="Journal view">
+            <button id="scores" aria-pressed="true">Standings</button>
+            <button id="stories" aria-pressed="false">Highlights</button>
+          </div>
           <p id="first-day" hidden></p>
+          <ol id="highlights" aria-label="Daily highlights" hidden></ol>
           <div id="results">
             <section>
               <h3><svg viewBox="0 0 36 30" aria-hidden="true"><use href="#fly-drawing"/></svg>Fly race <strong id="race-lead"></strong></h3>
@@ -274,10 +279,10 @@
             <path d="M16 6q-12-4-14 10t15 11q16 3 17-11T19 6M18 5q-2-3 3-4M15 6C7 8 6 25 16 27M21 6c8 3 10 18-1 21"/>
             <circle cx="15" cy="17" r="1.5"/><circle cx="21" cy="17" r="1.5"/>
           </g></svg>
-          <svg id="cricket-icon" viewBox="0 0 36 30" aria-hidden="true" hidden>
+          <svg id="cricket-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="cricket-drawing">
             <path d="M3 21l20-9c8-3 11 7 4 8L3 21Zm20-8Q25 3 34 5m-9 7Q32 6 35 10M18 18 12 8 5 26h6m7-9-3 10h4m5-7 3 6h4"/>
             <circle cx="26" cy="15" r="1"/>
-          </svg>
+          </g></svg>
           <svg id="dragonfly-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="dragonfly-drawing">
             <g fill="currentColor" stroke="currentColor" stroke-linejoin="round">
               <path fill-opacity=".28" d="M17 9C-5-6-3 10 17 10C-4 12 0 24 17 12M19 9C41-6 39 10 19 10C40 12 36 24 19 12"/>

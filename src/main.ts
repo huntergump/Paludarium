@@ -9,6 +9,7 @@ import { distantSky, reflections, surface, waterfalls } from './world/water'
 import { garden as foliage } from './world/plants'
 import { particles } from './world/particles'
 import { viewpoint } from './world/view'
+import { AmbientDirector } from './world/ambient'
 import { controls } from './controls'
 import { dialogue } from './dialogue'
 import { guides } from './world/guides'
@@ -120,6 +121,7 @@ async function start() {
   const paths=guides(sight,space,places(layout))
   ui.seekCover=paths.hide
   const stones=pebbles(space,sight,material)
+  if(session?.state)stones.restore(session.state.stones)
   const rings=uniforms.ripples.value
   let ripple=0, small=0
   const gus=new Bullfrog(population,shore,(p,power,entry)=>{
@@ -288,10 +290,10 @@ async function start() {
     if (p.y<0 && ui.bubbles) spray.emit(p)
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
-  })
+  },new AmbientDirector(gandalf,fashion))
   const seek=hideAndSeek(octa,ui,view)
   const placement=jarPlacement(octa,ui,view.camera,canvas)
-  const art=printing(renderer,view.camera,uniforms)
+  const art=printing(renderer,view.camera,uniforms,land)
 
   let dirty = true, width = 0, height = 0, ratio = 0
   function size() {
@@ -310,7 +312,6 @@ async function start() {
     dirty = true
   }
   size()
-  if(session?.state)stones.restore(session.state.stones)
   const welcome=newTabSession()
   if(welcome || !session?.state)ui.select('ambient')
   else view.restore(session.state.camera)
@@ -386,7 +387,7 @@ async function start() {
     gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
     octa.update(elapsed,clock.phase==='night'||clock.phase==='dusk')
     gandalf.update(elapsed,clock.day,clock.isNight)
-    journal.observe()
+    journal.observe(clock.minutes)
     standings()
     comment(elapsed)
     shoal.update()

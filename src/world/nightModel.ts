@@ -195,6 +195,8 @@ export function nightModel(n:NightGarden,u:Uniforms){
       const phase=animal.stride*(large?21:38),move=Math.min(1,animal.speed*.81)
       const eating=animal.eating>0
       const chew=eating?sin(t*21):0
+      // A startled pause, then a conspicuously careful inspection with the palps.
+      const inspect=large?Math.min(1,p.bluff*3,Math.max(0,2.42-p.bluff)*4):0
       const crouch=animal.tucked
       rig.position.copy(animal.position)
       rig.quaternion.copy(animal.facing)
@@ -213,10 +215,12 @@ export function nightModel(n:NightGarden,u:Uniforms){
       body.position.y=.006*sin(t*3)+move*.011*Math.abs(sin(phase))+.004*chew
       body.rotation.z=eating?.053+.073*chew-.28*Math.max(0,animal.eating-2.5):.038*cos(phase)*move
       body.rotation.x=.072*sin(phase)*move
+      body.rotation.z-=inspect*(.14+.06*cos(t*7))
       for(const leg of legs)leg(phase,move,crouch)
       for(const {arm,s,cover} of arms){
         arm.rotation.z=large?.11*sin(t*4)+.32*chew:.19*sin(t*5+s)+.065*sin(t*14)
         arm.rotation.y=s*(.14*cos(t*3+s)+.1*chew)
+        arm.rotation.z+=inspect*(.51+.22*sin(t*9+s))
         if(cover)cover.rotation.z=c.chirp?-.29-.14*cos(c.chirp*89):-.012+.032*sin(t*4)
       }
       bite.visible=eating

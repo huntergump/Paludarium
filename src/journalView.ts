@@ -1,9 +1,41 @@
+import type { Highlight } from './save'
 import type { Journal } from './world/journal'
 import type { Chameleon } from './world/chameleon'
 import type { Fashion } from './world/fashion'
 import { designers } from './world/fashionData'
 import { shrimpName } from './world/shrimp'
 import { cricketName } from './world/patches'
+
+function story([,event,id]:Highlight,witness?:string):[string,string]{
+  switch(event){
+    case 'gandalf':return ['gandalf','Gandalf took the fly lead. Quietly, he hopes.']
+    case 'gus':return ['fly','Gus pulled ahead in the race he “doesn’t care about.”']
+    case 'vlad':return ['crab','Vlad brought a shell home. “Textbook operation.”']
+    case 'carmilla':return ['crab','Carmilla delivered a shell. “Count them again, Vlad.”']
+    case 'boop':return ['octa','Octa got a clean poke in on '+(id?'Gandalf':'Gus')+'.']
+    case 'hat':return ['gandalf','Gandalf put on his secret hat. You saw nothing.']
+    case 'jar':return ['octa','Octa cracked the jar and claimed her shrimp.']
+    case 'deal':return ['shrimp',shrimpName(id)+' struck a deal with Octa. Gus was not consulted.']
+    case 'immune':return ['shrimp',shrimpName(id)+' sent Gus into the mud. Off Octa’s menu for life!']
+    case 'salad':return ['pumpkin',(witness||'A witness')+' watched Pumpkin eat greens. For the record.']
+    case 'missing':return ['cricket',cricketName(id)+' is missing. The crickets are comparing notes.']
+  }
+}
+function entry(item:Highlight,witness?:string){
+  const [icon,caption]=story(item,witness)
+  const li=document.createElement('li'),time=document.createElement('time')
+  const ns='http://www.w3.org/2000/svg',drawing=document.createElementNS(ns,'svg')
+  drawing.setAttribute('viewBox','0 0 36 30')
+  drawing.setAttribute('aria-hidden','true')
+  const use=document.createElementNS(ns,'use')
+  use.setAttribute('href','#'+icon+'-drawing')
+  drawing.append(use)
+  li.dataset.icon=icon
+  const minute=item[0]
+  time.textContent=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
+  li.append(time,drawing,caption)
+  return li
+}
 
 function duration(seconds:number){
   const n=Math.floor(seconds)
@@ -21,7 +53,8 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
     get('confidence').appendChild(li)
     return {li,name,bar,score}
   })
-  let past=false,next=0
+  const scores=get('scores'),stories=get('stories'),list=get('highlights')
+  let past=false,next=0,reading=false,lastEvent:Highlight|undefined,shownDay=0
   function duel(id:string,score:string,a:string,b:string,x:number,y:number){
     label(get(id),x===y?(past?'Draw':'Tied'):(x>y?a:b)+(past?' won':' leads'))
     label(get(score),x+'  –  '+y)
@@ -32,13 +65,28 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
     label(yesterday,last===book.day-1?'Yesterday':last?'Day '+last:'Previous day')
     const data=past?book.last:book.today()
     get('first-day').hidden=!!data
-    get('results').hidden=!data
+    get('results').hidden=!data || reading
+    list.hidden=!data || !reading
     if(!data){
       const prior=fashion.last
       label(get('first-day'),prior?
         'Day '+prior.day+' · Shell fashion went to '+designers.filter((_,i)=>prior.winners&(1<<i)).join(' & ')+
         ' at '+prior.score+'% confidence. Full standings start today.':
         'The first results will appear here at habitat midnight.')
+      return
+    }
+    if(reading){
+      const items=data.highlights??[]
+      if(data.day!==shownDay || lastEvent!==items.at(-1)){
+        shownDay=data.day
+        lastEvent=items.at(-1)
+        list.replaceChildren(...items.map(h=>entry(h,data.alibi)))
+        if(!items.length){
+          const empty=document.createElement('li')
+          empty.textContent=past?'No highlights recorded that day.':'All quiet so far. Check back after the first bit of mischief.'
+          list.append(empty)
+        }
+      }
       return
     }
     duel('race-lead','race-score','Gandalf','Gus',data.gandalf,data.gus)
@@ -74,6 +122,15 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
     yesterday.setAttribute('aria-pressed',String(past))
     render()
   }
+  function section(highlights:boolean){
+    reading=highlights
+    scores.setAttribute('aria-pressed',String(!reading))
+    stories.setAttribute('aria-pressed',String(reading))
+    panel.scrollTop=0
+    render()
+  }
+  scores.onclick=()=>section(false)
+  stories.onclick=()=>section(true)
   today.onclick=()=>select(false)
   yesterday.onclick=()=>select(true)
   function update(){
@@ -81,7 +138,7 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
     next=performance.now()+240
     render()
   }
-  update.showToday=()=>select(false)
+  update.showToday=()=>{select(false);if(reading)section(false)}
   if(!panel.hidden)update.showToday()
   return update
 }

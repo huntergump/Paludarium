@@ -42,6 +42,8 @@ Consider letting several people care for the same habitat from separate accounts
 ## Explore
 
 - A fresh tab opens **Games & rivalries** over the **Ambient** tour at 1×. Reloading the same tab resumes the saved camera without reopening the guide. A saved pause or reduced-motion setting still applies.
+- **Ambient** drifts toward live scenes such as a shell delivery or Octa sneaking up on Gus. It holds for the reaction and rejoins the tour at 1×. Drag or zoom to take control. Press **3** to resume.
+- Open the clock and choose **Highlights** to read up to 24 recent events in habitat time for today or the last day played. Previous saves start collecting highlights on the next visit.
 - Press **Esc** or click outside the guide to watch the habitat. Use **ⓘ** in the top right to reopen it, or select **Daily standings** in the guide to see the scores.
 
 - Press **0** to follow Pumpkin. **View home** on her card shows the hollow gourd on the west bluff. Press **C** to follow a cricket and repeat to cycle through the colony. Both views also appear under **Settings → Camera**.
@@ -178,7 +180,8 @@ Three wild shrimp forage for floating algae and tuck themselves into pockets bes
 - She also bats loose pebbles, harvests mussels that regrow after 215 active seconds and carries their shells away from the den, where they settle into the silt. At dusk she sweeps gravel aside at the entrance. She leaves again at dawn.
 - Octa explores both outer banks by day. A silent jar can wait while she sleeps. Once she picks up the scent or gets a hint, Octa searches nearby patches and looks around for the jar. She needs a close, unobstructed view of the lid to spot it. In close-up mode the camera follows her search and moves in for the opening. She keeps looking if you leave the close-up.
 - Octa tries the lid, holds the glass with two arms and regrips with a third between quarter-turns. She lifts the loose lid away before reaching inside. Eating the shrimp lowers hunger by 46 points, adds 28 fun and counts as one meal. The jar and lid fade away afterward.
-- Saves include a safe return point, meters, scores, meals, mussel regrowth and the prank cooldown. A shore excursion resumes in nearby water. Reloading clears in-progress games, jars and limb poses.
+- Saves include a safe return point, meters, scores, meals, mussel regrowth and the prank cooldown. A shore excursion resumes in nearby water. Confirmed, uneaten jars keep their location and whether Octa knows about them. Reloading rechecks the spot and restarts a known jar search, including an unfinished opening. Previews and consumed jars disappear.
+- Time away advances hunger by up to one minute at each resident’s own rate for Gus, Gandalf and Octa. Pausing before leaving stops this increase. Gus can still finish calming down in the mud while you are away.
 
 ## Habitat and future residents
 

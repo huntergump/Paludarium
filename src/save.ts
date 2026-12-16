@@ -93,7 +93,13 @@ const garden=z.strictObject({
 }).check(z.refine(g=>g.crickets.every(c=>c.id<=g.serial) &&
   new Set(g.crickets.map(c=>cricketName(c.id))).size===cricketCount))
 const captures=z.tuple([count,count])
+const highlight=z.tuple([z.int().check(z.gte(0),z.lt(1440)),
+  z.enum(['gandalf','gus','vlad','carmilla','boop','hat','deal','immune','salad','missing','jar']),count])
+  .check(z.refine(([,kind,id])=>kind==='missing'?id>0:kind==='boop'?id<=1:kind==='deal'||kind==='immune'||id===0))
+export type Highlight=z.infer<typeof highlight>
+export const highlightLimit=24
 const quests={
+  highlights:z.optional(z.array(highlight).check(z.maxLength(highlightLimit))),
   unseen:range(0,1e9),streak:count,buried:count,
   contract:z.optional(z.strictObject({seed:count,deal})),
   alibi:z.optional(z.string().check(z.maxLength(36))),missing:z.optional(positive),
@@ -177,6 +183,7 @@ export const snapshot=z.strictObject({
     hunger:range(0,100),fun:range(0,100),meals:count,streak:count,best:count,pokes:count,
     spotted:count,games:count,wins:count,cooldown:range(0,200),
     beds:z.array(range(0,215)).check(z.maxLength(100)),
+    jar:z.optional(z.strictObject({x:area,z:range(-16,8),age:range(0,5),told:z.boolean()})),
   })),
   gus:z.optional(z.strictObject({
     site:z.enum(['shelf','pool','mud']),

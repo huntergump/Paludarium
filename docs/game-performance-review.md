@@ -2,6 +2,29 @@
 
 14 December 2026 · Local baseline `515034d`
 
+## Ambient, highlights and follow rendering
+
+15 December 2026 · Nine cycles at 30 Hz, seeds 75, 3 and 99
+
+The review now projects the same live events through two 1440 × 900 cameras. The original tour and directed Ambient view both stay at 1×. The `framing` field counts subjects inside the frame at each event. Foliage and foreground objects can still obstruct a subject. The final poke and subsequent immunity award are separate beats in the same two stories.
+
+| Moment | Original tour | Directed Ambient | Total |
+| --- | ---: | ---: | ---: |
+| Octa’s prank | 2 | 4 | 4 |
+| Shell delivery | 8 | 14 | 20 |
+| Gandalf puts on the hat | 2 | 14 | 15 |
+| Pumpkin’s witnessed lunch | 5 | 8 | 9 |
+| Pumpkin’s bluff | 6 | 6 | 10 |
+| Shrimp’s final poke | 1 | 2 | 2 |
+| Immunity awarded | 0 | 2 | 2 |
+| **All moments** | **24** | **50** | **62** |
+
+Vlad and Carmilla made ten deliveries each. Gus caught 29 flies and Gandalf caught 36. Two crickets disappeared in nine nights. The witness check still runs before a catch. All 1,296 sampled snapshots passed validation. The largest request was 13,350 bytes including its revision.
+
+In local Chromium at 1440 × 900, the median number of triangles submitted for the extra follow pass dropped from 2.85 million to 0.92 million for Vlad and from 3.03 million to 0.92 million for Carmilla. The shrimp sample went from 3.09 million to zero with a clear view. Obstructed views use a cropped camera and keep the ink blend. Each sample covered 42 frames with the same random seed and control sequence. Moving residents can change the exact scene between runs.
+
+Separate timing runs sampled 120 frames per view after 1.9 seconds to settle. At 1440 × 900 and 3440 × 1260, Ambient, Vlad, Carmilla, shrimp and shrimp close-up all measured 16.7 ms median and 16.8 ms p95. The geometry reduction saves work at the same observed refresh rate. A physical Mac remains untested.
+
 ## Follow-up after all five changes
 
 The same seeds and step rates now produce more captures, shorter scoring droughts and fewer samples with Gus at maximum hunger. I would keep the new settings and watch the fly race. Gandalf still has an advantage.
