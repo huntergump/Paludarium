@@ -12,6 +12,7 @@ import { Lagoon, pipe, sidelines } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
+import { Derby } from '../src/world/derby.ts'
 import { Academy } from '../src/world/academy.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
 import { SwimSpace } from '../src/world/swim.ts'
@@ -81,6 +82,7 @@ function run(seed){
   // Count what happens before the journal combines routine classwork.
   const log=book.log.bind(book)
   const academy=new Academy(school,book,sight,fashion.seed,undefined,fashion)
+  const derby=new Derby(drain,academy,1)
   const review=ambientReview(g,fashion,drain,academy)
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
@@ -90,16 +92,17 @@ function run(seed){
     format:1,settings:{motion:true,paused:false,bubbles:true,waterfall:100,wildlife:100,quietTalk:false},
     camera:{mode:'habitat',x:0,y:6,turn:0,zoom:1,tour:0},stones:stones.snapshot(),clock:clock.snapshot(),
     gus:gus.snapshot(),gandalf:g.snapshot(),octa:o.snapshot(),crabs:game.snapshot(),shrimp:lagoon.snapshot(),
-    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
+    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),derby:derby.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
   })
   let last=records(),sinceCapture=0,captures=0
   for(let cycle=1;cycle<=days;cycle++){
     const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
-    const eventCounts={},classroom={}
+    const eventCounts={},classroom={},track={cheers:0,disguised:0,shots:0}
     const sample=schoolReview(academy,review.directed,sight,hz)
     book.onEvent=([,,[kind]])=>{eventCounts[kind]=(eventCounts[kind]??0)+1}
     book.log=(minute,fact)=>{
       const [kind,id,action,other]=fact
+      if(kind==='derby')track[action]=clock.minutes
       if(kind==='school'||kind==='classmate'){
         sample.log(kind,id,action,other)
         const key=kind==='school'?action:school.fish[id].type.name
@@ -114,6 +117,14 @@ function run(seed){
       clock.update(dt)
       const {day,hour,isNight}=clock
       book.newDay(day)
+      const running=derby.live
+      derby.update(dt,day,hour)
+      if(!running && derby.live)track.meters=derby.racers.map(r=>Math.round(r.meter))
+      for(const r of derby.racers){
+        if(r.strike===1)track.shots++
+        if(r.camo>.8)track.disguised+=dt
+      }
+      if(derby.live && i%hz===0)track.cheers+=school.fish.filter(f=>f.activity.includes('Derby') && f.speech.visible).length
       const tick=performance.now()
       academy.update(dt,day,hour)
       const cost=performance.now()-tick
@@ -160,7 +171,7 @@ function run(seed){
       const night=garden.night
       if(p.alibi===cycle)witnesses.add(p.witness)
       const bugs=garden.crickets.filter(c=>c.alive)
-      const animals=[p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...drain.crew,...school.fish,...active,...insects,...flies.flies.filter(f=>f.alive)]
+      const animals=[p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...drain.crew,...school.fish,...derby.racers,...active,...insects,...flies.flies.filter(f=>f.alive)]
       const visible=animals.filter(a=>a.speech.visible)
       count('talk',visible.length)
       count('important',visible.filter(a=>a.speech.important).length)
@@ -202,7 +213,7 @@ function run(seed){
       .map(([k,v])=>[k,pct(v,['cricketAlone','cricketChat','nightBuds'].includes(k)?totals.night:n)]))
     // Cycles start at dawn. Keep the journal's midnight result separate.
     const lastScore=book.last && [book.last.gus,book.last.gandalf]
-    console.log(JSON.stringify({seed,cycle,hz,frog,climber,frogAttempts,climberAttempts,lastScore,
+    console.log(JSON.stringify({seed,cycle,hz,derby:{...track,previous:derby.previous,meals:derby.racers.map(r=>r.meals)},frog,climber,frogAttempts,climberAttempts,lastScore,
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),school:sample.result(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,

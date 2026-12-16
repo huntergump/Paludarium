@@ -47,6 +47,7 @@ export function noticed(gus:Bullfrog,p:Vector3,reef:Reef){
 }
 
 export class Octopus {
+  raceTarget?:Vector3
   report:Reporter=()=>{}
   readonly position=nursery.clone()
   readonly velocity=new Vector3()
@@ -914,16 +915,19 @@ export class Octopus {
     if(this.hunt && !this.walk.length)this.lookForJar(dt)
     if(this.act==='shrimp' && this.path.length && this.position.distanceTo(this.prey!.position)<2.12)
       this.path=[]
-    if(this.path.length || this.walk.length)this.move(dt)
-    else if(!this.jar && !escaping)this.idle(dt,evening)
+    const race=this.act==='explore' && !this.vessel && !this.walk.length && !escaping?this.raceTarget:undefined
+    if(!race){
+      if(this.path.length || this.walk.length)this.move(dt)
+      else if(!this.jar && !escaping)this.idle(dt,evening)
+    }
     if(this.jar)this.puzzle(dt)
     if((before.y<0)!==(this.position.y<0))this.ripple(this.position)
     const speed=before.sub(this.position).multiplyScalar(-1/dt)
     this.velocity.lerp(speed,1-Math.exp(-dt*6))
     this.orient(dt)
     const focus=(this.act==='office' && !this.path.length) || this.act==='poke' || this.act==='shrimp' || (!this.path.length && (this.tidy || this.act==='bat'||this.act==='snack'))
-    const heading=before.copy(focus?this.target:this.velocity)
-    if(focus)heading.sub(this.position)
+    const heading=before.copy(race??(focus?this.target:this.velocity))
+    if(focus||race)heading.sub(this.position)
     heading.applyQuaternion(this.inverseTilt)
     const aim=this.jar && !this.path.length && !this.walk.length ? this.hunt?.turn??(.64+this.jar.lean) :
       this.act==='dig'?0:this.wave || heading.length()<.16 ?

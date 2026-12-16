@@ -48,6 +48,7 @@ export function historyQuestion(history:readonly LogEntry[],day:number){
 const newRoom=()=>({elapsed:0,flags:0,question:['',''] as readonly [string,string],missing:-1,search:0,actor:-1,joker:-1,inside:0,challenger:-1})
 type Match={it:number,target:number,hide:boolean,age:number,site:Vector3,sideline?:Vector3}
 export class Academy {
+  derby?:import('./derby.ts').Derby
   readonly school:FishSchool
   readonly seed:number
   readonly groups:number[][]
@@ -227,6 +228,7 @@ export class Academy {
     this.talk=3+this.rng()*3
     if(this.exhibit && this.exhibit[0]<day)this.exhibit=null
     for(const [id,f] of this.fish.entries()){
+      if(this.derby?.watching(id))continue
       if(!wasPassing||periods[period][1]!=='lesson'||id===27)this.release(id)
       if(this.phase==='passing' && id<24)this.wait[id]=(id%8)*.19
       if(this.phase==='night'){f.speech.clear();this.seen[id]=0}
@@ -752,6 +754,12 @@ export class Academy {
       const s=this.scores[id]
       s[0]=clamp(s[0]-dt*(night?.008:.062),0,100)
       s[1]=clamp(s[1]+dt*(this.phase==='lunch' && this.age<11 && (id>=24||id===this.visitor)?-6:night?.035:.11),0,100)
+    }
+    if(this.derby?.live){
+      this.derby.watch(dt)
+      this.trips.update(this,dt)
+      this.school.update(dt,false)
+      return
     }
     if(!night){
       this.officeHours(dt)

@@ -3,6 +3,8 @@ import { story } from './world/events'
 import { highlightFact, type Journal } from './world/journal'
 import type { Chameleon } from './world/chameleon'
 import type { Fashion } from './world/fashion'
+import type { Derby } from './world/derby'
+import { riders,pundits } from './world/derbyData'
 import { designers } from './world/fashionData'
 import { shrimpName } from './world/shrimp'
 import { cricketName } from './world/patches'
@@ -32,7 +34,7 @@ function duration(seconds:number){
   return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
 }
 
-export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
+export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon,derby:Derby){
   const get=(id:string)=>document.getElementById(id)!
   const panel=get('journal'),today=get('today'),yesterday=get('yesterday')
   const label=(el:Element,text:string)=>{if(el.textContent!==text)el.textContent=text}
@@ -43,6 +45,11 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
     get('confidence').appendChild(li)
     return {li,name,bar,score}
   })
+  for(const _ of pundits){
+    const li=document.createElement('li')
+    li.append(document.createElement('span'),document.createElement('span'),document.createElement('b'))
+    get('derby-picks').append(li)
+  }
   const scores=get('scores'),stories=get('stories'),list=get('highlights')
   let past=false,next=0,reading=false,lastEvent:Highlight|undefined,shownDay=0
   function duel(id:string,score:string,a:string,b:string,x:number,y:number){
@@ -79,6 +86,21 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
       }
       return
     }
+    const record=past?derby.previous:derby
+    const order=record?.day===data.day?record.order:[]
+    const title=past?(record?.day!==data.day?'No result':derby.previous?.cancelled?'Cancelled':riders[order[0]].name+' won'):
+      derby.abandoned?'Cancelled':derby.live?'Racing now':order.length===3?riders[order[0]].name+' won':derby.stage==='missed'?'No result':'Starts 18:30'
+    label(get('derby-result'),title)
+    get('derby-board').querySelectorAll('b').forEach((el,i)=>{
+      const r=derby.racers[i],place=order.indexOf(i)
+      label(el,(place<0?'':(place+1)+['st','nd','rd'][place]+' · ')+r.wins+(r.wins===1?' win':' wins'))
+    })
+    label(get('derby-record'),derby.starts+' official · '+derby.cancelled+' cancelled')
+    get('derby-picks').querySelectorAll('li').forEach((el,i)=>{
+      label(el.children[0],pundits[i])
+      label(el.children[1],past?'':riders[derby.picks[i]].name)
+      label(el.children[2],derby.correct[i]+' / '+derby.starts)
+    })
     duel('race-lead','race-score','Gandalf','Gus',data.gandalf,data.gus)
     duel('raid-lead','capture-score','Vlad','Carmilla',...data.captures)
     const ranked=designers.map((name,i)=>({name,value:data.confidence[i]})).sort((a,b)=>b.value-a.value)

@@ -256,6 +256,9 @@ main:has(#journal:not([hidden]), #habitat-guide[open]) #follow-marker { visibili
 }
 .quiet main > header, .quiet .lighting { opacity: 0; pointer-events: none }
 .quiet .tools, .quiet #habitat-clock { pointer-events: none }
+/* Keep the small race strip available when the ambient controls fade. */
+.quiet main > header:has(#derby-live:not([hidden])) { opacity:1 }
+.quiet main > header:has(#derby-live:not([hidden])) :is(h1,.tools,#habitat-clock) { opacity:0 }
 .quiet canvas { cursor: none }
 @media (max-width: 640px) {
   :root { --x: 15px; --y: 18px }
@@ -362,6 +365,26 @@ main:has(#journal:not([hidden]), #habitat-guide[open]) #follow-marker { visibili
 #highlights [data-icon=fly] svg { color: #a1e2ff }
 #highlights [data-icon=crab] svg, #highlights [data-icon=pumpkin] svg { color: #ffca75 }
 #results section { padding-top: 12px }
+#derby-board { display:flex; gap:6px }
+#derby-board button { flex:1; flex-wrap:wrap; gap:4px; padding:7px 5px; font-size:12px; font-weight:700; justify-content:center; border-radius:10px; background:#b3ffe312 }
+#derby-board button:hover { background:#b3ffe326 }
+#derby-board b { width:100%; font-weight:500; color:#c8ddd6; font-size:11px; text-align:center }
+#derby-board i, #derby-live i { width:7px; height:7px; border-radius:50%; background:#ff83bf; box-shadow:0 0 0 1px #061b21 }
+#derby-board button:nth-child(2) i, #derby-live i:nth-of-type(2) { background:#ffaf40 }
+#derby-board button:nth-child(3) i, #derby-live i:nth-of-type(3) { background:#72eafd }
+#derby-results details { font-size:12px; margin-top:8px; color:#c8ddd6 }
+#derby-results summary { cursor:pointer; color:#fff6dc }
+#derby-record { float:right; color:#c8ddd6 }
+#derby-picks { margin:0; padding:0 }
+#derby-picks li { display:grid; grid-template-columns:1.5fr 1fr auto; margin-top:4px }
+#derby-live { pointer-events:auto; position:absolute; top:calc(100% + 29px); left:0; width:186px; height:54px; padding:9px 12px 30px; font-size:12px; font-weight:750; text-align:left; border-radius:15px; background:#071d19d9; border:var(--fine-line); color:#ffe6ac }
+#derby-live::before { content:''; width:13px; height:11px; margin-right:7px; background:repeating-conic-gradient(#fff7de 0 25%,#061c18 25% 50%) 0/6px 6px }
+#derby-live::after { content:''; position:absolute; inset:auto 6% 16px; height:2px; background:#c2fff561 }
+#derby-live i { position:absolute; bottom:14px; z-index:1; transform:translateX(-50%); transition:left .1s linear }
+#derby-live i:nth-of-type(2) { bottom:22px }
+#derby-live i:nth-of-type(3) { bottom:6px }
+main:has(#journal:not([hidden]),#habitat-guide[open],#panel:not([hidden])) #derby-live, #derby-live:has(i[hidden]:last-child)::after { display:none }
+#derby-live:has(i[hidden]:last-child) { height:35px; padding-bottom:9px }
 #results section + section { margin-top: 11px; border-top: var(--fine-line) }
 #journal h3 { display: flex; align-items: center; gap: 9px; font-size: 14px; margin: 0 0 8px }
 #journal h3 svg { color: #bdeac4; width: 25px; height: 22px; stroke-width: 2 }

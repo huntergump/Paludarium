@@ -43,6 +43,7 @@ export class Run {
 
   get arrived(){
     const {role,position}=this.player
+    if(role==='fish' && this.player.id>=58)return !!this.d.derby?.racers[this.player.id-58]?.safe
     if(role==='fish')return !!this.d.school?.drill?.safe(this.player.body as Fish)
     if(role==='mouse')return false
     if(role==='shrimp')return position.distanceTo(refuge)<.46

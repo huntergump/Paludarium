@@ -10,6 +10,18 @@ An explorable tropical lagoon built with Three.js. The waterfall cove sits betwe
 
 [Grandpa Gus](docs/gus.jpg) · [Gus afloat](docs/gus-floating.jpg) · [Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
 
+## The Driftwood Derby
+
+At **18:30 habitat time**, [three seahorses race](docs/driftwood-derby.jpg) from the western gap, down behind the roots, round the shrimp pipe and back along the glass to a [bottle-cap podium](docs/derby-podium.jpg). Fixed lighting does not change the start time. Look for orange buoys and three coloured bubble trails. The race strip follows the leader when clicked. Open the clock for individual follow buttons, results and the adults’ prediction records. The six adults make one pick each for bragging rights.
+
+- **Pippa** has pink pearl rosettes and a nervous tremor. The nerves drain away once she starts.
+- **Dazzle** has a great orange crest and a banded tail. A loss wipes out the day's swagger.
+- **Mamba** has turquoise spines and a violet body. Neighbours try to break that focus before the start. A tap affects each racer’s own meter.
+
+Practice laps include short camouflaged ambushes. Shrimp often escape. The [lined seahorse](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/lined-seahorse/) and [seahorse identification guide](https://library.seahorse.org/quickid.html) inspired the shapes and markings.
+
+Starting either radio game during a race voids the result, picks and personal bests for that race. Mamba still finishes alone. Outside a race Mamba joins Water is Frozen only below 20% focus. Like the school, the seahorses use the warm pipe and sit out The Floor is Lava. Race progress, records and adult picks are saved with the habitat.
+
 ## The school of fish
 
 Press **I** or choose **Fish** in the camera panel. Right-click a fish to follow at your current zoom. The magnifier frames one swimmer, or a [whole classroom](docs/science-class.jpg) when you follow a teacher during lessons. Tap a swimmer to startle it.

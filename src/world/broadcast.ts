@@ -31,6 +31,7 @@ const lines:Record<Game,Line[]>={
 const fishLines:Record<number,string>={
   0:'Is the pipe a slide?',3:'I know a shortcut!',7:'There goes my quiet spot.',
   12:'Going down!',13:'I heard it’s a spa.',14:'Last fin in!',20:'Brrring!',
+  28:'I didn’t train for ice!',29:'My warm-up lap!',30:'One tiny detour.',
   24:'A field trip!',25:'Heat rises. Go right!',26:'Buddy up!',27:'Single file, please.',
 }
 const visitors:Partial<Record<Player['role'],Line>>={
@@ -121,6 +122,7 @@ export class Broadcast {
   start(kind:Game){
     const d=this.d
     if(this.busy || d.gandalf.challenge>=0 || d.fashion.lagoon.octa.act==='hide')return false
+    d.derby?.signal(kind)
     this.pending=kind;this.stage='call';this.age=0;this.signal=0
     this.tipped.clear()
     this.checkSnails=0
@@ -206,6 +208,7 @@ export class Broadcast {
     if(ice)d.school?.drill?.start(d.random)
     this.runners=d.cast(ice).filter(p=>{
       if(!eligible(p.role,kind))return false
+      if(p.role==='fish' && p.id>=58 && !d.derby?.enters(p.id-58))return false
       // A snail already on the bottom shouldn't win every lava game.
       // Raft and pipe users must reach a particular refuge regardless of height.
       if(ice && p.role==='snail' && this.tipped.has((p.body as {shell:number}).shell))return true

@@ -47,6 +47,8 @@ import { FishSchool, schoolWater } from './world/fish'
 import { fishModels } from './world/fishModel'
 import { Academy } from './world/academy'
 import { schoolModel } from './world/schoolModel'
+import { Derby } from './world/derby'
+import { derbyModel } from './world/derbyModel'
 import { fishView } from './fishView'
 import { shrimpView } from './shrimpView'
 import { Fashion } from './world/fashion'
@@ -205,9 +207,13 @@ async function start() {
   }
   const lessons=schoolModel(academy,uniforms)
   scene.add(lessons.group)
-  const pupils=fishView(academy,ui)
   const family=new Drain(fashion,gandalf,journal,savedDay)
   family.school=school
+  const derby=new Derby(family,academy,clock.day,session?.state?.derby,clock.hour)
+  const track=derbyModel(derby,uniforms)
+  scene.add(track.group)
+  const pupils=fishView(academy,ui,derby)
+  const swimmersById=[...school.fish,...derby.racers]
   if(session?.state?.drain)family.restore(session.state.drain)
   const {radio}=family
   family.sound=(cue,p)=>cue==='splash'?ui.mix.splash(p,true):ui.mix.radio(cue,radio.pending)
@@ -215,7 +221,7 @@ async function start() {
   land.add(brood.props)
   scene.add(brood.group)
   const crew=drainView(family,ui)
-  const standings=journalView(journal,fashion,gandalf)
+  const standings=journalView(journal,fashion,gandalf,derby)
   ui.showToday=standings.showToday
   const wardrobe=fashionModels(fashion,uniforms)
   const style=fashionView(fashion,ui)
@@ -227,6 +233,8 @@ async function start() {
   scene.add(wings.group,shoal.group,wardrobe.group)
   land.add(frog.group,octopus.group,chameleon.group,crabs.group)
   const lines=dialogue(sight)
+  for(const r of derby.racers)lines.add(r.name,r.speech,p=>p.copy(r.position).setY(r.position.y+.59),
+    ()=>ui.camera==='fish' && ui.fish===school.fish.length+r.id)
   for(const f of school.fish)lines.add(f.type.name,f.speech,p=>p.copy(f.position).setY(f.position.y+f.type.length*.38),
     ()=>ui.camera==='fish' && ui.fish===f.type.index)
   for(const a of family.crew)lines.add(a.name,a.speech,p=>p.copy(a.position).setY(a.position.y+.44),
@@ -273,6 +281,14 @@ async function start() {
         }
       })
       let tiny:{kind:'fish'|'family'|'fly'|'cricket'|'dragonfly'|'shrimp'|'hermit'|'snail',index:number}|undefined
+      for(const r of derby.racers){
+        const contact=smallHit(ray,r.position,.49),index=school.fish.length+r.id
+        if(contact && contact.distance<closest && ((ui.camera==='fish' && ui.fish===index) ||
+            !sight.blocked(ray.ray.origin,contact.point))){
+          closest=contact.distance
+          tiny={kind:'fish',index}
+        }
+      }
       for(const f of school.fish){
         const contact=smallHit(ray,f.position,Math.max(.115,f.type.length*.41))
         if(contact && contact.distance<closest && ((ui.camera==='fish' && ui.fish===f.type.index) ||
@@ -338,7 +354,9 @@ async function start() {
       }
       if(typeof who==='object'){
         if(who.kind==='fish'){
-          school.fish[who.index].startle()
+          const horse=derby.racers[who.index-school.fish.length]
+          if(horse){derby.tap(horse);edited?.()}
+          else school.fish[who.index].startle()
         }else if(who.kind==='family'){
           crew.tap(who.index)
           edited?.()
@@ -400,7 +418,7 @@ async function start() {
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
     dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),
-    journal:journal.snapshot(),drain:family.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
+    journal:journal.snapshot(),drain:family.snapshot(),derby:derby.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -422,6 +440,7 @@ async function start() {
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
     // Radio games take control of the same walkers and dragonflies.
+    derby.update(elapsed,clock.day,clock.hour,clock.mode==='local')
     academy.trips.broadcast=radio.busy
     academy.update(elapsed,clock.day,clock.hour)
     family.update(elapsed,clock.day,clock.hour)
@@ -481,6 +500,7 @@ async function start() {
     journal.observe(clock.minutes)
     standings()
     swimmers.update()
+    track.update()
     lessons.update()
     brood.update()
     shoal.update()
@@ -506,12 +526,12 @@ async function start() {
     }
     insects.update(clock.seconds)
     ui.mix(view.camera,clock.daylight,uniforms.rain.value,population.flies,gus,octa.jar,garden.crickets)
-    spray.update(uniforms.time.value,lastBubbles)
+    spray.update(uniforms.time.value,lastBubbles,derby)
     if(water.visible)reflect.render()
     land.clip(projection)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
-      ui.camera==='fish'?school.fish[ui.fish].position:ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
-      ui.camera==='fish'?school.fish[ui.fish].radius:undefined)
+      ui.camera==='fish'?swimmersById[ui.fish].position:ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
+      ui.camera==='fish'?swimmersById[ui.fish].radius:undefined)
   }
 
   // Render once inside the startup error boundary, even for a paused save.

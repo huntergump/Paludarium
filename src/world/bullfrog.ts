@@ -21,6 +21,7 @@ export function bellow(t:number){
 }
 
 export class Bullfrog {
+  raceTarget?:Vector3
   report:Reporter=()=>{}
   readonly position=new Vector3()
   readonly mouth=new Vector3()
@@ -618,8 +619,13 @@ export class Bullfrog {
       this.caught=undefined
       this.strikeTime=Infinity
     }
+    const watch=this.raceTarget
+    if(watch && !this.hunting){
+      const azimuth=Math.atan2(watch.x-this.position.x,watch.z-this.position.z)
+      this.glance=MathUtils.damp(this.glance,MathUtils.clamp(angle(azimuth-this.restingYaw),-.5,.5),5,dt)
+    }
     this.pose(dt)
-    if(this.hunting || this.calling)return
+    if(this.hunting || this.calling || (watch && this.hunger.value<70 && this.crankiness<100))return
     if(this.site!=='mud' && this.hunger.value>=48 && t>=this.nextSurvey)this.survey()
     if(this.hunger.value>=55 && this.site==='pool')this.turnToFood(dt)
     if(this.site==='mud'){

@@ -1,3 +1,4 @@
+import { riders } from './derbyData.ts'
 import { fishTypes } from './fishData.ts'
 import type { controls } from '../controls.ts'
 import type { Fashion } from './fashion.ts'
@@ -58,7 +59,7 @@ export function subjectLabel(subject:Subject){
     if(subject==='crickets')return 'Crickets'
     return subject in residents?residents[subject as keyof typeof residents]:subject
   }
-  if('fish' in subject)return fishTypes[subject.fish].name
+  if('fish' in subject)return (fishTypes[subject.fish]??riders[subject.fish-fishTypes.length]).name
   if('hermit' in subject)return designers[subject.hermit]
   if('snail' in subject)return 'Snail '+subject.snail
   if('fly' in subject)return 'Shore fly '+subject.fly
@@ -83,6 +84,23 @@ const ranks=['Recruit','Private','Sergeant','Officer']
 export function story(fact:EventFact,seed:number,filter=''):Report{
   const [kind,id,detail,extra]=fact
   switch(kind){
+    case 'seahorseMeal':return ['fish',riders[id].name+' ambushes '+shrimpName(detail)+' from cover.',{fish:fishTypes.length+id},{shrimp:detail}]
+    case 'derby':{
+      const name=riders[id].name
+      const lines={
+        start:'They’re off! Pippa, Dazzle and Mamba take the first bend.',
+        cancel:'Radio interruption! Race called off. Mamba keeps going.',
+        solo:'Mamba finishes the course alone. No trophy, no shortcuts.',
+        win:name+' takes the Driftwood Derby and the bottle-cap podium!',
+        focus:'Someone finally breaks Mamba’s concentration.',
+        practice:name+' practises the turn behind the roots.',
+        escape:'A shrimp dodges '+name+'’s ambush.',
+        steady:'Pippa gets a little help with the pre-race jitters.',
+        boast:'Dazzle rehearses another victory speech.',
+      }
+      const field=['start','cancel','win'].includes(detail)?riders.flatMap((_,i)=>i===id?[]:[{fish:fishTypes.length+i}]):[]
+      return ['fish',lines[detail],{fish:fishTypes.length+id},...field]
+    }
     case 'recap':{
       const entries=id.map(([,actor,action,other])=>story(['school',actor,action,other],seed))
       const people=new Map<string,Subject>()

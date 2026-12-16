@@ -311,14 +311,23 @@ export class Lagoon {
     s.say(rescue?'Overtime approved?':old!==s.level?['Algae on me!','Corner reef at last!','Updating my nameplate.']:
       s.role==='recon'?['Filed under shells.','See attached kelp.','Copied the whole reef.']:['Off reef duty.','Perimeter swept.'],.78)
   }
-  private eaten(s:Shrimp,enemy?:Sergeant){
+  // Resolve a close suction strike here so the normal vacancies, squad
+  // reactions and escape behaviour stay consistent with other predators.
+  ambush(s:Shrimp,from:Vector3,caught:boolean,rider:number){
+    if(!s.alive || s.shot || s.onMission || s===this.octa.accomplice || s.hidden || s.alert>0 || s.order==='enter')return false
+    if(!caught){this.flee(s,from);return false}
+    this.eaten(s,undefined,rider)
+    return true
+  }
+  private eaten(s:Shrimp,enemy?:Sergeant,rider?:number){
     if(!s.alive)return
     if(this.octa.accomplice===s)this.octa.accomplice=undefined
     const owner=s.team===-1?null:this.game.pair[s.team].major
-    this.game.report('loss',{shrimp:s.seed},enemy?.major??'octa',owner)
+    if(rider!==undefined)this.game.report('seahorseMeal',rider,s.seed)
+    else this.game.report('loss',{shrimp:s.seed},enemy?.major??'octa',owner)
     s.alive=false
     s.greeting=0
-    s.retired=enemy?0:.5
+    s.retired=enemy || rider!==undefined?0:.5
     s.speech.clear()
     if(enemy){
       enemy.meals++

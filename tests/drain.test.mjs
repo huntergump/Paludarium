@@ -15,6 +15,8 @@ import { Speech } from '../src/world/speech.ts'
 import { Journal } from '../src/world/journal.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
+import { Derby } from '../src/world/derby.ts'
+import { podium } from '../src/world/seahorse.ts'
 import { Academy } from '../src/world/academy.ts'
 import { SwimSpace } from '../src/world/swim.ts'
 import { Outfall } from '../src/world/outfall.ts'
@@ -515,5 +517,170 @@ test('Octa can sleep in the heated bend, swim back out at dawn and escape an ice
     assert.ok(crossed)
     if(escape)assert.ok(o.position.y>.07)
     assert.notEqual(o.act,'sleep')
+  }
+})
+
+function race(save){
+  const {d,r,f}=family()
+  const vent=new Outfall(arch(crabPaths))
+  const water=schoolWater(layout,banks,pipe,vent)
+  d.school=new FishSchool(water)
+  const a=new Academy(d.school,d.book,sight,75)
+  const derby=new Derby(d,a,1,save)
+  return {d,r,f,a,derby,water}
+}
+
+test('the three equal-distance courses round the blind root and reach the cap in clear water',()=>{
+  const {derby,water}=race()
+  for(const r of derby.racers){
+    const c=r.lane,pts=c.getSpacedPoints(1200)
+    assert.ok(c.getLength()>68 && c.getLength()<71)
+    assert.ok(pts.some(p=>p.z< -4.5) && pts.some(p=>p.z>6))
+    assert.ok(pts.some(p=>p.y< -4) && pts.some(p=>p.y> -3.5))
+    for(let i=1;i<pts.length;i++)assert.ok(water.clear(pts[i-1],pts[i],r.radius),r.name+' at '+i)
+    assert.ok(!water.clear(pts[0],pts[365],r.radius))
+    assert.ok(water.clear(pts.at(-1),podium,r.radius))
+    assert.ok(derby.nav.plan(pts[0],water.outfall.entrance))
+    const subject={fish:28+r.id}
+    assert.equal(subjectLabel(subject),r.name)
+    assert.deepEqual(story(['derby',r.id,'win'],75)[2],subject)
+  }
+})
+
+test('riders train, line up, compete once and keep adult predictions and records across reloads',()=>{
+  let {derby,a}=race()
+  for(let i=0;i<3900;i++)derby.update(.05,1,12+i/600)
+  const [pippa,dazzle,mamba]=derby.racers
+  assert.ok(pippa.meter>60 && dazzle.meter>55)
+  assert.ok(derby.racers.every(r=>r.progress===0))
+  derby.update(.05,1,18.5)
+  assert.equal(derby.live,true)
+  for(let i=0;i<250;i++){
+    derby.update(.05,1,18.5+i/600)
+    a.update(.05,1,18.5+i/600)
+  }
+  assert.ok(a.fish.filter(f=>f.activity.includes('Derby')).length>14)
+  assert.equal(pippa.meter,0)
+  assert.ok(mamba.progress>0 && mamba.progress<.4)
+  const copy=snapshot.shape.derby.parse(derby.snapshot())
+  const saved=race(copy)
+  assert.deepEqual(saved.derby.snapshot(),copy)
+  derby=saved.derby
+  derby.racers[1].pace=.91
+  for(let i=0;i<1450;i++)derby.update(.05,1,19+i/600)
+  assert.equal(derby.order.length,3)
+  assert.equal(derby.starts,1)
+  assert.equal(derby.racers[1].meter,0)
+  const id=derby.order[0]
+  assert.ok(derby.racers[id].position.distanceTo(podium)<.01)
+  assert.equal(derby.racers[id].wins,1)
+  assert.deepEqual(derby.correct,derby.picks.map(p=>+(p===id)))
+  const after=race(snapshot.shape.derby.parse(derby.snapshot())).derby
+  after.update(.05,1,18.5)
+  assert.equal(after.starts,1)
+  after.update(.05,2,0)
+  assert.deepEqual(after.previous,{day:1,order:derby.order,cancelled:false})
+  assert.equal(after.racers[id].wins,1)
+})
+
+for(const kind of ['ice','lava'])test(kind+' static voids a live race immediately, even a distracted Mamba swims the rest',()=>{
+  const {derby,r,d,a}=race()
+  for(const h of derby.racers)h.progress=0
+  for(let i=0;i<350;i++)derby.update(.05,1,18.5+i/600)
+  const m=derby.racers[2]
+  m.meter=0
+  assert.ok(r.start(kind))
+  assert.equal(derby.stage,'solo')
+  assert.equal(derby.cancelled,1)
+  const before=m.progress
+  for(let i=0;i<1700;i++){
+    const hour=19+i/600
+    derby.update(.05,1,hour)
+    a.update(.05,1,hour)
+    d.update(.05,1,hour)
+    assert.ok(m.progress>=before)
+  }
+  assert.equal(m.progress,1)
+  assert.equal(derby.stage,'cancelled')
+  assert.equal(derby.starts,0)
+  assert.equal(derby.correct.reduce((a,b)=>a+b),0)
+  assert.equal(r.last.entrants.includes(60),false)
+  assert.equal(r.last.entrants.includes(58),kind==='ice')
+  assert.equal(r.last.entrants.includes(59),kind==='ice')
+  assert.ok(snapshot.shape.derby.safeParse(derby.snapshot()).success)
+  assert.ok(d.book.history.some(e=>e[2][0]==='derby' && e[2][2]==='solo'))
+})
+
+test('outside a race, only low focus lets Mamba enter an ice drill',()=>{
+  for(const focus of [19,20,95]){
+    const {derby,r}=race()
+    derby.racers[2].meter=focus
+    r.start('ice')
+    r.alarm()
+    assert.equal(r.runners.some(run=>run.player.name==='Mamba'),focus<20)
+    derby.update(.05,1,12)
+    assert.equal(derby.racers[2].away,focus<20)
+  }
+})
+
+test('a camouflaged suction strike respects active deals and reports the actual predator',()=>{
+  const {derby,f,d}=race()
+  const pool=f.lagoon
+  d.book.connect(d,{minutes:720})
+  const s=pool.shrimp[0],horse=derby.racers[2]
+  s.alive=true;s.alert=0;s.hiding=0;s.order='rest'
+  s.position.copy(horse.position)
+  s.acceptDeal()
+  assert.equal(pool.ambush(s,horse.position,true,2),false)
+  assert.ok(s.alive)
+  s.deal=undefined
+  assert.equal(pool.ambush(s,horse.position,true,2),true)
+  assert.equal(s.alive,false)
+  assert.deepEqual(d.book.history.at(-1)[2],['seahorseMeal',2,s.seed])
+  assert.equal(pool.ambush(s,horse.position,true,2),false)
+})
+
+test('a photo finish stays provisional until the last racer crosses, even across reloads',()=>{
+  const {derby}=race()
+  for(const h of derby.racers)h.progress=0
+  derby.update(.05,1,18.5)
+  derby.age=54
+  const [pippa,dazzle,mamba]=derby.racers
+  pippa.progress=.9999;dazzle.progress=.99999;mamba.progress=.82
+  derby.update(.05,1,19.4)
+  assert.deepEqual(derby.order,[1,0])
+  assert.equal(derby.leader,dazzle)
+  const copy=derby.snapshot()
+  assert.ok(!snapshot.shape.derby.safeParse({...copy,splits:[]}).success)
+  const resumed=race(snapshot.shape.derby.parse(copy)).derby
+  resumed.signal('lava')
+  assert.equal(resumed.stage,'solo')
+  assert.equal(resumed.starts,0)
+  assert.deepEqual(resumed.order,[])
+  assert.ok(resumed.racers.every(r=>!r.best && !r.wins))
+  const solo=race(snapshot.shape.derby.parse(resumed.snapshot())).derby
+  for(let i=0;i<400;i++)solo.update(.05,1,20)
+  assert.equal(solo.stage,'cancelled')
+  assert.equal(solo.cancelled,1)
+  assert.equal(solo.starts,0)
+})
+
+test('ice swimmers cross the lip, then retrace the actual journey from the pipe or mid-route',()=>{
+  const {derby,water}=race()
+  const {nav}=derby,pipe=water.outfall
+  for(const r of derby.racers){
+    const origin=r.position.clone()
+    for(const steps of [60,1060]){
+      for(let i=0;i<steps;i++)r.drill(.05,nav,pipe,true)
+      assert.equal(r.safe,steps===1060)
+      if(r.safe)assert.ok(r.position.distanceTo(pipe.pillow)<.35)
+      for(let i=0;i<1560 && r.away;i++){
+        const here=r.position.clone()
+        r.drill(.05,nav,pipe,false)
+        assert.ok(here.distanceTo(r.position)<=.053)
+      }
+      assert.ok(!r.away && !r.safe)
+      assert.ok(r.position.distanceTo(origin)<.001)
+    }
   }
 })

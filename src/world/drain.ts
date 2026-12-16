@@ -177,6 +177,8 @@ export class Drain {
   readonly gandalf:Chameleon
   readonly book:Journal
   school?:FishSchool
+  private raceFacing=new Quaternion()
+  derby?:import('./derby.ts').Derby
   readonly radio:Broadcast
   readonly water:TurtleRoutes
   readonly random:()=>number
@@ -241,6 +243,7 @@ export class Drain {
     for(const d of f.air?.members??[])if(d.alive)add(d,'dragonfly',2.2e9+d.seed,d.name,.15)
     for(const s of f.snails)if(s.alive)add(s,'snail',3.3e9+s.shell,'Snail '+s.shell,.42)
     if(includeFish && this.school?.drill){
+      for(const horse of this.derby?.racers??[])add(horse,'fish',58+horse.id,horse.name,.67)
       for(const fish of this.school.fish)add(fish,'fish',30+fish.type.index,fish.type.name,fish.radius+.08)
     }
     return list
@@ -553,10 +556,19 @@ export class Drain {
     if(this.radio.holding)return
     const dark=hour<4.5 || hour>=19.5
     this.splint(dt,dark,hour)
+    const watch=this.derby?.live && !this.radio.busy && this.milo.beat!=='back'?this.derby.leader.position:undefined
     for(const [i,t] of this.crew.entries()){
       if(i===4 || ((i===1 || i===3) && this.radio.pending))continue
       if(i===0 && (t.beat==='fall'||t.beat==='back')){this.surf(dt);continue}
       if(i===2 && this.milo.beat==='back'){this.hero(dt);continue}
+      if(watch && !t.inside && (t.swimming || t.normal.y>.8)){
+        t.speech.update(dt)
+        t.gesture=Math.max(0,t.gesture-dt)
+        t.speed=0
+        this.raceFacing.setFromAxisAngle(up,Math.atan2(watch.x-t.position.x,watch.z-t.position.z))
+        t.facing.rotateTowards(this.raceFacing,dt*2)
+        continue
+      }
       if(dark){
         if(t.beat!=='home' && t.beat!=='sleep')t.move('home',nest(i))
         t.step(dt,t.swimming?2.6:1.22)
@@ -574,6 +586,6 @@ export class Drain {
         if(t.resting)t.move('chat',[...crumbs,at(0,.6),at(16,.48),at(27,.54)][this.pick(8)],3)
       }
     }
-    this.gossip(dt,dark)
+    if(!watch)this.gossip(dt,dark)
   }
 }

@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector3 } from 'three'
+import type { Derby } from './derby'
 import { atmosphere, type Uniforms } from './space'
 import { bed, fall, lips, randomSource } from './habitat'
 
 // Each point has a world diameter, a material ID, an age and a unique phase.
 const BUBBLE = 0, AIR = 1, SILT = 2, SPRAY = 3, FOAM = 4, WARM = 5
-const capacity = 2000
+const capacity = 2032
 
 export function particles(uniforms: Uniforms,vent:Vector3) {
   const pos = new BufferAttribute(new Float32Array(capacity*3),3)
@@ -38,6 +39,11 @@ export function particles(uniforms: Uniforms,vent:Vector3) {
           c = mix(vec3(.28,.55,.58),vec3(.91,1.,1.),rim);
           c += shine+.23*max(p.y,0.);
           a *= .15+rim*.56+shine;
+          if(info.y>5.5){
+            vec3 silk=info.y<6.5?vec3(1.,.34,.65):info.y<7.5?vec3(1.,.63,.12):vec3(.2,.97,1.);
+            gl_FragColor=vec4(silk+shine+.23*rim,a+.26*(1.-age));
+            return;
+          }
           if(info.y>4.5){
             // A little reflected amber keeps the warm spring visible at night.
             c=mix(vec3(.61,.46,.23),vec3(1.,.94,.7),rim)+shine;
@@ -98,7 +104,8 @@ export function particles(uniforms: Uniforms,vent:Vector3) {
     if (bursts.length>300) bursts.splice(0,bursts.length-300)
   }
 
-  function update(t: number, bubbles: boolean) {
+  const wake=new Vector3()
+  function update(t: number, bubbles: boolean, derby?:Derby) {
     let n = 0
     function add(x:number, y:number, z:number, size:number, kind:number, age:number) {
       pos.setXYZ(n,x,y,z)
@@ -123,6 +130,17 @@ export function particles(uniforms: Uniforms,vent:Vector3) {
       add(fall.x+x*(.8+age)+Math.sin(age*24+phase*14)*.066,y,z+fall.z-.2,size,FOAM,age)
     }
     if (bubbles) {
+      // A short string of bubbles in each racer's colours follows the
+      // curves in world space. Rocks and roots occlude it like the rider.
+      if(derby && (derby.live || derby.stage==='solo'))for(const r of derby.racers){
+        if(r.progress===1 || !derby.live && r.id!==2)continue
+        for(let j=0;j<7;j++){
+          const age=(t*.78+j/7)%1,f=r.progress-age*r.pace*1.28/r.lane.getLength()
+          if(f<0)continue
+          r.lane.getPointAt(f,wake)
+          add(wake.x+.06*Math.sin(j*32+age*5),wake.y+age*.42,wake.z,.086+.072*(j%3)/2,6+r.id,age)
+        }
+      }
       // A few irregular, short-lived puffs just above the broken panel.
       for(let i=0;i<12;i++){
         const age=(t*.37+i*.247+i*i*.037)%1

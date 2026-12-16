@@ -75,6 +75,7 @@
             <span></span>
             <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
+          <button id="derby-live" title="Follow the race leader" hidden><span id="derby-flag"></span></button>
         </div>
         <section id="journal" aria-labelledby="journal-title" hidden>
           <div class="row">
@@ -92,6 +93,15 @@
           <p id="first-day" hidden></p>
           <ol id="highlights" aria-label="Daily highlights" hidden></ol>
           <div id="results">
+            <section id="derby-results">
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4Q8 1 13 4T21 4V14Q17 17 13 14T4 14"/></svg>Driftwood Derby <strong id="derby-result"></strong></h3>
+              <div id="derby-board" aria-label="Follow a seahorse · career wins"></div>
+              <details>
+                <summary>Adult picks <span id="derby-record"></span></summary>
+                <p>Friendly predictions · All-time accuracy</p>
+                <ul id="derby-picks"></ul>
+              </details>
+            </section>
             <section>
               <h3><svg viewBox="0 0 36 30" aria-hidden="true"><use href="#fly-drawing"/></svg>Fly race <strong id="race-lead"></strong></h3>
               <div class="duel"><span>Gandalf</span><b id="race-score"></b><span>Gus</span></div>
@@ -340,6 +350,11 @@
             <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#a1eddb"><use href="#fish-drawing"/></svg>
             <h3>The school of fish</h3>
             <p>Press <strong>I</strong> to follow a fish. Catch History inside the plane, Science in a broken computer or Survival at the broken lobster trap. At lunch, watch for gossip, duets and a student interviewing Gus. Principal Stillwater’s office is the little jar below the radio. Someone should tell Octa.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 24 24" aria-hidden="true" style="color:#ffd284"><path d="M4 21V4Q8 1 13 4T21 4V14Q17 17 13 14T4 14"/></svg>
+            <h3>The Driftwood Derby</h3>
+            <p>At <strong>18:30</strong>, watch Pippa, Dazzle and Mamba weave behind the roots for the bottle-cap podium. Open the clock to follow a racer or check the adults’ picks. Can anyone distract Mamba? A radio game cancels the race, but Mamba finishes the lap anyway.</p>
           </section>
         </div>
         <div class="guide-footer">

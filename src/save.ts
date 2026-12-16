@@ -106,11 +106,30 @@ const hunter=z.enum(['gus','gandalf'])
 const designer=z.int().check(z.gte(0),z.lt(designers.length))
 const treeIndex=z.int().check(z.gte(0),z.lt(trees.length))
 export type Visitor=z.infer<typeof visitor>
+const runner=z.int().check(z.gte(0),z.lte(2))
+const order=z.array(runner).check(z.maxLength(3),z.refine(a=>new Set(a).size===a.length))
+const derby=z.strictObject({
+  day:positive,stage:z.enum(['training','racing','solo','cancelled','podium','done','missed']),
+  age:range(0,1e9),order,splits:z.array(range(0,3600)).check(z.maxLength(3)),starts:count,cancelled:count,
+  previous:z.optional(z.strictObject({day:positive,order,cancelled:z.boolean()}).check(z.refine(p=>p.order.length===(p.cancelled?0:3)))),
+  racers:z.array(z.strictObject({
+    meter:range(0,100),hunger:range(0,100),wins:count,meals:count,progress:range(0,1),
+    reverse:z.boolean(),pace:range(.5,2),best:range(0,3600),
+  })).check(z.length(3)),
+  picks:z.array(runner).check(z.length(6)),correct:z.array(count).check(z.length(6)),
+}).check(z.refine(d=>d.correct.every(n=>n<=d.starts) &&
+  d.racers.reduce((n,r)=>n+r.wins,0)===d.starts &&
+  d.order.length===d.splits.length &&
+  (d.stage==='podium'||d.stage==='done'?d.order.length===3:
+    d.stage==='racing'?d.order.length<3 && d.racers.every((r,i)=>d.order.includes(i)===(r.progress===1)):
+    !d.order.length && (d.stage!=='solo'||d.racers[2].progress<1))))
 const swimmer=z.int().check(z.gte(0),z.lt(fishTypes.length))
 const student=z.int().check(z.gte(0),z.lt(24))
 export const routineActions=['answer','trial','drill','replay','labDive','debate','tag','found','whisper','flight','lift'] as const
 const classNote=z.tuple([minute,swimmer,z.enum(routineActions),swimmer])
 const eventFact=z.union([
+  z.tuple([z.literal('derby'),runner,z.enum(['start','cancel','solo','win','focus','practice','escape','steady','boast'])]),
+  z.tuple([z.literal('seahorseMeal'),runner,count]),
   z.tuple([z.literal('recap'),z.array(classNote).check(z.minLength(1),z.maxLength(16))]),
   z.tuple([z.literal('classmate'),student,z.union([z.enum(['Riff','gus','vlad','carmilla']),z.strictObject({hermit:designer}),z.strictObject({shrimp:count})])]),
   z.tuple([z.literal('school'),swimmer,z.enum([...routineActions,'search','return','sent','repair','exhibit','staff','assigned','ride','wrongJar','recital','relay','dance','solitude','exhibitFind','scrimmage','extra','forecast','survey','rumour']),swimmer]),
@@ -260,6 +279,7 @@ export const snapshot=z.strictObject({
   dragonflies:z.optional(wing),
   garden:z.optional(garden),
   drain:z.optional(drain),
+  derby:z.optional(derby),
   fashion:z.optional(fashion),
   journal:z.optional(journal),
   school:z.optional(z.strictObject({

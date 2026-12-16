@@ -195,6 +195,6 @@ export class AmbientDirector {
       if(this.time>this.until)this.key=''
       this.choose(x,wide)
     }
-    return this.drain?.radio.focus??(this.key?this.point:undefined)
+    return this.drain?.radio.focus??this.drain?.derby?.focus??(this.key?this.point:undefined)
   }
 }

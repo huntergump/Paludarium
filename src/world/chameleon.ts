@@ -18,6 +18,7 @@ const hungry=55
 type Save=NonNullable<Snapshot['gandalf']>
 
 export class Chameleon {
+  raceTarget?:Vector3
   report:Reporter=()=>{}
   readonly branch:Climber
   readonly hunger=new Hunger(720,33)
@@ -432,7 +433,7 @@ export class Chameleon {
 
   private move(dt:number,escape=false){
     const gap=this.branch.gap
-    const hold=this.hat>0 || !escape && (this.wary || this.frozen || this.hunting || this.leaf || this.octa.teasing)
+    const hold=this.hat>0 || !escape && (this.wary || this.frozen || this.hunting || this.leaf || this.octa.teasing || this.raceTarget && !this.famished)
     if(!hold && Math.abs(gap)>.01)this.sign=Math.sign(gap)
     const desired=this.sign<0?Math.PI:0
     const pivot=hold?0:clamp(desired-this.turn,-3*dt,3*dt)
@@ -508,6 +509,7 @@ export class Chameleon {
       const a=this.angles[i],b=this.elevation[i]
       const v=this.delta.set(Math.cos(b)*Math.cos(a),Math.sin(b),Math.sin(a)*Math.cos(b)).applyQuaternion(this.rotation)
       if(focus)v.subVectors(this.target,this.head).normalize()
+      else if(this.raceTarget && i===0)v.subVectors(this.raceTarget,this.head).normalize()
       const eye=this.eyes[i]
       eye.lerp(v,dt?1-Math.exp(-(focus?19:9)*dt):1).normalize()
     }
