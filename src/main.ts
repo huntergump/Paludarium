@@ -54,6 +54,7 @@ import { drainView } from './drainView'
 import { Journal } from './world/journal'
 import { gatherings } from './world/gatherings'
 import { journalView } from './journalView'
+import { activityLog } from './activity'
 import { Reef } from './world/reef'
 import { hideAndSeek } from './seek'
 import { jarPlacement } from './jarPlacement'
@@ -178,6 +179,7 @@ async function start() {
   scene.add(brood.group)
   const crew=drainView(family,ui)
   const standings=journalView(journal,fashion,gandalf)
+  const activity=activityLog(family,clock)
   ui.showToday=standings.showToday
   const wardrobe=fashionModels(fashion,uniforms)
   const style=fashionView(fashion,ui)
@@ -425,6 +427,7 @@ async function start() {
       comment(elapsed)
     }
     journal.observe(clock.minutes)
+    activity()
     standings()
     brood.update()
     shoal.update()

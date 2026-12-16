@@ -82,6 +82,7 @@ export class Snail extends Walker {
   goal=-1
   retreat=0
   grazing=0
+  warned=false
   get alive(){return this.shell>0}
   get status(){
     return this.entry<1?'Leaving the pipe':this.retreat>.4?'Tucked inside':
@@ -90,6 +91,7 @@ export class Snail extends Walker {
   constructor(paths:CrabPaths){super(paths,outlet,.26)}
   spawn(id:number,site:Station,entry:number,hunger:number,meals=0){
     this.stop()
+    this.warned=false
     this.shell=id
     this.site={...site}
     this.entry=entry

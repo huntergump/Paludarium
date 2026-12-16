@@ -715,3 +715,42 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
   .tools { gap:2px }
   .round, #sign-in { width:29px; height:29px }
 }
+
+/* Live habitat notes use the same frosted surface as the controls. */
+#activity {
+  position:fixed; right:var(--x); bottom:max(env(safe-area-inset-bottom),var(--y));
+  width:min(327px, calc(100vw - 2 * var(--x)));
+  border:var(--fine-line); border-radius:21px; list-style:none;
+  background:rgba(7,26,23,.82); backdrop-filter:blur(17px); -webkit-backdrop-filter:blur(17px);
+  box-shadow:0 5px 24px #03150f33, inset 0 1px 1px #ffffff0c;
+  margin:0; padding:4px 15px; pointer-events:none; transition:opacity .3s;
+}
+#activity:empty,main:has(#journal:not([hidden]),#habitat-guide[open],#jar-setup:not([hidden])) #activity { display:none }
+#activity li,.fading-event {
+  display:grid; grid-template-columns:25px 1fr auto; align-items:center; gap:10px;
+  min-height:42px; padding:9px 0; font-size:12.5px; font-weight:650; line-height:1.35;
+  transition:opacity .32s;
+}
+.fading-event { position:fixed; pointer-events:none; padding-inline:3px; text-shadow:0 1px 4px #001c16 }
+#activity li+li { border-top:1px solid #ffffff21 }
+#activity li:nth-last-child(2) { opacity:.76 }
+#activity li:nth-last-child(3) { opacity:.53 }
+:is(#activity,.fading-event) time {
+  grid-column:3; grid-row:1; color:#c9ded3; font-size:11px;
+  font-variant-numeric:tabular-nums; letter-spacing:.018em;
+}
+:is(#activity,.fading-event) svg { width:25px; height:23px; color:#b9e78a; stroke-width:2 }
+:is(#activity,.fading-event) [data-icon=octa] svg { color:#d5b1ff }
+#activity :is([data-icon=shrimp],[data-icon=shell]) svg { color:#f4acd3 }
+#activity :is([data-icon=crab],[data-icon=pumpkin],[data-icon=mouse],[data-icon=snail]) svg { color:#ffca75 }
+#activity :is([data-icon=radio],[data-icon=fly]) svg { color:#94deff }
+#station #snail-record { text-align:center; color:#bddbb0; font-size:12px; margin:-10px 0 14px }
+@media(max-width:1220px){
+  #activity { bottom:calc(var(--y) + 70px) }
+}
+@media(max-width:740px),(max-height:510px){
+  #activity { width:min(282px,90vw); padding:3px 11px; border-radius:16px }
+  #activity li,.fading-event { gap:7px; padding:6px 0; font-size:11.5px; min-height:31px }
+  main:has(#inspection:not([hidden]),#panel:not([hidden])) #activity { display:none }
+}
+@media(prefers-reduced-motion:reduce){ #activity,#activity li { transition:none } }

@@ -58,6 +58,11 @@ export function enamel(uniforms:Uniforms){
           c*=.8+.23*grit+.23*noise(uv*162.);
           c+=vec3(.32,.22,.17)*smoothstep(.82,.91,grit)*smoothstep(.12,.51,d);
         }
+        if(kind>16.5){
+          vec2 brush=vec2(uv.x+.32*uv.y,uv.y-.23*uv.x);
+          float fur=noise(brush*vec2(56.,345.)+2.*noise(uv*15.));
+          c*=.74+.36*smoothstep(.36,.58,fur)+.11*grit;
+        }
         c*=.58+.27*step(-.16,d)+.26*smoothstep(.23,.29,d);
         c+=vec3(.4,.37,.43)*smoothstep(.93,.99,shine);
         c+=vec3(.17,.13,.22)*smoothstep(.76,.87,shine)*step(.62,grit);

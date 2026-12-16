@@ -208,7 +208,8 @@ export class Run {
     if(p.role==='turtle'){
       const a=d.crew[p.id-1]
       if(a.beat==='back')return idle
-      a.move('idle',goal)
+      const shore=ice && a.cruising?d.water.nearestPoint(a.position).site.edge:goal.edge
+      a.move('idle',at(shore,goal.t))
       return {step:dt=>a.step(dt,(a.swimming?2.45:1.15)*this.pace),
         release:()=>a.move('idle',a.site,.45)}
     }

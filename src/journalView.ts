@@ -6,7 +6,7 @@ import { designers } from './world/fashionData'
 import { shrimpName } from './world/shrimp'
 import { cricketName } from './world/patches'
 
-function story([,event,id]:Highlight,witness?:string):[string,string]{
+export function story([,event,id]:Highlight,witness?:string):[string,string]{
   switch(event){
     case 'gandalf':return ['gandalf','Gandalf took the fly lead. Quietly, he hopes.']
     case 'gus':return ['fly','Gus pulled ahead in the race he “doesn’t care about.”']
@@ -21,8 +21,7 @@ function story([,event,id]:Highlight,witness?:string):[string,string]{
     case 'missing':return ['cricket',cricketName(id)+' is missing. The crickets are comparing notes.']
   }
 }
-function entry(item:Highlight,witness?:string){
-  const [icon,caption]=story(item,witness)
+export function eventRow(minute:number,icon:string,caption:string){
   const li=document.createElement('li'),time=document.createElement('time')
   const ns='http://www.w3.org/2000/svg',drawing=document.createElementNS(ns,'svg')
   drawing.setAttribute('viewBox','0 0 36 30')
@@ -31,10 +30,14 @@ function entry(item:Highlight,witness?:string){
   use.setAttribute('href','#'+icon+'-drawing')
   drawing.append(use)
   li.dataset.icon=icon
-  const minute=item[0]
   time.textContent=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
-  li.append(time,drawing,caption)
+  const line=document.createElement('span')
+  line.textContent=caption
+  li.append(time,drawing,line)
   return li
+}
+function entry(item:Highlight,witness?:string){
+  return eventRow(item[0],...story(item,witness))
 }
 
 function duration(seconds:number){

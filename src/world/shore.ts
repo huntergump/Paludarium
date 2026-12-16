@@ -12,8 +12,8 @@ export type Rest = {
   node:Vector3
 }
 const radius=.84
-// About 15 cm from snout to rump. Keep the swim planner's safety margin.
-export const frogScale=.86
+// About 13 cm from snout to rump. Keep the swim planner's safety margin.
+export const frogScale=.75
 const surface=-.313*frogScale
 const depth=-2.15
 const footprint=[[0,.59],[0,-.59],[.56,0],[-.56,0],[.45,-.42],[-.45,-.42]]
@@ -94,7 +94,7 @@ export class Shore {
 
   private clearLeap(land:Vector3,water:Vector3){
     const a=new Vector3(),b=new Vector3()
-    for(const [dx,dy] of [[0,0],[0,-.3],[.5,0],[-.5,0]]){
+    for(const [dx,dy] of [[0,0],[0,-.35*frogScale],[.5,0],[-.5,0]]){
       a.copy(land)
       a.x+=dx
       a.y+=dy

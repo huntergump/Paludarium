@@ -12,7 +12,7 @@ import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
-import { Drain } from '../src/world/drain.ts'
+import { Drain, porch } from '../src/world/drain.ts'
 import { at, box, radio, sewer } from '../src/world/drainData.ts'
 import { drainModel } from '../src/world/drainModel.ts'
 import { eligible, ranking, leader } from '../src/world/broadcast.ts'
@@ -200,23 +200,87 @@ test('ice releases swimmers and grazers at their actual finish without a reverse
   }
 })
 
-test('a leaked forecast gets a grazer up a root while Ditto is still listening',()=>{
-  const {d,r,f,save}=family()
-  const s=f.snails[0]
-  s.spawn(s.shell,at(13,.42),1,0)
-  d.rumour.heard=[1,2,3]
-  r.random=()=>.2
-  assert.ok(r.start('ice'))
-  assert.ok(s.walking)
-  for(let i=0;i<120;i++){
-    d.update(1/15,1,12)
-    f.update(1/15,1)
+test('Riff dives on either signal and warns only the snails he reaches, before the alarm',()=>{
+  const starts=[]
+  for(const kind of ['ice','lava']){
+    const {d,r,f,save}=family()
+    const s=f.snails[0]
+    s.spawn(s.shell,at(15,.56),1,0)
+    const notices=[]
+    d.report=(icon,line)=>notices.push([icon,line])
+    assert.equal(d.rumour.heard.length,0)
+    assert.ok(r.start(kind))
+    assert.equal(s.warned,false)
+    for(let i=0;i<300 && !s.warned;i++){
+      d.update(1/30,1,12)
+      f.update(1/30,1)
+    }
+    assert.ok(s.warned && s.walking)
+    assert.ok(d.riff.swimming && d.riff.position.distanceTo(s.position)<4.3)
+    assert.ok(!r.holding)
+    assert.ok(notices.some(([icon])=>icon==='snail'))
+    starts.push(d.riff.position.clone())
+    const before=s.site.t
+    while(!r.holding){
+      d.update(1/15,1,12)
+      f.update(1/15,1)
+    }
+    assert.ok(!s.warned && s.site.t<before)
+    assert.equal(save().radio.pending,kind)
+    advance(d,()=>r.stage==='return')
+    assert.equal(r.last.winners.includes(3.3e9+s.shell),kind==='ice')
+    if(kind==='ice')assert.ok(r.assists>0 && r.snailWins>=r.assists)
+    else assert.equal(r.assists,0)
+    const next=family()
+    next.d.restore(save())
+    assert.equal(next.r.snailWins,r.snailWins)
+    assert.equal(next.r.assists,r.assists)
   }
-  assert.equal(r.stage,'button')
-  assert.ok(s.site.t<.4)
-  assert.equal(save().radio.pending,'ice')
-  advance(d,()=>r.stage==='return')
-  assert.ok(r.last.winners.includes(3.3e9+s.shell))
+  assert.ok(starts[0].equals(starts[1]),'no foreknowledge of the channel')
+})
+
+test('each turtle swims in clear water, saves mid-stroke, then walks onto the bank',()=>{
+  const {d,save}=family()
+  for(const [i,t] of d.crew.slice(0,4).entries()){
+    const goal=at(0,.1)
+    t.move('chat',goal)
+    let deep=false,dist=0
+    for(let step=0;step<1500 && !t.resting;step++){
+      const prev=t.position.clone()
+      t.step(.05,t.swimming?2.45:1)
+      if(!t.cruising)continue
+      assert.equal(water.obstacle(t.position,.42),null)
+      dist+=t.position.distanceTo(prev)
+      if(t.position.y<-2.1 && !deep){
+        const next=family()
+        next.d.restore(save())
+        assert.ok(next.d.crew[i].cruising)
+        assert.ok(t.position.equals(next.d.crew[i].position))
+        deep=true
+      }
+    }
+    assert.ok(deep && dist>10)
+    assert.ok(t.resting && !t.swimming)
+    assert.deepEqual(t.site,goal)
+  }
+})
+
+test('the crew tuck into hollow shells and Splint carries Lefty on a front shoulder inside the carton',()=>{
+  const {d}=family()
+  const model=drainModel(d,makeUniforms(new Texture(),new Texture()))
+  const m=d.mouse
+  assert.ok(m.position.z<porch(d.paths).z-.5)
+  const peg=model.group.getObjectByName('Lefty')
+  assert.ok(peg.position.x>0 && peg.visible)
+  advance(d,()=>d.crew.slice(0,4).every(t=>t.tucked===1),150,22)
+  model.update()
+  assert.equal(peg.visible,!d.peg)
+  for(const t of d.crew.slice(0,4)){
+    assert.equal(model.group.getObjectByName(t.name+' head').visible,false)
+  }
+  for(let i=0;i<25;i++)d.update(.05,2,10)
+  model.update()
+  assert.ok(d.crew.slice(0,4).every(t=>t.tucked===0 && model.group.getObjectByName(t.name+' head').visible))
 })
 
 test('a new disappearance interrupts Riff’s current story',()=>{

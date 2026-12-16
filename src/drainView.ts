@@ -35,6 +35,7 @@ export function drainView(d:Drain,ui:ReturnType<typeof controls>){
     label(get('rounds'),n+(n===1?' round':' rounds'))
     label(get('radio-recap'),last?'Last round · '+last.winners.length+' of '+last.entrants.length+' safe'+
       (lava?(last.rescued?' · Leto saved Splint!':' · Splint missed the raft'):''):'')
+    label(get('snail-record'),'Snail wins · '+r.snailWins+' all time · '+r.assists+' with Riff’s help')
     const rows=ranking(r.scores,channel),best=leader(r.scores,channel)
     list.replaceChildren()
     if(!rows.length){label(list,'No rounds yet. The first crown is up for grabs.');return}
@@ -123,13 +124,15 @@ export function drainView(d:Drain,ui:ReturnType<typeof controls>){
     focus.copy(a.position)
     label(get('resident-name'),a.name)
     label(get('bio'),bios[i])
-    const action=actions[b]+(b==='scout'||b==='climb'?' · '+trees[d.tree]:b==='salvage'?' '+objects[d.part]:'')
+    const action=i===3 && r.pending?'Warning the snails · '+r.warned:
+      b==='sleep' && a.inside<1?'Settling in':(a.cruising?'Swimming · ':'')+
+      actions[b]+(b==='scout'||b==='climb'?' · '+trees[d.tree]:b==='salvage'?' '+objects[d.part]:'')
     label(status,r.holding?r.pending?titles[r.pending]:'All clear':action)
     ui.readMeters(a.hunger,traits[i],a.meter)
     const records=i===0?a.total+' tree attempts':i===1?a.today+' breakthroughs today · '+a.total+' total':
       i===2?a.today+' rescues today · '+a.total+' total':i===3?h.heard.length+' listeners · Best '+h.best+' / '+time(h.longest):
       a.total+' reunions with Lefty'
-    label(today,records)
+    label(today,records+(i===3?' · Snail wins '+r.snailWins+' ('+r.assists+' assisted)':''))
     label(note,i===0?trees.map((name,j)=>name+' '+Math.round(d.heights[j]*10)+' cm').join(' · '):
       i===1?d.cargo?'Carrying a '+objects[d.part]:'Next experiment · '+objects[d.part]:
       i===2?d.milo.beat==='back'?'Milo needs a flip.':'On call for crabs, crickets and family.':

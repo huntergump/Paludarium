@@ -20,6 +20,6 @@ export const bios=[
   'A patient surfer with an ambitious tree habit. A big fall still counts as a great adventure.',
   'A scrap collector and radio engineer. Every crackle means genius, right up until the silence.',
   'A volunteer for absolutely everything. Nobody gets left upside down, especially family.',
-  'The drain’s news desk. A good story needs an audience. Evidence is optional.',
-  'An elderly mouse with a wooden leg and a short memory. Four turtles keep calling him Dad.',
+  'The drain’s news desk. Evidence is optional. At the first hint of static, he dives to warn his snail friends.',
+  'A forgetful old pirate with a wooden front leg named Lefty. Four turtles keep calling him Dad.',
 ]

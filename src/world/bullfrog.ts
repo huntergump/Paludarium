@@ -100,7 +100,7 @@ export class Bullfrog {
       const u=i/5
       const p=this.direction.set(side*(.72+.75*u),-.47-.36*u,-.65-.59*u)
         .applyAxisAngle(up,this.restingYaw).add(center)
-      if(this.shore.space.solid(p,.32))return this.sprawl*(i-1)/5
+        if(this.shore.space.solid(p,.36))return this.sprawl*(i-1)/5
     }
     return this.sprawl
   }

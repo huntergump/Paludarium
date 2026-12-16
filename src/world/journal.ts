@@ -15,6 +15,7 @@ export class Journal {
   private streak=0
   private contract?:Save['contract']
   private highlights:Highlight[]=[]
+  onHighlight?:(item:Highlight)=>void
   private previous={vlad:0,carmilla:0,lead:0,pokes:0,alibi:0,missing:0,hat:false,immune:false,deal:-1,jar:false}
   day:number
   last?:Results
@@ -76,7 +77,9 @@ export class Journal {
   }
   private record(minute:number,event:Highlight[1],id=0){
     if(this.highlights.length===highlightLimit)this.highlights.shift()
-    this.highlights.push([minute,event,id])
+    const item:Highlight=[minute,event,id]
+    this.highlights.push(item)
+    this.onHighlight?.(item)
   }
   private quests(){
     const garden=this.fashion.garden,p=garden?.pumpkin,m=garden?.missing

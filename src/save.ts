@@ -163,6 +163,7 @@ const drain=z.strictObject({
   day:positive,night:z.int().check(z.gte(-1),z.lte(1e9)),peg:z.optional(address),aware:z.boolean(),
   crew:z.array(z.strictObject({
     site:address,goal:address,beat:z.enum(beats),wait:range(0,180),age:range(0,1e9),
+    sea:z.optional(z.tuple([area,range(-12,0),area])),inside:z.optional(range(0,1)),
     meter:range(0,100),hunger:range(0,100),today:count,total:count,
   })).check(z.length(5)),
   recovered:z.boolean(),heights:z.array(range(0,12)).check(z.length(4)),tree:z.int().check(z.gte(0),z.lt(4)),
@@ -172,6 +173,7 @@ const drain=z.strictObject({
   radio:z.strictObject({
     scores:z.array(row).check(z.maxLength(96),z.refine(rows=>new Set(rows.map(r=>r[0])).size===rows.length)),
     rounds:z.tuple([count,count]),pending:z.optional(game),
+    snailWins:z.optional(count),assists:z.optional(count),
     last:z.optional(z.strictObject({kind:game,winners:z.array(identity).check(z.maxLength(64)),
       entrants:z.array(identity).check(z.maxLength(64)),rescued:z.boolean()})),
   }),

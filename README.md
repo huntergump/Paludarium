@@ -98,14 +98,17 @@ Press **T** to cycle through Milo, Ditto, Leto and Riff or **S** for Splint. The
 - Ditto salvages parts for a broken radio. He counts bursts of static as breakthroughs until the signal cuts out.
 - Leto flips Milo, helps with repairs, assists the crabs, looks for clues and sometimes distracts a target for Octa.
 - Riff spreads stories through nearby listeners. He tracks unique listeners and the time from the first scoop to its last retelling. A fresh disappearance displaces the current story.
-- The turtles sleep in the drain on the eastern bluff. Splint sleeps in the cereal carton and keeps losing his wooden leg, Lefty. His next outing is a search followed by supper. Crossing midnight does not give him a second outing.
+- The turtles tuck their heads into their shells in the eastern drain at night. On longer trips they paddle through open water between six shoreline roots. A save keeps their position mid-swim.
+- Splint sleeps inside the torn cereal carton. The old pirate keeps losing his wooden front leg, Lefty. His next outing is a search followed by supper. Crossing midnight does not give him a second outing.
+- The live log at the lower right shows the last three events with habitat time. The newest arrives at the bottom. The clock still opens the daily standings and highlights.
 
 ## Radio games
 
 Press **R** or choose the radio at the top right. Select a warning and **Send warning**. Ambient follows Ditto to the receiver, through the static and on to the button. The 22-second countdown begins when he presses it. Click the live countdown to see the standings.
 
 - **The Floor Is Lava** sends swimmers and shore walkers into water. Gandalf, Pumpkin, crickets and dragonflies must reach a raft. Leto and Splint only win together if Leto can reach him and carry him to safety.
-- **The Water Is Frozen** sends amphibious residents ashore and shrimp to the pipe. If Riff has an audience, a leak can get two snails moving before the alarm. Splint always misses this one.
+- **The Water Is Frozen** sends amphibious residents ashore and shrimp to the pipe. Splint always misses this one.
+- On either transmission Riff dives to warn up to three snails he can reach. They climb toward the waterline and stay submerged until the alarm reveals the game. Riff’s card and the radio standings show total snail wins and how many came with his help.
 
 Residents already safe sit out. Wins are counted separately for each game. A sole leader wears the crown until tied or overtaken. The habitat keeps up to 96 individual records, prioritizing current residents and the highest scores. Each replacement recruit has its own record.
 

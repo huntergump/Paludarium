@@ -73,11 +73,16 @@ export function dialogue(sight:Sight){
   const point=new Vector3(),screen=new Vector3()
   const bounds:Bounds[]=[]
   const timer=document.querySelector<HTMLElement>('#on-air')!
-  let reserved:Bounds|undefined
-  // The banner changes width as the count and message change. Read its
-  // bounds on layout changes instead of forcing layout every frame.
-  const measure=()=>{reserved=timer.hidden?undefined:timer.getBoundingClientRect()}
-  new ResizeObserver(measure).observe(timer)
+  const activity=document.querySelector<HTMLElement>('#activity')!
+  let reserved:Bounds|undefined,feed:Bounds|undefined
+  // Read the live overlays when their sizes change, not on every frame.
+  const measure=()=>{
+    reserved=timer.hidden?undefined:timer.getBoundingClientRect()
+    feed=activity.offsetHeight?activity.getBoundingClientRect():undefined
+  }
+  const observer=new ResizeObserver(measure)
+  observer.observe(timer)
+  observer.observe(activity)
   window.addEventListener('resize',measure)
 
   function add(name:Speaker['name'],speech:Speech,anchor:Speaker['anchor'],inspected?:()=>boolean){
@@ -140,6 +145,7 @@ export function dialogue(sight:Sight){
   function update(camera:PerspectiveCamera,width:number,height:number,quiet=false){
     bounds.length=0
     if(reserved && !timer.hidden)bounds.push(reserved)
+    if(feed)bounds.push(feed)
     for(const speaker of speakers){
       if(draw(speaker,camera,width,height,quiet))continue
       speaker.leftward=undefined

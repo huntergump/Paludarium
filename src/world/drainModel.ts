@@ -43,17 +43,39 @@ function turtle(accent:number){
   // a small bevel at the rim and clearance above the planted feet.
   const rings=[[.018,-.055,.01],[.278,-.055,.222],[.341,-.041,.272],[.38,.026,.302],
     [.395,.067,.32],...[.25,.54,.84,1.14,1.38,1.57].map(a=>[.395*cos(a),.067+.239*sin(a),.32*cos(a)])]
-  for(const [i,[rx,y,rz]] of rings.entries())for(let j=0;j<=32;j++){
-    const t=j*tau/32
-    const k=g.point(V(-.016+rx*cos(t),y,rz*sin(t)),i<3?0xe1af5c:i===3?0xffda86:olive,15)
-    if(i && j)g.quad(k-34,k-1,k,k-33)
+  // Stop the shell at a raised arch over the neck. Join its cut edges to
+  // the flat lower lip with an inset lining and a shadow deep in the shell.
+  const rim=(a:number)=>Math.sqrt(Math.max(0,1-(Math.sin(a)/.556)**2))*Number(cos(a)>0)
+  const ring=(i:number,a:number)=>{
+    const [rx,y,rz]=rings[i]
+    const arch=i<3?0:rim(a)*Math.max(0,1-(y-.026)/.267)
+    return V(-.016+(rx-.064*arch)*cos(a),y+.192*arch,rz*sin(a))
   }
+  for(let i=0;i<rings.length;i++)for(let j=0;j<=32;j++){
+    const k=g.point(ring(i,j*tau/32),i<3?0xe1af5c:i===3?0xffda86:olive,15)
+    if(i && j && !(i===3 && (j<=3 || j>29)))g.quad(k-34,k-1,k,k-33)
+  }
+  const arch:Vector3[]=[],lip:Vector3[]=[]
+  for(let j=-3;j<=3;j++){
+    arch.push(ring(3,j*tau/32))
+    lip.unshift(ring(2,j*tau/32))
+  }
+  const throat=arch.concat(lip,arch[0])
+  const center=g.point(V(.091,.064,0),0x100f19,15)
+  for(const [i,p] of throat.entries()){
+    const k=g.point(p,0x70533c,15)
+    g.point(V(.146,.061+(p.y-.061)*.78,p.z*.77),0x191622,15)
+    if(i){g.quad(k-2,k-1,k+1,k);g.indices.push(k-1,k+1,center)}
+  }
+  line(g,ink,.022,...throat)
+  line(g,0xf6c876,.012,...throat.map(p=>p.clone().add(V(.015,0,0))))
   for(let j=-2;j<=2;j++){
     const x=j*.106,z=.27*Math.sqrt(1-(x/.35)**2)
     line(g,0x916135,.005,V(x,-.042,-z),V(x,-.056,0),V(x,-.042,z))
   }
-  loop(g,V(-.015,.033,0),.38,.316,ink,.024,true)
-  loop(g,V(-.015,.024,0),.385,.317,0xf2c66d,.016,true)
+  const seam=Array.from({length:27},(_,i)=>ring(3,(i+3)*tau/32))
+  line(g,ink,.023,...seam)
+  line(g,0xf2c66d,.013,...seam.map(p=>p.clone().add(V(0,-.01,0))))
   const shell=(x:number,z:number)=>V(x-.016,.071+.239*Math.sqrt(Math.max(.04,1-(x/.395)**2-(z/.32)**2)),z)
   for(const side of [-1,0,1]){
     const count=side?4:5
@@ -76,6 +98,7 @@ function turtle(accent:number){
   }
   for(let j=0;j<24;j++){
     const a=tau*j/24
+    if(cos(a)>.82)continue
     ball(g,V(-.014+.375*cos(a),.063,.303*sin(a)),.04,.032,.036,j%3?0x8b9e51:accent)
   }
   sweep(g,[V(-.26,-.032,0),V(-.409,-.06,0),V(-.5,-.047,.04)],[.063,.039,.003],8,skin,15,0)
@@ -100,41 +123,104 @@ function turtleHead(col:number,asleep=false){
   }
   return g
 }
+const silver=0xc5b6a4,whiskers=0xffefd1,coat=0x27314a,red=0xb72a31
+// Short tapered brush strokes follow the pelt rather than sticking straight
+// out of the skin. The coat and the face share this lighter chin colour.
+function tuft(g:MeshData,p:Vector3,dir:Vector3,r:number,c:number){
+  sweep(g,[p,p.clone().addScaledVector(dir,.44).add(V(0,r*.35,0)),p.clone().add(dir)],[r,r*.77,.001],7,c,15,0)
+}
 function mouse(){
   const g=new MeshData()
-  bead(g,V(-.085,.083,0),V(.406,.244,.229),fur,15,-.12)
-  ball(g,V(-.067,.018,0),.365,.148,.213,0xc5ac96)
-  for(let i=0;i<27;i++){
-    const x=-.37+(i%9)*.062,y=.23+.06*sin(i*.35),z=(Math.floor(i/9)-1)*.11
-    line(g,i%3?0x72605a:0xab9485,.009,V(x,y,z),V(x-.047,y+.026,z))
+  bead(g,V(-.104,.091,0),V(.398,.253,.24),fur,17,-.11)
+  bead(g,V(-.053,.012,0),V(.348,.141,.21),silver,17)
+  // Cropped navy pea coat with gilt edging, lapels and two rows of studs.
+  const hem:Vector3[]=[],collar:Vector3[]=[]
+  for(let i=0;i<=10;i++){
+    const u=i/10,x=-.31+.5*u
+    for(let j=0;j<=28;j++){
+      const a=-1.95+j*3.9/28
+      const width=Math.sqrt(1-((x+.1)/.43)**2)
+      const p=V(x-.024*cos(a),.089+.273*width*cos(a)-.07*x,.261*width*sin(a))
+      const k=g.point(p,j<=2||j>=26?red:i>8?0x414462:coat,15)
+      if(i && j)g.quad(k-30,k-29,k,k-1)
+      if(!i)hem.push(p)
+      if(i===10)collar.push(p)
+    }
+  }
+  line(g,0xcc8836,.012,...hem)
+  line(g,gold,.015,...collar)
+  for(const s of [-1,1]){
+    for(let j=0;j<3;j++)ball(g,V(-.19+j*.118,.08,s*(.256-.009*j)),.018,.018,.015,gold)
+    for(let j=0;j<5;j++)tuft(g,V(-.365,.086+j*.028,.178*s),V(-.115,.016,.009*s),.021,j%2?silver:fur)
+    for(let i=0;i<4;i++)tuft(g,V(.17,.11+i*.037,s*.156),V(-.11,-.067,.082*s),.046,i%2?silver:whiskers)
   }
   return g
 }
 function mouseHead(asleep=false){
   const g=new MeshData()
-  bead(g,V(.093,0,0),V(.217,.206,.207),fur,15)
-  ball(g,V(.236,-.056,0),.19,.121,.139,0xd2b59d,-.2)
-  ball(g,V(.416,-.074,0),.049,.034,.05,pink)
+  bead(g,V(.07,.028,0),V(.229,.229,.214),0x998884,17)
+  bead(g,V(.211,-.052,0),V(.178,.119,.164),silver,17,-.14)
+  ball(g,V(.254,-.105,0),.139,.068,.129,whiskers)
   for(const s of [-1,1]){
-    ball(g,V(-.005,.13,.154*s),.13,.149,.066,0x604951,.22)
-    ball(g,V(.006,.135,.19*s),.106,.121,.047,pink)
-    if(asleep)line(g,ink,.008,V(.163,.04,.173*s),V(.197,.027,.176*s),V(.233,.04,.174*s))
-    else{
-      ball(g,V(.197,.04,.153*s),.032,.035,.034,ink)
-      ball(g,V(.209,.049,.179*s),.009,.01,.009,ivory)
+    // Pink ear bowls inside dark folded rims.
+    bead(g,V(-.039,.18,.185*s),V(.135,.159,.076),0x5f4749,17,.32)
+    bead(g,V(-.031,.184,.214*s),V(.118,.136,.062),0xc28977,17,.32)
+    ball(g,V(-.014,.182,.245*s),.085,.105,.039,0x91464c,.31)
+    ball(g,V(-.04,.208,.266*s),.057,.066,.026,pink,.22)
+    for(let j=0;j<5;j++)tuft(g,V(.097,.051-.025*j,.173*s),V(-.139,-.079-.016*j,.051*s),.039,j%2?silver:whiskers)
+    bead(g,V(.286,-.049,.066*s),V(.127,.084,.093),0xf0c9a7,17)
+    for(let j=0;j<3;j++){
+      const p=V(.32-j*.017,-.031-j*.021,.145*s)
+      ball(g,p,.006,.006,.006,0x5e3529)
+      line(g,whiskers,.0035,p,V(.307-j*.05,-.021-j*.043,.256*s),V(.22-j*.064,.004-j*.062,(.382+.012*j)*s))
     }
-    ball(g,V(.177,.095,.164*s),.082,.021,.027,0xddd4bd,-.12)
-    loop(g,V(.202,.029,.198*s),.079,.069,0xd39b46,.008)
-    line(g,0xbc8c47,.006,V(.207,.087,.169*s),V(.023,.037,.198*s))
-    for(let j=0;j<3;j++)line(g,ivory,.003,V(.325,-.059,.093*s),V(.328-j*.063,-.046-j*.035,(.33+j*.04)*s))
+    line(g,ink,.007,V(.41,-.078,0),V(.362,-.112,.063*s),V(.299,-.104,.115*s))
+    for(let j=0;j<3;j++)tuft(g,V(.38,-.062-j*.009,.053*s),V(-.139,-.07-j*.013,.132*s),.018,whiskers)
+    // One weathered eye patch, one live eye with a heavy white brow.
+    if(s===1){
+      line(g,0x41222a,.015,V(-.087,.047,.151),V(.146,.045,.194),V(.245,.098,.149),V(.265,.15,0))
+      bead(g,V(.215,.061,.153),V(.086,.082,.034),0x211b2b,15,.24)
+      for(let j=0;j<6;j++)ball(g,V(.215+.069*cos(j*1.04),.061+.064*sin(j*1.04),.176),.006,.006,.006,0xc98b48)
+      loop(g,V(-.083,.093,.262),.044,.064,gold,.011)
+    }else{
+      if(asleep)line(g,ink,.009,V(.15,.062,-.177),V(.2,.043,-.178),V(.251,.054,-.143))
+      else{
+        ball(g,V(.2,.056,-.151),.068,.068,.046,0x512d25)
+        ball(g,V(.211,.055,-.163),.058,.057,.045,0xffd37a)
+        ball(g,V(.227,.053,-.18),.043,.052,.039,ink)
+        ball(g,V(.249,.077,-.205),.014,.016,.013,0xfff8e1)
+      }
+      for(let j=0;j<3;j++)tuft(g,V(.259,.103+.011*j,-.133),V(-.145,.029+j*.012,-.077),.024,whiskers)
+    }
   }
+  for(const s of [-1,1])block(g,.346,-.131,.021*s,.041,s<0?.054:.038,.039,ivory)
+  bead(g,V(.402,-.037,0),V(.056,.045,.062),0x522f3a,15)
+  ball(g,V(.42,-.018,0),.039,.026,.048,0xc76767)
+  ball(g,V(.437,-.004,.018),.012,.007,.011,ivory)
+  // Scuffed red kerchief with a double knot and frayed tails.
+  bead(g,V(.063,.184,0),V(.212,.11,.195),red,15,.03)
+  const band:Vector3[]=[]
+  for(let j=0;j<=32;j++){
+    const a=j*tau/32
+    const p=V(.062+.21*cos(a),.161-.012*sin(a),.194*sin(a))
+    band.push(p)
+    if(j%2===0)ball(g,p.clone().add(V(.002,.045,0)),.014,.014,.014,ivory)
+  }
+  line(g,0x651f2b,.023,...band)
+  line(g,0xe14332,.014,...band.map(p=>p.clone().add(V(0,.019,0))))
+  ball(g,V(-.139,.207,0),.064,.066,.061,red)
+  for(const s of [-1,1])tuft(g,V(-.145,.209,0),V(-.193,.02+s*.065,.055*s),.045,s>0?red:0xe14e34)
   return g
 }
 function woodenLeg(){
   const g=new MeshData()
-  line(g,0x985120,.039,V(0,0,0),V(-.05,-.124,.075))
-  ball(g,V(-.05,-.119,.075),.056,.026,.044,0x633726)
-  ball(g,V(-.01,-.034,.022),.051,.021,.053,gold)
+  const p=(t:number)=>V(.058*t,.033-t*.164,.103*t)
+  sweep(g,[0,.25,.39,.5,.81,1].map(p),[.067,.065,.047,.036,.027,.038],10,0x9f5029,15,0)
+  for(const [t,r] of [[.04,.068],[.37,.055],[.86,.036]]){
+    sweep(g,[p(t),p(t+.1)],[r,r],12,t===.04?0x55332d:gold,15,0)
+    ball(g,p(t).add(V(0,0,r*.85)),.009,.009,.009,ivory)
+  }
+  ball(g,p(1),.042,.019,.043,0x462832)
   return g
 }
 function animal(d:Drain,a:Neighbour,parent:Group,mat:Material){
@@ -143,17 +229,19 @@ function animal(d:Drain,a:Neighbour,parent:Group,mat:Material){
   root.name=a.name
   part(pivot,m?mouse():turtle(col),mat)
   const head=part(pivot,m?mouseHead():turtleHead(col),mat)
+  head.name=a.name+' head'
   const awake=head.geometry,asleep=(m?mouseHead(true):turtleHead(col,true)).build()
-  head.position.set(m?.19:.258,m?.09:.027,0)
+  head.position.set(m?.19:.258,m?.136:.027,0)
   const legs:{limb:Mesh,s:number,front:number,peg:boolean}[]=[]
   for(const s of [-1,1])for(const front of [-1,1]){
-    const peg=m && front<0 && s>0,g=peg?woodenLeg():new MeshData()
+    const peg=m && front>0 && s>0,g=peg?woodenLeg():new MeshData()
     if(!peg){
       ball(g,V(.018,-.05,.052*s),m?.062:.081,.065,.083,m?fur:skin,-.25)
       ball(g,V(.067,-.1,.103*s),.088,.031,.059,m?pink:skin)
       for(let k=-1;k<=1;k++)line(g,ivory,.007,V(.11,-.09,(.1+.023*k)*s),V(.155,-.116,(.103+.031*k)*s))
     }
     const limb=part(pivot,g,mat)
+    if(peg)limb.name='Lefty'
     limb.position.set(front*(m?.217:.219),-.019,s*(m?.126:.172))
     legs.push({limb,s,front,peg})
   }
@@ -165,24 +253,42 @@ function animal(d:Drain,a:Neighbour,parent:Group,mat:Material){
     const t=d.time,stride=a.stride*(m?15:11),move=Math.min(1,a.speed*1.8),limp=m && !!d.peg
     root.position.copy(a.position)
     root.quaternion.copy(a.facing)
-    const roll=a.roll
-    pivot.rotation.x=roll+move*sin(stride)*(limp?.19:.066)
-    pivot.rotation.z=(m?-.074:0)+.03*move*cos(stride)+.013*sin(t*2)
+    const roll=a.roll,kick=a.paddle
+    pivot.rotation.x=roll+(a.swimming?.062*sin(kick):move*sin(stride)*(limp?.19:.066))
+    pivot.rotation.z=a.swimming?.057*cos(kick):(m?-.048:0)+.03*move*cos(stride)+.013*sin(t*2)
     pivot.position.y=.004*sin(t*3)+move*(limp?.047:.007)*Math.abs(cos(stride))+.15*(1-cos(roll))*.5
     pivot.rotation.y=m && d.radio.holding && a.position.y>.35?.21*sin(t*5):0
     if(swish)swish.rotation.y=.16*sin(t*4)
     head.rotation.z=.034*sin(t*3.7)+(m?-.11:.055)-(a.gesture?.25*Math.abs(sin(t*7)):0)
     head.rotation.y=.22*sin(t*1.5+a.index)
-    const sleeping=a.inside>.7 && !d.radio.holding
+    const tuck=m?0:a.tucked*a.tucked*(3-2*a.tucked)
+    const sleeping=m?a.inside>.96:tuck>.25
     head.geometry=sleeping?asleep:awake
-    if(sleeping){head.rotation.y=0;head.rotation.z=-.16}
-    head.position.x=(m?.19:.25)+(sleeping?-.12:.018*sin(t*2)+.016*move*sin(stride))
+    if(sleeping){head.rotation.y=0;head.rotation.z=m?-.16:0}
+    head.position.x=(m?.19:.25)+(sleeping?m?-.076:0:.018*sin(t*2)+.016*move*sin(stride))-.486*tuck
+    if(!m){
+      head.position.y=.027-.014*tuck
+      head.scale.set(1-tuck*.17,1-tuck*.37,1-tuck*.24)
+      head.visible=tuck<.97
+    }
     for(const {limb,front,s,peg} of legs){
       limb.visible=!peg || !d.peg
       const phase=stride+(front===s?0:PI)
       limb.rotation.z=.46*cos(phase)*move+(a.gesture && front>0?.62:0)
-      limb.rotation.y=s*(a.swimming?.94*sin(phase):.22*cos(phase))*move
+      limb.rotation.y=s*.22*cos(phase)*move
       limb.position.y=-.019+.055*Math.max(0,sin(phase))*move
+      if(!m){
+        limb.position.z=s*(.172-.104*tuck)
+        limb.scale.setScalar(1-.6*tuck)
+        if(a.swimming){
+          const sweep=kick+(front<0?1.62:0)
+          limb.position.y=.007+.03*sin(sweep)
+          limb.rotation.y=s*((front>0?-.65:-1.92)+.89*cos(sweep)*(.46+.54*move))
+          limb.rotation.x=s*(-.58+.46*sin(sweep))
+          limb.rotation.z=.14*sin(sweep)
+          limb.scale.set(1.22,.8,1.34)
+        }else limb.rotation.x=0
+      }
       if(a.beat==='back')limb.rotation.z+=.77*sin(t*8+s*front)
     }
   }

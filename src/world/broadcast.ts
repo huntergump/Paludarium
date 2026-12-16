@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import type { Drain, Player, Save } from './drain.ts'
 import { at, buttons, radio, speakers, type Game } from './drainData.ts'
 import { Speech } from './speech.ts'
+import type { Snail } from './tideline.ts'
 import { beaches, exits } from './fashionData.ts'
 import { Run } from './evacuation.ts'
 import { refuges, type Landing } from './refuges.ts'
@@ -59,6 +60,10 @@ export class Broadcast {
   private signal=0
   private after=0
   private tipped=new Set<number>()
+  private checkSnails=0
+  snailWins=0
+  assists=0
+  get warned(){return this.tipped.size}
   constructor(d:Drain){
     this.d=d;this.random=d.random
     const point=(s:typeof radio)=>d.paths.point(s)
@@ -82,10 +87,12 @@ export class Broadcast {
     if(this.stage==='race')return this.leto?.player.position??this.runners.find(r=>!r.arrived)?.player.position
   }
   snapshot():Board{
-    return {scores:this.scores.map(r=>[...r]),rounds:[...this.rounds],pending:this.pending,last:this.last}
+    return {scores:this.scores.map(r=>[...r]),rounds:[...this.rounds],pending:this.pending,last:this.last,snailWins:this.snailWins,assists:this.assists}
   }
   restore(save:Board){
     this.scores=save.scores;this.rounds=save.rounds;this.last=save.last
+    this.snailWins=save.snailWins??save.scores.reduce((n,r)=>n+(r[1].startsWith('Snail ')?r[3]+r[5]:0),0)
+    this.assists=save.assists??0
     // A reload before the deadline replays the call from a safe starting
     // position. A scored round has no pending signal and cannot pay twice.
     if(save.pending)this.start(save.pending)
@@ -95,33 +102,71 @@ export class Broadcast {
     if(this.busy || d.gandalf.challenge>=0 || d.fashion.lagoon.octa.act==='hide')return false
     this.pending=kind;this.stage='call';this.age=0;this.signal=0
     this.tipped.clear()
-    // A popular correspondent can tip off a few grazers during the
-    // transmission. They still have to crawl the real distance to shore.
-    if(kind==='ice' && d.rumour.heard.length>=2 && this.random()<.65){
-      const snails=d.fashion.snails.filter(s=>s.alive && s.entry===1 && s.position.y<0)
-      const roots=exits.map(e=>at(e,.18))
-      const tips=snails.map(s=>{
-        let cost=Infinity,goal=roots[0]
-        for(const target of roots){
-          const route=d.paths.route(s.site,target,undefined,-1,true)
-          if(route.some(l=>beaches.includes(l.edge)))continue
-          const length=route.reduce((v,l)=>v+Math.abs(l.t-l.from)*d.paths.edges[l.edge].length,0)
-          if(length<cost){cost=length;goal=target}
-        }
-        return {s,goal,cost}
-      })
-      for(const {s,goal} of tips.filter(t=>isFinite(t.cost)).sort((a,b)=>a.cost-b.cost).slice(0,2)){
-        s.wait=s.grazing=0
-        s.goal=-1
-        s.go(goal)
-        this.tipped.add(s.shell)
-      }
-      if(this.tipped.size)d.riff.say('Psst. Snow day. Tell the snails!',true)
-    }
+    this.checkSnails=0
+    this.seekSnails()
+    d.report('radio','Static on Ditto’s radio. Riff heads for the snails.')
     d.ditto.move('listen',radio)
     d.ditto.say('Wait. That’s my frequency!',true)
     this.after=0
     return true
+  }
+  private rootFor(s:Snail){
+    let cost=Infinity,goal=at(exits[0],.26)
+    for(const edge of exits){
+      const target=at(edge,edge>16?.18:.26)
+      const route=this.d.paths.route(s.site,target,undefined,-1,true)
+      if(route.some(l=>beaches.includes(l.edge)))continue
+      const length=route.reduce((v,l)=>v+Math.abs(l.t-l.from)*this.d.paths.edges[l.edge].length,0)
+      if(length<cost){cost=length;goal=target}
+    }
+    return {goal,cost}
+  }
+  // This search is deliberately blind to the selected channel. A warning
+  // only counts once Riff really reaches a grazer in the water.
+  private seekSnails(){
+    const d=this.d,r=d.riff
+    let best=Infinity,via:Vector3|undefined
+    let end=d.water.nearest(r.site).site
+    for(const s of d.fashion.snails){
+      if(!s.alive || s.entry<1 || s.position.y>=0 || s.warned)continue
+      const {goal,cost}=this.rootFor(s)
+      const distance=s.position.distanceTo(r.position)
+      const value=cost+distance*.46
+      if(value>=best)continue
+      const p=s.position.clone()
+      p.y=Math.min(-.95,p.y+1.86)
+      p.z=Math.min(7.28,p.z)
+      if(d.water.nav.space.obstacle(p,.48))p.z=7.26
+      if(d.water.nav.space.obstacle(p,.42))continue
+      via=p;best=value
+      end=d.water.docks.find(a=>a.site.edge===goal.edge)!.site
+    }
+    r.move('chat',end,0,via)
+    r.say('Shells up! Could be either one!',true)
+  }
+  private warn(dt:number){
+    const d=this.d,r=d.riff
+    const dry=!r.swimming
+    r.step(dt,r.swimming?3.22:1.58)
+    if(dry && r.swimming)d.sound('splash',r.position)
+    if(!r.swimming || (this.checkSnails-=dt)>0 || this.tipped.size>=3)return
+    this.checkSnails=.28
+    for(const s of d.fashion.snails){
+      if(!s.alive || s.entry<1 || s.warned || s.position.y>=0 || s.position.distanceToSquared(r.position)>4.25**2)continue
+      const {goal,cost}=this.rootFor(s)
+      if(!Number.isFinite(cost))continue
+      s.wait=s.grazing=s.retreat=0;s.goal=-1;s.warned=true
+      s.go(goal)
+      this.tipped.add(s.shell)
+      r.say('Psst! Wait by the waterline!',true)
+      d.report('snail',this.tipped.size===1?'Riff warns Snail '+s.shell+' about the static.':
+        'Snail '+s.shell+' gets a head start from Riff.')
+      if(this.tipped.size>=3)break
+    }
+    if(r.resting && this.tipped.size<3){
+      this.checkSnails=1
+      this.seekSnails()
+    }
   }
   private safe(r:Run){
     if(r===this.splint)return this.rescued && !!this.leto?.arrived
@@ -132,11 +177,17 @@ export class Broadcast {
     const d=this.d,kind=this.pending!,ice=kind==='ice'
     this.stage='race';this.age=0;this.left=duration;this.rescued=false
     d.sound('alarm',this.alarms[kind])
+    d.report('radio',ice?'Ditto sounds the ice alarm. Make for shore!':'Ditto sounds the lava alarm. Get off the ground!')
+    for(const s of d.fashion.snails){
+      if(!s.warned)continue
+      s.warned=false
+      if(!ice)s.stop()
+    }
     this.runners=d.cast().filter(p=>{
       if(!eligible(p.role,kind))return false
       // A snail already on the bottom shouldn't win every lava game.
       // Raft and pipe users must reach a particular refuge regardless of height.
-      if(p.role==='snail' && this.tipped.has((p.body as {shell:number}).shell))return true
+      if(ice && p.role==='snail' && this.tipped.has((p.body as {shell:number}).shell))return true
       if(p.role==='mouse' || p.role==='shrimp' || p.id===3 && !ice)return true
       if(['frog','octopus','spy','turtle','hermit','snail'].includes(p.role))
         return ice?p.position.y<=.07:p.position.y>=-.08
@@ -170,7 +221,14 @@ export class Broadcast {
       if(!score){score=[id,name,0,0,0,0];this.scores.push(score)}
       score[col]++
       const won=this.safe(r)
-      if(won){score[kind==='lava'?3:5]++;winners.push(id)}
+      if(won){
+        score[kind==='lava'?3:5]++;winners.push(id)
+        if(r.player.role==='snail'){
+          this.snailWins++
+          if(this.tipped.has((r.player.body as Snail).shell))this.assists++
+          this.d.report('snail',name+' beats the buzzer!')
+        }
+      }
       if(id<=5 || this.random()<.12)speech?.say(id===5?(won?'Son?':'Did I win bingo?'):
         id===2?'Curious. Nothing happened.':won?'Safe!':'That counted?',{delay:this.random()*2})
     }
@@ -186,6 +244,7 @@ export class Broadcast {
       this.scores.length=96
     }
     this.pending=undefined;this.stage='return';this.age=0
+    this.d.report('radio',winners.length+' of '+entrants.length+' safe.'+(this.last.rescued?' Leto saved Splint!':' False alarm again.'))
     this.announce('False alarm. Again.')
     this.after=32
   }
@@ -251,6 +310,7 @@ export class Broadcast {
       }
       return
     }
+    this.warn(dt)
     t.step(dt,t.swimming?2.55:1.01)
     if(this.stage!=='button' && (this.signal-=dt)<=0){
       this.signal=5

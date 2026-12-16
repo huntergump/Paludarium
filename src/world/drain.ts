@@ -4,11 +4,12 @@ import type { Fashion } from './fashion.ts'
 import type { Chameleon } from './chameleon.ts'
 import type { Journal } from './journal.ts'
 import type { CrabPaths, Station } from './crabPaths.ts'
-import { ground } from './fashionData.ts'
+import { exits, ground } from './fashionData.ts'
 import { Walker } from './tideline.ts'
 import { cricketName, patches } from './patches.ts'
 import { Speech } from './speech.ts'
 import { at, box, crumbs, names, objects, parts, radio, sewer, trees, type Game } from './drainData.ts'
+import { TurtleRoutes, launch, stroke, type Voyage } from './turtleRoutes.ts'
 import { Broadcast } from './broadcast.ts'
 
 export type Save=NonNullable<Snapshot['drain']>
@@ -36,14 +37,21 @@ export class Neighbour extends Walker {
   gesture=0
   normal=new Vector3()
   private bed:Vector3
+  private water:TurtleRoutes
+  private voyage?:Voyage
+  paddle=0
+  tucked=0
+  get cruising(){return !!this.voyage?.underway}
+  get walking(){return !!this.voyage || super.walking}
   private pillow=new Quaternion()
-  constructor(paths:CrabPaths,i:number,place:Station){
+  constructor(paths:CrabPaths,i:number,place:Station,water:TurtleRoutes){
     super(paths,place,[.16,-.12,.1,-.19,0][i])
+    this.water=water
     this.pillow.setFromAxisAngle(up,i===4?-.9:i%2?-1:-2.14)
     this.index=i
     this.name=names[i]
     this.goal={...place}
-    this.bed=i===4?porch(paths).addScaledVector(up,.18):
+    this.bed=i===4?porch(paths).add(new Vector3(.09,.134,-.835)):
       arch(paths).add(new Vector3(i%2?-.54:.54,i<2?.16:.42,i<2?.57:-.12))
     this.locate(0)
   }
@@ -51,12 +59,22 @@ export class Neighbour extends Walker {
   say(line:string,important=false,delay=0){
     this.speech.say(line,{duration:2.25,important,delay,tone:delay?'reply':'plain'})
   }
-  move(beat:Beat,goal=this.site,wait=0){
+  move(beat:Beat,goal=this.site,wait=0,via?:Vector3){
     this.beat=beat
     this.age=0
     this.wait=wait
+    const here=this.cruising?this.position:undefined
+    if(here && goal===this.site)goal=this.water.nearestPoint(here).site
     this.goal=at(goal.edge,goal.t)
     this.stop()
+    this.voyage=undefined
+    const crossing=['scout','salvage','repair','chat','help','home','listen','button'].includes(beat)
+    if(this.index<4 && (here || via || crossing && Math.abs(this.paths.point(goal).x-this.position.x)>8)){
+      this.voyage=this.water.cruise(this.site,goal,this.index,here,via)
+    }
+    if(!this.cruising)this.walkTo(this.voyage?.start??this.goal)
+  }
+  private walkTo(goal:Station){
     if(!same(this.site,goal))this.go(goal,ground.includes(this.site.edge) && ground.includes(goal.edge))
   }
   get resting(){return !this.walking && !this.wait}
@@ -65,8 +83,9 @@ export class Neighbour extends Walker {
     this.pose(dt)
     const y=this.position.y,mouse=this.index===4
     this.normal.copy(up).applyQuaternion(this.facing)
-    this.position.addScaledVector(this.normal,mouse?.17:.15)
-    if(!mouse && y<-.5){
+    if(!mouse && exits.includes(this.site.edge))launch(this.site,this.position,this.time)
+    else this.position.addScaledVector(this.normal,mouse?.17:.15)
+    if(!mouse && !exits.includes(this.site.edge) && y<-.5){
       const ease=MathUtils.smoothstep(-y,.5,2)
       this.position.y+=ease*(.32+.1*Math.sin(this.time*2.1))
       this.position.z+=.32*ease
@@ -87,32 +106,61 @@ export class Neighbour extends Walker {
       this.gesture=1
     }
     const behind=this.beat==='sleep'?1:0
+    this.tucked=MathUtils.clamp(this.tucked+dt*(behind && this.inside>.64?.96:-1.74),0,1)
     const before=this.inside
     this.inside=MathUtils.clamp(this.inside+dt*(behind?1:-1)*(this.index===4?.119:.79),0,1)
+    if(this.swimming)this.paddle+=dt*(this.cruising?6.4:5.1)
+    const trip=this.voyage
+    if(trip?.underway){
+      this.time+=dt
+      const distance=stroke(this.position,this.facing,trip.course,this.paddle,Math.max(2.24,pace),dt)
+      this.speed=dt?distance/dt:0
+      this.stride+=distance
+      if(!trip.course.length){
+        this.site={...trip.end}
+        this.voyage=undefined
+        this.walkTo(this.goal)
+      }
+      return
+    }
     this.walk(dt,this.inside?0:pace)
     this.locate(dt)
+    if(trip && !this.inside && !this.wait && !super.walking)trip.underway=true
     if(dt && before!==this.inside){
-      const distance=Math.abs(before-this.inside)*(this.index===4?7.3:1.32)
+      const distance=Math.abs(before-this.inside)*(this.index===4?8.1:1.32)
       this.stride+=distance
       this.speed=distance/dt
       if(this.index===4){
         this.pillow.setFromAxisAngle(up,behind?1.81:-1.33)
         this.facing.copy(this.pillow)
       }
-    }else if(this.index===4 && this.inside===1)this.pillow.setFromAxisAngle(up,-.93)
+    }else if(this.index===4 && this.inside===1)this.pillow.rotateTowards(this.normalTurn,dt*3)
+  }
+  private normalTurn=new Quaternion().setFromAxisAngle(up,-1.24)
+  private restoreSwim(row:Save['crew'][number]){
+    if(this.index===4 || !row.sea)return
+    const position=new Vector3(...row.sea)
+    const trip=this.water.cruise(this.site,this.goal,this.index,position)
+    if(!trip)return
+    this.stop()
+    this.voyage=trip
+    this.position.copy(position)
   }
   save(){
     const {site,goal,beat,wait,age,meter,hunger,today,total}=this
-    return {site:{...site},goal:{...goal},beat,wait,age,meter,hunger,today,total}
+    const sea=this.cruising?[this.position.x,this.position.y,this.position.z] as [number,number,number]:undefined
+    return {site:{...site},goal:{...goal},beat,wait,age,meter,hunger,today,total,sea,inside:this.inside}
   }
   load(row:Save['crew'][number]){
-    const {beat,goal,wait,age,...values}=row
+    const {beat,goal,wait,age,inside,sea,...values}=row
     Object.assign(this,values,{site:{...row.site}})
     this.move(beat,goal,wait)
     this.age=age
-    this.inside=beat==='sleep'?1:0
+    this.inside=inside??(beat==='sleep'?1:0)
+    this.tucked=beat==='sleep'?this.inside:0
     this.roll=beat==='back'?Math.PI:0
     this.locate(0)
+    this.restoreSwim(row)
   }
 }
 
@@ -128,8 +176,10 @@ export class Drain {
   readonly gandalf:Chameleon
   readonly book:Journal
   readonly radio:Broadcast
+  readonly water:TurtleRoutes
   readonly random:()=>number
   sound:(cue:Sound,p:Vector3)=>void=()=>{}
+  report:(icon:string,line:string)=>void=()=>{}
   time=0
   day:number
   night=-1
@@ -154,7 +204,8 @@ export class Drain {
   constructor(f:Fashion,g:Chameleon,book:Journal,day:number,random=Math.random){
     this.fashion=f;this.gandalf=g;this.paths=f.paths;this.book=book
     this.day=day;this.random=random
-    this.crew=[at(25,.08),at(25,.47),at(25,.81),at(2,.3),box].map((site,i)=>new Neighbour(f.paths,i,site))
+    this.water=new TurtleRoutes(f.paths,f.lagoon.nav.space)
+    this.crew=[at(25,.08),at(25,.47),at(25,.81),at(2,.3),box].map((site,i)=>new Neighbour(f.paths,i,site,this.water))
     this.mouse.move('sleep')
     this.mouse.inside=1
     this.mouse.locate(0)
@@ -212,7 +263,8 @@ export class Drain {
     if(m.beat==='sleep'){
       if(dark && this.night<night){
         this.night=night;this.recovered=false
-        m.say(this.peg?'Left, right… left?':'Breakfast. Or was it supper?')
+        this.report('mouse',this.peg?'Splint sets out to find Lefty.':'Splint leaves the carton in search of crumbs.')
+        m.say(this.peg?'Port, starboard… port?':'Breakfast. Or was it supper?')
         m.move(this.peg?'search':'food',crumbs[this.pick(crumbs.length)],2)
       }
       return
@@ -231,13 +283,17 @@ export class Drain {
         m.move('search',this.peg,5)
       }else{
         this.peg=undefined;this.aware=false;this.recovered=true;m.count()
-        m.say('There you are, Lefty!',true)
+        this.report('mouse','Splint finds his peg leg.')
+        m.say('There you arrr, Lefty!',true)
         m.move('food',crumbs[this.pick(crumbs.length)],4)
       }
     }else if(m.beat==='food'){
       m.hunger=5;m.gesture=2
       m.say('One for the road…')
-      if(!this.recovered)this.peg={...m.site}
+      if(!this.recovered){
+        this.peg={...m.site}
+        this.report('mouse','Splint leaves Lefty behind with the crumbs.')
+      }
       m.move('home',box,3)
     }
   }
@@ -247,13 +303,15 @@ export class Drain {
     this.wet=this.random()<.53
     const stop=this.wet?at(13+this.tree,.39):this.paths.station(this.tree)
     this.paths.point(stop,this.landing)
-    this.landing.y+=.16
+    if(this.wet)launch(stop,this.landing)
+    else this.landing.y+=.16
     m.move('fall')
     m.goal=stop
   }
   flip(by:string){
     if(this.milo.beat!=='back')return false
     this.milo.move('idle',this.milo.site,3)
+    this.report('baby',by==='Leto'?'Leto flips Milo upright.':'Milo gets a helping hand.')
     this.milo.say('Saved the shell, '+by+'!',true)
     return true
   }
@@ -268,6 +326,7 @@ export class Drain {
       m.roll=t*Math.PI*(this.wet?2:1)
       if(t===1){
         m.site={...m.goal};m.meter=100;m.count()
+        this.report('baby',this.wet?'Milo splashes down from '+trees[this.tree]+'.':'Milo lands upside down at '+trees[this.tree]+'.')
         if(this.wet){
           this.sound('splash',m.position)
           m.roll=0;m.move('idle',this.paths.station(this.tree))
@@ -281,7 +340,7 @@ export class Drain {
       if(m.age%14<dt)m.say('I meant to do that. Flip me?')
       return
     }
-    m.step(dt,m.beat==='climb'?.54:.91)
+    m.step(dt,m.swimming?2.45:m.beat==='climb'?.54:.91)
     if(m.beat==='climb'){
       const height=Math.max(0,m.position.y-this.paths.nodes[this.tree].y-.15)
       this.heights[this.tree]=Math.max(this.heights[this.tree],Math.round(height*100)/100)
@@ -293,6 +352,7 @@ export class Drain {
     if(!m.resting)return
     if(m.beat==='scout'){
       m.move('climb',at(9+this.tree,.34+.64*this.random()))
+      this.report('baby','Milo starts climbing at '+trees[this.tree]+'.')
       m.say('Going vertical!',true)
     }else{
       this.tree=(this.tree+1+this.pick(3))%4
@@ -313,6 +373,7 @@ export class Drain {
       this.part=(this.part+1+this.pick(parts.length-1))%parts.length
       if(++this.attempts>=3 || this.random()<.37){
         this.attempts=0
+        this.report('radio','Ditto coaxes a signal out of the radio.')
         d.meter=100;d.count();d.say('A SIGNAL! I knew it!',true)
         this.sound('static',d.position)
         d.move('static',d.site,3)
@@ -321,7 +382,10 @@ export class Drain {
         d.move('idle',d.site,5)
       }
     }else if(d.beat==='salvage' || this.cargo){
-      if(!this.cargo)d.say('A '+objects[this.part]+'! We’re saved!')
+      if(!this.cargo){
+        this.report('baby','Ditto finds a '+objects[this.part]+' for the radio.')
+        d.say('A '+objects[this.part]+'! We’re saved!')
+      }
       this.cargo=true;d.meter=97;d.move('repair',radio,2)
     }else{
       d.move('salvage',parts[this.part])
@@ -413,6 +477,7 @@ export class Drain {
     if(line===r.line)line=stories.find(t=>t!==line)!
     r.line=line;r.serial++;r.heard=[];r.quiet=r.age=0
     this.riff.meter=24
+    if(!topic)this.report('baby','Riff’s rumour · “'+line+'”')
     this.riff.say(line)
   }
   bulletin(kind:Game){this.news(kind)}
@@ -435,7 +500,7 @@ export class Drain {
         return
       }
     }
-    if(dark)return
+    if(dark || this.radio.pending)return
     if(!r.line || r.heard.length>=64 || r.quiet>24 || a.meter<5){this.news();return}
     const cast=this.cast().filter(p=>p.speech && p.id!==4 && p.role!=='cricket' && p.role!=='mouse')
     for(const sender of [a,...cast.filter(p=>r.heard.includes(p.id))]){
@@ -464,7 +529,7 @@ export class Drain {
     const dark=hour<4.5 || hour>=19.5
     this.splint(dt,dark,hour)
     for(const [i,t] of this.crew.entries()){
-      if(i===4 || (i===1 && this.radio.pending))continue
+      if(i===4 || ((i===1 || i===3) && this.radio.pending))continue
       if(i===0 && (t.beat==='fall'||t.beat==='back')){this.surf(dt);continue}
       if(i===2 && this.milo.beat==='back'){this.hero(dt);continue}
       if(dark){

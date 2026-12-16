@@ -159,6 +159,9 @@ export class Fashion {
     if(s.entry<1){s.emerge(dt);return}
     s.hunger=Math.min(100,s.hunger+.4*dt)
     s.grazing=Math.max(0,s.grazing-dt)
+    // Riff knows there is a broadcast, but not which way to run yet.
+    // Wait just underwater on a root so either direction remains possible.
+    if(s.warned){s.walk(dt,.34);return}
     const alarm=this.hermits.some(h=>h.position.distanceToSquared(s.position)<.57)
     s.retreat=MathUtils.damp(s.retreat,alarm?1:0,alarm?7:1.6,dt)
     s.walk(dt,(Math.abs(s.position.x)<18?.31:.235)*(1-.62*s.retreat))
