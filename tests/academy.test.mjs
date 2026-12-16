@@ -118,6 +118,52 @@ test('a full day links class changes, recess, an office visit, lunch and a next-
   assert.ok(a.presented>0)
 })
 
+test('a missed duet gets just one retry at the next break',()=>{
+  const {academy:a}=setup()
+  a.enrol(3,9)
+  const play=a.recess
+  play.queue=[5]
+  a.seen[5]=2
+  play.update(a,1)
+  assert.equal(play.busy(5),false)
+  a.enrol(3,10)
+  a.enrol(3,12.75)
+  assert.ok(play.reserved(5))
+  play.queue=[5]
+  a.age=9
+  play.update(a,1)
+  a.enrol(3,16)
+  // No carry-over beyond one retry. This rotation schedules Vera.
+  a.enrol(3,17.5)
+  assert.equal(play.reserved(5),false)
+})
+
+test('a nearby seeker counts for Pell and a referee must see the tag',()=>{
+  const {academy:a,book}=setup()
+  a.enrol(1,9)
+  a.recess.queue=[]
+  a.seen.fill(1)
+  for(const [i,id] of [9,4,16,13,17].entries()){
+    a.seen[id]=0
+    a.fish[id].position.set(i-2,-2,5)
+  }
+  a.match()
+  assert.equal(a.games[0].target,9)
+  assert.ok(a.games[0].hide)
+  a.match()
+  const game=a.games[1]
+  assert.ok(game.sideline)
+  assert.ok(a.occupied(16))
+  assert.notEqual(game.it,16)
+  assert.notEqual(game.target,16)
+  a.seen[16]=1
+  game.age=3
+  a.fish[game.it].position.copy(a.fish[game.target].position)
+  a.play(.05)
+  assert.equal(a.referee,undefined)
+  assert.ok(!book.history.some(e=>e[2][2]==='scrimmage'))
+})
+
 test('a live lab and the fish positions survive saving during a jump',()=>{
   const {academy:a,school}=setup()
   a.enrol(1,12)

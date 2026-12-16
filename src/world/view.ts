@@ -279,12 +279,13 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       const sweep=Math.sin(tour*.032)
       const x=clamp(1.22*sweep*(.56+.44*sweep*sweep),-1,1)*(sweep<0?-limit.left:limit.right)
       const y=MathUtils.lerp(homeY+.65*Math.cos(tour*.057),low,edge)
-      const scene=director?.update(ui.paused?0:dt,focus.x)
+      const scene=director?.update(ui.paused?0:dt,focus.x,width/pixelsHigh>=1.58)
       // Ease toward the action and back onto the moving tour at 1×.
       // Limit the commanded travel as well as damping the actual camera.
       if(director && dt>0){
         const dx=(scene?.x??x)-focus.x
-        const dy=(scene?clamp(scene.y,scene.y<0?MathUtils.lerp(.8,low,edge):1.2,7):y)-focus.y
+        const waterline=scene && scene.y<-5?-.92:MathUtils.lerp(.8,Math.min(.08,low),edge)
+        const dy=(scene?clamp(scene.y,scene.y<0?waterline:1.2,7):y)-focus.y
         const step=ui.paused?0:Math.min(dt*1.25,dt*(scene?3.6:2.1)/Math.max(.01,Math.hypot(dx,dy)))
         focus.x+=dx*step
         focus.y+=dy*step

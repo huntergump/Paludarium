@@ -1,7 +1,7 @@
 import { panels, type Panel } from './campus.ts'
 import type { Outfall } from './outfall.ts'
 import { Box3, CatmullRomCurve3, Line3, Vector3 } from 'three'
-import { bed, bounds, burrow, type Habitat, type Limb, type XYZ } from './habitat.ts'
+import { bed, bedCeiling, bounds, burrow, type Habitat, type Limb, type XYZ } from './habitat.ts'
 
 type Solid = Panel & {axis?:Line3}
 const cell=4
@@ -13,6 +13,7 @@ const ceiling=-.18
 export class SwimSpace {
   private grid = new Map<number,Solid[]>()
   private closest = new Vector3()
+  private midpoint = new Vector3()
 
   readonly outfall?:Outfall
   constructor(layout:Habitat,extra:Limb[]=[],outfall?:Outfall){
@@ -56,7 +57,10 @@ export class SwimSpace {
     if(!Number.isFinite(r) || r<0 || !Number.isFinite(p.x+p.y+p.z)) return 'invalid volume'
     if(p.y+r>ceiling || p.x-r<bounds.left || p.x+r>bounds.right ||
       p.z-r<bounds.back || p.z+r>bounds.front)return 'water boundary'
-    if(p.y<bed(p.x,p.z)+.68+1.48*r)return 'bed'
+    // Skip the sand height calculation for mid-water probes that are
+    // above even the highest possible bed at this depth.
+    const floor=p.y-.68-1.48*r
+    if(floor<bedCeiling(p.z) && p.y<bed(p.x,p.z)+.68+1.48*r)return 'bed'
     return this.solid(p,r)
   }
 
@@ -67,7 +71,9 @@ export class SwimSpace {
         const bucket=this.grid.get(x*100+z)
         if(!bucket)continue
         for(const solid of bucket){
-          if(solid.box.distanceToPoint(p)>r)continue
+          const {min,max}=solid.box
+          if(p.y>max.y+r || p.y<min.y-r || p.x>max.x+r || p.x<min.x-r ||
+            p.z>max.z+r || p.z<min.z-r || solid.box.distanceToPoint(p)>r)continue
           const local=solid.local
           if(local && local.box.distanceToPoint(this.closest.copy(p).applyMatrix4(local.inverse))>r)continue
           if(!solid.axis)return solid.name
@@ -84,7 +90,7 @@ export class SwimSpace {
   clear(a:Vector3,b:Vector3,r:number) {
     const len=a.distanceTo(b)
     const count=Math.max(1,Math.ceil(len/.12))
-    const p=new Vector3()
+    const p=this.midpoint
     for(let i=0;i<count;i++){
       p.lerpVectors(a,b,(i+.5)/count)
       if(this.obstacle(p,r+len/(2*count)))return false

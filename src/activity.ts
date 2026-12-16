@@ -88,12 +88,14 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
   }
 
   function row([day,minute,fact]:LogEntry){
-    const [icon,line,...participants]=story(fact,fashion.seed)
+    const [icon,caption,...participants]=story(fact,fashion.seed)
+    let line=caption
     const item=eventRow(minute,icon,line),button=document.createElement('button')
     const time=item.querySelector('time')!
     time.dataset.day='Day '+day
     button.append(...item.childNodes)
     item.append(button)
+    const label=button.querySelector('span')!
     let subject=participants[0]
     function lookup(){
       const target=resolveSubject(fashion,subject)
@@ -109,6 +111,16 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
       const match=key?participants.find(s=>subjectKey(s)===key):participants[0]
       item.hidden=!match
       if(match){
+        if(fact[0]==='recap'){
+          const text=key?story(fact,fashion.seed,key)[1]:caption
+          const note=key?fact[1].find(([,id,,other])=>key==='fish-'+id || key==='fish-'+other):undefined
+          const at=note?.[0]??minute
+          time.textContent=String(Math.floor(at/60)).padStart(2,'0')+':'+String(at%60).padStart(2,'0')
+          if(line!==text){
+            label.textContent=line=text
+            item.removeAttribute('title')
+          }
+        }
         subject=match
         lookup()
       }
@@ -171,4 +183,14 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
 
   for(const entry of book.history)append(entry,false)
   book.onEvent=append
+  book.onRevision=(index,entry)=>{
+    // Refresh an existing class recap without pushing a new line or
+    // pulling a reader out of their current creature's history.
+    const old=rows[index].item,focused=old.contains(document.activeElement)
+    const next=row(entry)
+    rows[index]=next
+    old.replaceWith(next.item)
+    if(expanded){updateChoices();tally()}
+    if(focused)next.item.querySelector('button')!.focus({preventScroll:true})
+  }
 }

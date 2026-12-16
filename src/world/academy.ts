@@ -46,7 +46,7 @@ export function historyQuestion(history:readonly LogEntry[],day:number){
 }
 
 const newRoom=()=>({elapsed:0,flags:0,question:['',''] as readonly [string,string],missing:-1,search:0,actor:-1,joker:-1,inside:0,challenger:-1})
-type Match={it:number,target:number,hide:boolean,age:number,site:Vector3}
+type Match={it:number,target:number,hide:boolean,age:number,site:Vector3,sideline?:Vector3}
 export class Academy {
   readonly school:FishSchool
   readonly seed:number
@@ -73,6 +73,15 @@ export class Academy {
   private meeting=0
   private conference=0
   private games:Match[]=[]
+  private referee?:Match
+  private countedIn=false
+  private officiated=false
+
+  // Expose live games to Ambient without giving it control of the players.
+  matchFocus(id:number){
+    if(id===16)return this.referee?.sideline
+    if(id===9 && this.games.some(g=>g.target===9 && g.hide))return this.fish[9].position
+  }
   private nextGame=0
   private last?:LogEntry
   private minute=0
@@ -206,6 +215,8 @@ export class Academy {
     this.age=0
     this.seats=[]
     this.games=[]
+    this.referee=undefined
+    this.countedIn=this.officiated=false
     this.recess.reset(this)
     this.nextGame=this.phase==='lunch'?8:2
     this.staffTalk=this.meeting=0
@@ -549,20 +560,29 @@ export class Academy {
   }
 
   occupied(i:number){
-    return i===this.visitor || !!this.seen[i] || [0,7,12].includes(i) || (i===10 && !!this.habitat) ||
+    return (i===16 && !!this.referee) || i===this.visitor || !!this.seen[i] || [0,7,12].includes(i) || (i===10 && !!this.habitat) ||
       this.games.some(g=>g.it===i||g.target===i)
   }
   private match(){
     const busy=(i:number)=>this.occupied(i)||this.recess.reserved(i)
     const pairs=this.fish.slice(0,24).map((_,i)=>i).filter(i=>!busy(i))
     if(pairs.length<2)return
-    const it=pairs[Math.floor(this.rng()*pairs.length)]
-    const target=pairs.filter(i=>this.groupOf[i]!==this.groupOf[it])
+    // Give Pell a count-in with someone close enough to hear it. A
+    // neighbouring class gets first refusal, then a nearby classmate.
+    const near=(id:number)=>pairs.filter(i=>i!==id && i!==16 && this.see(id,i,6))
+      .sort((a,b)=>Number(this.groupOf[a]===this.groupOf[id])-Number(this.groupOf[b]===this.groupOf[id]) ||
+        this.fish[a].position.distanceToSquared(this.fish[id].position)-this.fish[b].position.distanceToSquared(this.fish[id].position))
+    const seeker=!this.countedIn && pairs.includes(9)?near(9)[0]:undefined
+    const local=seeker===undefined && !this.officiated && pairs.includes(16)?near(16):[]
+    const whistle=local.length>=2
+    const it=seeker??(whistle?local[0]:pairs[Math.floor(this.rng()*pairs.length)])
+    const target=seeker!==undefined?9:whistle?local[1]:pairs.filter(i=>this.groupOf[i]!==this.groupOf[it])
       .sort((a,b)=>this.fish[a].position.distanceToSquared(this.fish[it].position)-
         this.fish[b].position.distanceToSquared(this.fish[it].position))[0]
     if(target===undefined)return
     const p=this.fish[target].position
-    const hide=target===9||this.rng()<.48
+    const hide=target===9||(!whistle && this.rng()<.48)
+    if(target===9)this.countedIn=true
     let site=p.clone()
     // Cross-class games drift between the islands, not always to the centre.
     for(let i=0;i<14;i++){
@@ -572,8 +592,23 @@ export class Academy {
       site=q
       if(!hide||this.school.water.solid(q,1.7))break
     }
-    this.games.push({it,target,site,hide,age:0})
+    const match:Match={it,target,site,hide,age:0}
+    if(!hide && !this.officiated && pairs.includes(16) && it!==16 && target!==16 &&
+       this.fish[16].position.distanceToSquared(site)<18**2){
+      // Stay beside the finish, outside the swimmers' paths. The whistle
+      // still requires a clean sight line at the instant of the tag.
+      for(const dx of [-1.65,1.65,0]){
+        const spot=site.clone().add(new Vector3(dx,.55,dx?.65:1.6))
+        if(this.school.water.obstacle(spot,.64)||this.sight.blocked(spot,site))continue
+        match.sideline=spot
+        this.referee=match
+        this.officiated=true
+        break
+      }
+    }
+    this.games.push(match)
     this.say(target,hide?'Count to five!':'Catch me!')
+    if(target===9)this.say(it,'One… two… no peeking.',1.3)
   }
   private play(dt:number){
     this.nextGame-=dt
@@ -585,6 +620,12 @@ export class Academy {
     for(let i=this.games.length-1;i>=0;i--){
       const game=this.games[i],{it,target,site,hide}=game
       game.age+=dt
+      if(this.referee===game){
+        if(this.seen[16]||this.visitor===16){
+          this.referee=undefined
+          if(this.visitor!==16)this.release(16)
+        }else this.go(16,game.sideline!,3.16,Math.atan2(site.z-game.sideline!.z,site.x-game.sideline!.x),'Watching the finish line')
+      }
       const stopped=!!this.seen[it]||!!this.seen[target]
       const found=game.age>(hide?5:1.75) && this.see(it,target,hide?2:1)
       if(found || game.age>23 || stopped){
@@ -592,7 +633,8 @@ export class Academy {
           this.say(it,hide?'Found you!':'Tag!',0,true)
           this.quip(target,1.6)
           this.reward(it,14);this.reward(target,target===17?14:7)
-          if(!hide && ![it,target].includes(16) && this.see(16,target,4.3)){
+          if(!hide && (this.referee===game || (!this.occupied(16) && !this.recess.busy(16))) && this.see(16,target,4.3)){
+            this.fish[16].perform('nod')
             this.say(16,'Clean tag. Play on.',1.3)
             this.reward(16)
             this.log(16,'scrimmage',it)
@@ -602,6 +644,7 @@ export class Academy {
             this.previous=this.age
           }
         }else if(!stopped)this.reward(target,12)
+        if(this.referee===game){this.referee=undefined;this.release(16)}
         this.games.splice(i,1)
         this.release(it);this.release(target)
         continue
@@ -617,7 +660,7 @@ export class Academy {
     if(!this.exhibit || this.exhibit[0]!==this.day+1)return
     const group=this.groups[this.exhibit[1]]
     for(const [index,id] of group.entries()){
-      if((this.free && [0,10,12].includes(id)) || this.recess.busy(id) || id===this.visitor || this.exhibit[2]&(1<<id) || this.games.some(g=>g.it===id || g.target===id))continue
+      if((this.free && [0,10,12].includes(id)) || this.recess.busy(id) || (id===16 && this.referee) || id===this.visitor || this.exhibit[2]&(1<<id) || this.games.some(g=>g.it===id || g.target===id))continue
       const goal=this.pickup(index)
       if(this.go(id,goal,3.22,left,'Looking for a spring')){
         this.exhibit[2]|=1<<id

@@ -108,9 +108,12 @@ const treeIndex=z.int().check(z.gte(0),z.lt(trees.length))
 export type Visitor=z.infer<typeof visitor>
 const swimmer=z.int().check(z.gte(0),z.lt(fishTypes.length))
 const student=z.int().check(z.gte(0),z.lt(24))
+export const routineActions=['answer','trial','drill','replay','labDive','debate','tag','found','whisper','flight','lift'] as const
+const classNote=z.tuple([minute,swimmer,z.enum(routineActions),swimmer])
 const eventFact=z.union([
+  z.tuple([z.literal('recap'),z.array(classNote).check(z.minLength(1),z.maxLength(16))]),
   z.tuple([z.literal('classmate'),student,z.union([z.enum(['Riff','gus','vlad','carmilla']),z.strictObject({hermit:designer}),z.strictObject({shrimp:count})])]),
-  z.tuple([z.literal('school'),swimmer,z.enum(['tag','found','search','return','sent','repair','exhibit','staff','answer','drill','assigned','trial','ride','flight','whisper','lift','wrongJar','recital','replay','relay','dance','debate','solitude','exhibitFind','scrimmage','labDive','extra','forecast','survey','rumour']),swimmer]),
+  z.tuple([z.literal('school'),swimmer,z.enum([...routineActions,'search','return','sent','repair','exhibit','staff','assigned','ride','wrongJar','recital','relay','dance','solitude','exhibitFind','scrimmage','extra','forecast','survey','rumour']),swimmer]),
   z.tuple([z.enum(['gus','gandalf','vlad','carmilla','hat','jar','gusFly','gandalfFly','stash',
     'vladTag','carmillaTag','search','crumbs','found','lost','flip','help','signal','static','ice','lava',
     'prod','sulk','leaf','breakdown','assist','clue','strike'])]),

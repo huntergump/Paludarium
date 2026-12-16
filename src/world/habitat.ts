@@ -31,6 +31,13 @@ export function randomSource(seed: number) {
 }
 
 export const burrow=[-1.36,1.82] as const
+// Upper bound for swim collision checks. The three ripples total .64.
+// On either side of x=0, one mound contributes at most .05, so the
+// combined rise is always below 1.71, even before the hollows.
+export function bedCeiling(z:number){
+  const back=Math.max(0,-z-2)
+  return -8.28+.64+1.71+.017*back*back
+}
 export function bed(x:number,z:number) {
   return -8.28 + .27*Math.sin(.71*x+.15*z) + .24*Math.sin(z*.76+.43*x)
     + .13*Math.sin(x*1.55-z*.9) + 1.65*Math.exp(-((x+9)**2+(z-1)**2)/23)

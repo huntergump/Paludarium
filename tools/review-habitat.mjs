@@ -78,6 +78,8 @@ function run(seed){
   const drain=new Drain(fashion,g,book,1,randomSource(seed+452))
   drain.school=school
   book.connect(drain,clock)
+  // Count what happens before the journal combines routine classwork.
+  const log=book.log.bind(book)
   const academy=new Academy(school,book,sight,fashion.seed,undefined,fashion)
   const review=ambientReview(g,fashion,drain,academy)
   const [vlad,carmilla]=game.pair
@@ -95,13 +97,15 @@ function run(seed){
     const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
     const eventCounts={},classroom={}
     const sample=schoolReview(academy,review.directed,sight,hz)
-    book.onEvent=([,,[kind,id,action,other]])=>{
-      sample.log(kind,id,action,other)
-      eventCounts[kind]=(eventCounts[kind]??0)+1
+    book.onEvent=([,,[kind]])=>{eventCounts[kind]=(eventCounts[kind]??0)+1}
+    book.log=(minute,fact)=>{
+      const [kind,id,action,other]=fact
       if(kind==='school'||kind==='classmate'){
+        sample.log(kind,id,action,other)
         const key=kind==='school'?action:school.fish[id].type.name
         classroom[key]=(classroom[key]??0)+1
       }
+      log(minute,fact)
     }
     const start=drain.crew.map(c=>c.total)
     const count=(key,x=1)=>totals[key]=(totals[key]??0)+Number(x)

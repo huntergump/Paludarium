@@ -7,6 +7,8 @@ import { ShellGame } from '../src/world/shellGame.ts'
 import { Lagoon, pipe } from '../src/world/shrimp.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
+import { story } from '../src/world/events.ts'
+import { snapshot } from '../src/save.ts'
 import { designers, floor, ground, looseReserve, matches, palette, sand, snailLimit } from '../src/world/fashionData.ts'
 import { fashionModels } from '../src/world/fashionModel.ts'
 import { octopusModel } from '../src/world/octopusModel.ts'
@@ -33,6 +35,36 @@ function heard(f,h,colours){
   }
   h.poll(f.seed,f.day)
 }
+
+test('class notes survive reloads, keep personal histories and never bury a rare story',()=>{
+  const {f}=family()
+  const race={tally:2,today:1,unseen:9,hat:0}
+  const book=new Journal(f,race,1)
+  book.log(452,['school',3,'answer',24])
+  book.log(455,['school',6,'labDive',25])
+  book.log(464,['school',0,'ride',0])
+  const saved=snapshot.shape.journal.parse(book.snapshot())
+  const copy=new Journal(f,race,1,saved)
+  let updated=-1
+  copy.onRevision=i=>updated=i
+  copy.log(472,['school',9,'drill',26])
+  assert.equal(updated,0)
+  assert.equal(copy.history.length,2)
+  assert.equal(copy.history[1][2][2],'ride')
+  const fact=copy.history[0][2]
+  assert.equal(fact[0],'recap')
+  assert.equal(story(fact,1)[1],'Pell clears the trap. Rivet sets up Science. Zip answers first.')
+  assert.equal(saved.events[0][2][1].length,2)
+  assert.deepEqual(story(fact,1).slice(2).map(p=>p.fish).sort((a,b)=>a-b),[3,6,9,24,25,26])
+  assert.match(story(fact,1,'fish-6')[1],/Rivet.*screen/)
+  assert.match(story(fact,1,'fish-26')[1],/Pell.*drill/)
+  copy.log(541,['school',0,'flight',0])
+  copy.log(548,['school',0,'flight',0])
+  copy.log(549,['school',0,'ride',0])
+  copy.log(675,['school',6,'labDive',25])
+  assert.deepEqual(copy.history.map(e=>e[2][0]),['recap','school','school','recap','school','recap'])
+  assert.deepEqual(snapshot.shape.journal.parse(copy.snapshot()).events,copy.history)
+})
 
 test('highlights track transitions once, survive a reload and never replay at midnight',()=>{
   const {f,o,game}=family()

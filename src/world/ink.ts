@@ -236,7 +236,12 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     },
     vertexShader:`
       varying vec2 tex;
-      void main(){ tex=uv; gl_Position=vec4(position.xy,0.,1.); }
+      uniform vec4 focus;
+      void main(){
+        // Rasterise the cutaway composite only over its feathered disc.
+        tex=focus.w>0. ? focus.xy+position.xy*2.4/focus.zw : uv;
+        gl_Position=vec4(tex*2.-1.,0.,1.);
+      }
     `,
     fragmentShader:`
       uniform sampler2D ink,depths;
@@ -279,6 +284,10 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     const stroke=Math.max(.87, h/895)
     pixel.set(stroke/w,stroke/h)
   }
+  function printBase(){
+    renderer.setRenderTarget(null)
+    renderer.render(pass,flat)
+  }
   const original=new Vector4()
   function print(scene:Scene,following=false,crab?:Vector3,grounded=false,fishRadius?:number){
     focus.w=0
@@ -286,9 +295,7 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     target.viewport.set(0,0,target.width,target.height)
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
-    renderer.setRenderTarget(null)
-    renderer.render(pass,flat)
-    if(!following && !crab)return
+    if(!following && !crab)return printBase()
 
     // Blend a small unobstructed view over the normal print. Ink the two
     // passes separately so a faded branch never gains a cut edge. Reuse
@@ -299,19 +306,18 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     if(crab)c.set(crab.x,crab.y,crab.z,0)
     projected.set(c.x,c.y,c.z).applyMatrix4(camera.matrixWorldInverse)
     const depth=-projected.z,radius=fishRadius??(grounded?.52:crab?.37:1)
-    if(depth<=camera.near+radius){c.copy(original);return}
+    if(depth<=camera.near+radius){c.copy(original);return printBase()}
     const scale=.5*h*camera.projectionMatrix.elements[5]/depth*radius
     projected.applyMatrix4(camera.projectionMatrix)
     const x=(1+projected.x)*.5,y=(1+projected.y)*.5,r=Math.ceil(scale*2.4)+10
     const l=Math.max(0,Math.floor(x*w)-r),b=Math.max(0,Math.floor(y*h)-r)
     const right=Math.min(w,Math.floor(x*w)+r),top=Math.min(h,Math.floor(y*h)+r)
-    if(right<=l || top<=b){c.copy(original);return}
-    renderer.setRenderTarget(target)
-    if((camera.zoom<1.1 || fishRadius!==undefined) && !blocked(camera,x,y,depth,radius)){
-      renderer.setRenderTarget(null)
-      c.copy(original)
-      return
-    }
+    // Query the existing depth while its framebuffer is still bound.
+    // The base image must reach the screen before the crop reuses it.
+    const cut=right>l && top>b && ((camera.zoom>=1.1 && fishRadius===undefined) ||
+      blocked(camera,x,y,depth,radius,fishRadius!==undefined))
+    printBase()
+    if(!cut){c.copy(original);return}
     focus.set(x,y,w/scale,h/scale)
     target.scissor.set(l,b,right-l,top-b)
     target.viewport.copy(target.scissor)

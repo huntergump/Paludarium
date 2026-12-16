@@ -23,7 +23,9 @@ The 24 high school students are drawn into three classes of eight. Their in-game
 
 At 09:00 and 17:30 look for students playing across classes. At 12:45 follow someone to lunch as they chase down a flake of algae. Try Ticker for fly scores from Gus, Velour for hermit shell reviews or Docket for a lead from Riff. Their encounters appear in both residents’ event histories.
 
-Your save keeps the class draw, meters, lesson progress, positions and headings. See [how often each personality appears in Ambient](docs/fish-performance-review.md). Open the [school notes](docs/fish-school.md) for the bell schedule and route checks, or browse the [illustrated class book](docs/fish-school.html) for character ideas.
+A student who misses a paired activity can try another partner or take one more turn at the next break. Watch for Pell counting in with a seeker and Marshal swimming to the finish to referee a tag. Class notes collect routine activities under one bell. Filter the event log by fish to get that resident’s part of the story and follow them.
+
+Your save keeps the class draw, meters, lesson progress, positions and headings. See [how often each personality appears in Ambient](docs/quiet-fish-review.md). Open the [school notes](docs/fish-school.md) for the bell schedule and route checks, or browse the [illustrated class book](docs/fish-school.html) for character ideas.
 
 ## Run
 

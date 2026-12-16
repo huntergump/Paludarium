@@ -27,8 +27,11 @@ const desks = stations.slice(0, 3).map((centre,room) => {
   return seats
 })
 
+const times=[]
 function distance(from, to, navigator) {
+  const start=performance.now()
   const path = navigator.plan(from, to)
+  times.push(performance.now()-start)
   assert.ok(path, 'No route from ' + from.toArray() + ' to ' + to.toArray())
   assert.ok(path[0].equals(from) && path.at(-1).equals(to))
   let length = 0
@@ -72,3 +75,6 @@ report('Warm pipe', [
   ...stations.slice(0,3).map(p=>distance(p,warm.entrance,adult)),
   distance(office,warm.entrance,betta),
 ])
+times.sort((a,b)=>a-b)
+const ms=q=>times[Math.floor(q*times.length)].toFixed(2)
+console.log('Planning time (ms) · median',ms(.5),'p95',ms(.95),'p99',ms(.99))

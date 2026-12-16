@@ -78,9 +78,34 @@ function witness(name:string):Subject[]{
 const rival=(major:'vlad'|'carmilla')=>major==='vlad'?'carmilla':'vlad'
 const ranks=['Recruit','Private','Sergeant','Officer']
 
-export function story(fact:EventFact,seed:number):Report{
+// A recap occupies one slot, but every contributor keeps their own
+// caption and follow target in filtered history.
+export function story(fact:EventFact,seed:number,filter=''):Report{
   const [kind,id,detail,extra]=fact
   switch(kind){
+    case 'recap':{
+      const entries=id.map(([,actor,action,other])=>story(['school',actor,action,other],seed))
+      const people=new Map<string,Subject>()
+      for(const [,,...actors] of entries)for(const actor of actors)people.set(subjectKey(actor),actor)
+      if(filter){
+        const personal=new Set(entries.filter(([,,...actors])=>actors.some(a=>subjectKey(a)===filter)).map(r=>r[1]))
+        if(personal.size)return ['fish',[...personal].join(' '),people.get(filter)!]
+      }
+      if(entries.length===1)return entries[0]
+      const headlines={
+        answer:'answers first',trial:'runs the lab',drill:'clears the trap',replay:'takes the stage',
+        labDive:'sets up Science',debate:'disagrees',tag:'makes a tag',found:'spots a hider',
+        whisper:'spreads the word',flight:'sticks the landing',lift:'gives a lift',
+      }
+      const lines=new Map<number,string>()
+      for(const [,actor,action] of id){
+        lines.delete(actor)
+        lines.set(actor,fishTypes[actor].name+' '+headlines[action]+'.')
+      }
+      const lead=entries.at(-1)![2]
+      people.delete(subjectKey(lead))
+      return ['fish',[...lines.values()].reverse().slice(0,3).join(' '),lead,...people.values()]
+    }
     case 'classmate':{
       const name=fishTypes[id].name,pal=subjectLabel(detail)
       const story=id===1?' gets a very unofficial fly count from Gus.':

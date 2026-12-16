@@ -52,15 +52,28 @@ export class Playground {
   private plans:Plan[]=[]
   private rng=randomSource(1)
   private queue:number[]=[]
+  // One more invitation at the next break for a missed lead. No backlog
+  // of daily interviews, which already have a slot at every break.
+  private retry=new Set<number>()
+  private retrying=new Set<number>()
+  private missed(id:number){
+    if(!this.retrying.has(id) && ![1,8,11,22].includes(id))this.retry.add(id)
+  }
   private next=0
   private hush=0
   // Read-only camera hints while a plan is still in progress.
   destination(id:number){
-    return this.plans.find(p=>p.id===id && !p.wait)?.goal
+    const live=this.plans.find(p=>p.id===id && !p.wait)
+    if(live)return live.goal
+    // The fixed destinations are known while the other students head
+    // out. Give Ambient time to get to the right bank for the find.
+    if((id===19 || id===15) && this.queue.includes(id))return exhibits[facilities[id]]
   }
   reserved(id:number){return this.queue.includes(id)||this.busy(id)}
   busy(id:number){return this.plans.some(p=>p.id===id||p.friend===id)}
   reset(a:Academy){
+    for(const plan of this.plans)if(!plan.wait)this.missed(plan.id)
+    for(const id of this.queue)this.missed(id)
     this.plans=[]
     this.queue=[]
     this.snacks.clear()
@@ -88,7 +101,9 @@ export class Playground {
       }
     }
     this.queue.push(11,8,1,22)
-    this.queue=[...new Set(this.queue)]
+    this.retrying=new Set([...this.retry].filter(id=>!this.queue.includes(id)))
+    this.retry.clear()
+    this.queue=[...new Set([...this.queue.slice(0,2),...this.retrying,...this.queue.slice(2)])]
   }
   private visit(a:Academy,id:number):Visit|undefined{
     const h=a.habitat,fish=a.fish[id],o=h?.lagoon.octa
@@ -178,17 +193,19 @@ export class Playground {
     else if(id in lines){
       const peers=a.fish.slice(0,24).map((_,k)=>k).filter(k=>k!==id && !this.busy(k) &&
         !a.occupied(k) && !this.queue.includes(k) && a.groupOf[k]!==a.groupOf[id])
-      friend=peers.sort((i,j)=>f.position.distanceToSquared(a.fish[i].position)-f.position.distanceToSquared(a.fish[j].position))[0]
-      if(friend===undefined)return
-      const partner=a.fish[friend]
-      const here=partner.position
-      if(a.school.water.obstacle(here,partner.radius+.13))return
-      goal=this.beside(a,id,partner)
+      peers.sort((i,j)=>f.position.distanceToSquared(a.fish[i].position)-f.position.distanceToSquared(a.fish[j].position))
+      for(const candidate of peers.slice(0,2)){
+        const partner=a.fish[candidate]
+        if(partner.startled || a.school.water.obstacle(partner.position,partner.radius+.13))continue
+        goal=this.beside(a,id,partner)
+        if(goal){friend=candidate;break}
+      }
     }
     if(!goal)return
     const side=friend===undefined?goal.clone():a.fish[friend].position.clone()
     const expires=a.age+Math.min(37,10+f.position.distanceTo(goal)/2.3)
     this.plans.push({id,friend,visit,goal,side,stage:0,wait:0,expires,next:0})
+    return true
   }
   private duet(a:Academy,p:Plan,friend:number){
     const {id,goal,side}=p,f=a.fish[id],other=a.fish[friend]
@@ -245,7 +262,8 @@ export class Playground {
     }
     this.next-=dt;this.hush-=dt
     if(this.next<=0 && this.queue.length && this.plans.length<5){
-      this.plan(a,this.queue.shift()!)
+      const id=this.queue.shift()!
+      if(!this.plan(a,id))this.missed(id)
       this.next=1.21+this.rng()*1.28
     }
     for(let i=this.plans.length-1;i>=0;i--){
@@ -254,6 +272,7 @@ export class Playground {
       const stop=a.age>p.expires || a.visitor===id || a.seen[id] || f.startled ||
         (friend!==undefined && (a.seen[friend]||a.visitor===friend||a.fish[friend].startled)) || a.trips.broadcast
       if(stop || (p.wait>0 && (p.wait-=dt)<=0)){
+        if(stop && !p.wait)this.missed(id)
         this.plans.splice(i,1)
         if(id!==a.visitor)a.release(id)
         if(friend!==undefined && friend!==a.visitor)a.release(friend)

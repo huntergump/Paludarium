@@ -1,4 +1,5 @@
-import { eventLimit, highlightLimit, type EventFact, type Reporter, type Highlight, type LogEntry, type Snapshot, type Visitor } from '../save.ts'
+import { periodAt } from './schoolData.ts'
+import { eventLimit, highlightLimit, routineActions, type EventFact, type Reporter, type Highlight, type LogEntry, type Snapshot, type Visitor } from '../save.ts'
 import type { Chameleon } from './chameleon.ts'
 import type { Drain } from './drain.ts'
 import type { Fashion } from './fashion.ts'
@@ -31,6 +32,10 @@ const spacing:Partial<Record<EventFact[0],number>>={
   lunch:270,part:120,climb:145,stash:155,rustle:360,critique:240,strike:300,
 }
 
+function routine(action:string):action is typeof routineActions[number]{
+  return routineActions.some(k=>k===action)
+}
+
 // Read the same scores that decide each competition. The shell war and
 // personal streaks cross midnight, so only their daily statistics reset.
 export class Journal {
@@ -43,6 +48,7 @@ export class Journal {
   private highlights:Highlight[]=[]
   private events:LogEntry[]=[]
   onEvent?:(entry:LogEntry)=>void
+  onRevision?:(index:number,entry:LogEntry)=>void
   private changes:number[]=[]
   private tags:number[]=[]
   private sprung:number[]=[]
@@ -159,6 +165,28 @@ export class Journal {
   }
   get history():readonly LogEntry[]{return this.events}
   log(minute:number,fact:EventFact){
+    if(fact[0]==='school' && routine(fact[2])){
+      // Keep the first stunt of the day in its own row. Later flights,
+      // lifts and routine classwork share the current bell's notes.
+      const [,id,action,other]=fact
+      const debut=(action==='flight'||action==='lift') &&
+        !this.events.some(([d,,e])=>d===this.day && e[0]==='school' && e[1]===id && e[2]===action)
+      if(!debut){
+        const period=periodAt(minute/60)
+        const note:[number,number,typeof action,number]=[minute,id,action,other]
+        for(let i=this.events.length-1;i>=0;i--){
+          const [day,at,prior]=this.events[i]
+          if(day!==this.day || periodAt(at/60)!==period)break
+          if(prior[0]!=='recap')continue
+          if(prior[1].length>=16)break
+          const revised:LogEntry=[day,at,['recap',[...prior[1],note]]]
+          this.events[i]=revised
+          this.onRevision?.(i,revised)
+          return
+        }
+        fact=['recap',[note]]
+      }
+    }
     // Limit repeated bits of local colour. A save/reload keeps the same
     // cooldowns, without timers or another per-frame scan.
     const gap=spacing[fact[0]]

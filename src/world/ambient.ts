@@ -20,6 +20,8 @@ export class AmbientDirector {
   private drain?:Drain
   private academy?:Academy
   private lookAgain=0
+  private west=cabin.clone().lerp(monitor,.48)
+  private east=office.clone().lerp(trap,.49)
   private framedAt=new Map<number,number>()
   constructor(gandalf:Chameleon,fashion:Fashion,drain?:Drain,academy?:Academy){
     this.academy=academy
@@ -50,7 +52,7 @@ export class AmbientDirector {
     return true
   }
 
-  private school(x:number){
+  private school(x:number,wide:boolean){
     const a=this.academy
     if(!a || a.trips.broadcast || a.school.drill?.active)return false
     // Start moving before the bell. There is time to see a lab result,
@@ -60,11 +62,19 @@ export class AmbientDirector {
       const period=(a.day-1+a.bell[2])%3
       const east=period===0 || (period===2 && a.day%2===0)
       const offset=lesson?a.rooms[east?2:1].elapsed:a.age-(a.period===0?45:37.5)
-      if(east && offset>=-20 && offset<16)return this.frame('pot',trap,37)
-      if(!east && offset>=-16 && offset<14)return this.frame('lab',monitor,31)
-      if(lesson && !east && a.rooms[0].elapsed>=14 && a.rooms[0].elapsed<37)return this.frame('plane',cabin,24)
+      if(east && offset>=-20 && offset<16)return this.frame('pot',wide?this.east:trap,37)
+      if(!east && offset>=-16 && offset<14)return this.frame('lab',wide?this.west:monitor,31)
+      if(lesson && !east && a.rooms[0].elapsed>=14 && a.rooms[0].elapsed<36)return this.frame('plane',cabin,24)
+      // A count-in can be over before a pan from the other end arrives.
+      // Pick up a potential player leaving class. Pell practises at the
+      // trap on the third rotation, so look for Marshal then instead.
+      if(lesson && a.age>=(east?26:36)){
+        const lead=period===1?16:9
+        if(a.visitor!==lead && !a.seen[lead])return this.frame('bell'+lead,a.fish[lead].position,20)
+      }
     }
-    if(!a.free || a.dining || this.time<this.lookAgain)return false
+    if(!a.free || a.dining)return false
+    if(this.time<this.lookAgain)return this.key.startsWith('play')
     // Look ahead to a planned destination. Favour nearby action and
     // students we haven't followed lately. Don't chase a passing bubble.
     this.lookAgain=this.time+.45
@@ -72,22 +82,35 @@ export class AmbientDirector {
     for(let i=0;i<24;i++){
       const f=a.fish[i]
       if(a.seen[i]||i===a.visitor||f.startled)continue
-      const goal=a.recess.destination(i)??(i===0||i===10||i===12||i===9?f.course?.goal:undefined)
+      const game=a.matchFocus(i)
+      const goal=game??a.recess.destination(i)??(i===0||i===10||i===12?f.course?.goal:undefined)
       if(!goal)continue
-      const travel=Math.abs(goal.x-x)
+      // Most of the centre 26 units are already in view at 1×. Look
+      // ahead along a real route, budgeting for the speed of the pan.
+      const travel=Math.max(0,Math.abs(goal.x-x)-13)
       const lead=f.position.distanceTo(goal)
-      if(travel>16+lead)continue
-      const score=Math.min(1,(this.time-(this.framedAt.get(i)??-180))/180)*20+Math.min(lead,14)-travel*.46
+      const discovery=i===15||i===19||i===7
+      if(travel>6+lead*1.3 || (game && travel>9))continue
+      const recent=this.time-(this.framedAt.get(i)??-180)
+      if(recent<24)continue
+      // Interviews need a willing, reachable resident. Favour one when
+      // it is actually under way, especially down near the sand.
+      const bonus=game?25:discovery?24:[5,17,14,8,22].includes(i)?8:0
+      const score=bonus+Math.min(1,recent/180)*20+Math.min(lead,12)-travel*.34
       if(score>best){subject=i;point=goal;best=score}
     }
-    if(!point || !this.frame('play'+subject,point,8))return false
+    if(!point)return false
+    const arrival=a.fish[subject].position.distanceTo(point)/3
+    const discovery=subject===19||subject===15
+    const duration=Math.min(28,Math.max(6,arrival+(discovery?10:4)))
+    if(!this.frame('play'+subject,point,duration))return false
     this.framedAt.set(subject,this.time)
-    this.until=this.time+8
-    this.lookAgain=this.time+8
+    this.until=this.time+duration
+    this.lookAgain=this.time+(discovery?6:duration)
     return true
   }
 
-  private choose(x:number){
+  private choose(x:number,wide:boolean){
     const g=this.gandalf,{octa:o,game}=this.fashion.lagoon
     const garden=this.fashion.garden,p=garden?.pumpkin,deal=o.accomplice?.deal
     // The actual jab is too quick to pan across the tank. Start as the
@@ -102,7 +125,30 @@ export class AmbientDirector {
       if(c.position.distanceToSquared(home)<24**2 && this.frame(c.name,home,24))return
     }
     if(o.act==='office' && this.frame('office',office,27))return
-    if(!this.academy?.free && this.school(x))return
+    const a=this.academy
+    if(a && a.visitor!=null && Math.abs(office.x-x)<29 && !a.trips.broadcast && !a.school.drill?.active &&
+      a.fish[a.visitor].position.distanceToSquared(office)<23**2 &&
+      a.fish[27].position.distanceToSquared(office)<23**2 &&
+      this.frame('conference',office,17))return
+    if(!a?.free && this.school(x,wide))return
+    if(a?.free && (this.key==='play19'||this.key==='play15')){
+      // Stay for the discovery and its response, unless something
+      // exceptional (above) needs the camera.
+      const id=this.key==='play19'?19:15
+      if(a.recess.destination(id)){
+        this.lookAgain=this.time+2.8
+        this.until=this.lookAgain
+        return
+      }
+      if(this.time<this.lookAgain)return
+    }
+    if(a?.free && !a.dining && !a.trips.broadcast && !a.school.drill?.active){
+      // The appointment precedes the actual exchange. Start while
+      // Velour is still crossing the pool, before the hermit stops.
+      const meeting=a.recess.destination(11)
+      if(meeting && !a.seen[11] && this.frame('fashion',meeting,24))return
+      if(this.key==='fashion' && this.time<this.until)return
+    }
     const d=this.drain
     if(d){
       if(d.milo.beat==='climb' && this.frame('summit',d.milo.position,16))return
@@ -114,18 +160,18 @@ export class AmbientDirector {
     if(g.branch.trail===refuge.trail && Math.abs(g.distance-refuge.at)<5 &&
       g.hat<1 && this.frame('blanket',g.position,16))return
     if(garden && p?.mode==='dine' && this.frame('lunch',garden.plots[p.choice],24))return
-    if(this.academy?.free && this.school(x))return
+    if(a?.free && this.school(x,wide))return
     for(const c of game.pair){
       if(c.job==='raid' && !c.caged && c.away && this.frame('raid'+c.name,c.position,14))return
     }
     if(o.act==='shrimp' && this.frame('shrimp',o.position,12))return
   }
 
-  update(dt:number,x=0){
+  update(dt:number,x=0,wide=false){
     if(dt>0){
       this.time+=dt
       if(this.time>this.until)this.key=''
-      this.choose(x)
+      this.choose(x,wide)
     }
     return this.drain?.radio.focus??(this.key?this.point:undefined)
   }

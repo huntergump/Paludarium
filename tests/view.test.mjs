@@ -51,7 +51,7 @@ test('Ambient reaches both classrooms at habitat scale and sees through the torn
 test('the director watches school plans without changing them and yields to the radio',()=>{
   const point=new Vector3(8,-2,4),original=point.clone()
   const school={phase:'recess',free:true,trips:{},school:{},seen:[],fish:Array.from({length:24},()=>({position:point})),
-    recess:{destination:id=>id===14?point:undefined}}
+    matchFocus:()=>undefined,recess:{destination:id=>id===14?point:undefined}}
   const d={mouse:{},milo:{},ditto:{},radio:{}}
   const director=new AmbientDirector({branch:{}},{lagoon:{octa:{},game:{pair:[]}}},d,school)
   assert.deepEqual(director.update(.05),original)
@@ -65,6 +65,22 @@ test('the director watches school plans without changing them and yields to the 
   school.day=1
   school.bell=[11.25,'lesson',1]
   assert.deepEqual(director.update(9),cabin)
+})
+
+test('a real shell review can finish before Ambient leaves for a routine repair',()=>{
+  const point=new Vector3(-3,-5,4)
+  let available=true
+  const school={phase:'recess',free:true,trips:{},school:{},seen:[],
+    fish:Array.from({length:24},()=>({position:point})),matchFocus:()=>undefined,
+    recess:{destination:id=>id===11 && available?point:undefined}}
+  const antenna=new Vector3(6,1,1)
+  const d={mouse:{},milo:{},ditto:{beat:'repair',position:antenna},radio:{antenna}}
+  const director=new AmbientDirector({branch:{}},{lagoon:{octa:{},game:{pair:[]}}},d,school)
+  assert.deepEqual(director.update(.1),point)
+  for(let i=0;i<105;i++)assert.deepEqual(director.update(1/15),point)
+  available=false
+  assert.deepEqual(director.update(2),point)
+  assert.deepEqual(director.update(3),antenna)
 })
 
 test('Ambient anticipates the last poke and stays on Gus through his dive',()=>{

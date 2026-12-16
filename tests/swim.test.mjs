@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three'
-import { habitat } from '../src/world/habitat.ts'
+import { habitat, bed, bedCeiling, bounds } from '../src/world/habitat.ts'
 import { SwimSpace, passages, bodyRadius } from '../src/world/swim.ts'
 import { hardscape } from '../src/world/terrain.ts'
 import { cameraBounds, frameCamera } from '../src/world/view.ts'
@@ -10,6 +10,14 @@ const layout=habitat()
 const space=new SwimSpace(layout)
 const blockers=new Mesh(hardscape(layout,-20,20),new MeshBasicMaterial({side:DoubleSide}))
 const front=new Vector3(0,1.06,23)
+
+test('the cheap mid-water check always clears both sand mounds and the rear bank',()=>{
+  for(let z=bounds.back;z<=bounds.front;z+=.125){
+    for(let x=bounds.left;x<=bounds.right;x+=.125){
+      assert.ok(bed(x,z)<bedCeiling(z))
+    }
+  }
+})
 
 for (const route of passages()) {
   test(route.name+' has continuous clearance for a 6 cm sphere',()=>{
