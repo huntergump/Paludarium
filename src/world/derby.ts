@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
 import { Navigation } from './navigation.ts'
 import { randomSource } from './habitat.ts'
+import { ceremonySeconds, racePace, stroke } from './raceCourse.ts'
 import { podium, Seahorse, type DerbySave } from './seahorse.ts'
 import { postTime, riders } from './derbyData.ts'
 import type { Drain } from './drain.ts'
@@ -48,11 +49,14 @@ export class Derby {
   cancelled=0
   order:number[]=[]
   private splits:number[]=[]
+  private mixedCourse=false
   previous?:DerbySave['previous']
   correct=[0,0,0,0,0,0]
   picks:number[]=[]
   private minute=0
   private random:()=>number
+  // Optional read-only observation for the headless gameplay review.
+  onExchange?:(id:number,speaker:string,before:number,after:number)=>void
   private chatter=0
   private nextFan=0
   private skipIce=true
@@ -80,11 +84,20 @@ export class Derby {
     this.racers=riders.map((_,i)=>new Seahorse(i,save?.racers[i]))
     if(save){
       this.splits=save.splits.slice()
+      // A lap already in progress at the upgrade counts for wins and picks,
+      // but its time spans two course lengths, even after another reload.
+      this.mixedCourse=save.stage==='racing' && (!!save.mixedCourse || save.racers[0].shortBest===undefined)
       this.stage=save.stage;this.order=save.order.slice();this.age=save.age
       this.previous=save.previous;this.starts=save.starts;this.cancelled=save.cancelled
       this.picks=save.picks.slice();this.correct=save.correct.slice()
       if(this.stage==='podium'||this.stage==='done'){
-        this.order.forEach((id,k)=>this.racers[id].move(stand[k],this.age*1.06))
+        this.order.forEach((id,k)=>{
+          const r=this.racers[id]
+          if(r.progress<1)return
+          const line=r.position.clone()
+          r.move(stand[k],this.age*1.06)
+          if(this.age>ceremonySeconds)r.move(line,(this.age-ceremonySeconds)*.96)
+        })
       }
     }else{
       this.predict()
@@ -96,6 +109,7 @@ export class Derby {
   snapshot():DerbySave{
     const {day,stage,age,order,starts,cancelled,previous,picks,correct}=this
     return {day,stage,age,order:order.slice(),splits:this.splits.slice(),starts,cancelled,previous,picks:picks.slice(),
+      ...(this.mixedCourse&&this.live?{mixedCourse:true as const}:{}),
       correct:correct.slice(),racers:this.racers.map(r=>r.snapshot())}
   }
   get live(){return this.stage==='racing'}
@@ -138,21 +152,32 @@ export class Derby {
   }
   private talk(r:Seahorse){
     if(r.chat>0||this.chatter>0||r.speech.text||r.hunting)return
+    // Check for company a few times per second. An ineligible classmate
+    // shouldn't cost a mesh raycast while the school is in session.
     for(const [speaker,role] of this.speakers){
-      if(speaker.speech.text || speaker.position.distanceToSquared(r.position)>4.8**2 ||
-         this.academy.sight.blocked(speaker.position,r.position))continue
+      if(role===8 && !this.academy.free)break // the school comes last
+      if(speaker.speech.text || speaker.position.distanceToSquared(r.position)>4.8**2)continue
       const fish=role===8?this.academy.fish.indexOf(speaker as Academy['fish'][number]):-1
-      if(fish!==-1 && (!this.academy.free || this.academy.occupied(fish)))continue
+      if(fish!==-1 && this.academy.occupied(fish))continue
+      if(this.academy.sight.blocked(speaker.position,r.position))continue
       const taunt=fish===16?'False start! Just practising.':fish===11?'Those colours. A choice.':
         fish===1?'Mamba, a quick interview?':fish===20?'Did you hear that croak?':comments[role][2]
       speaker.speech.say(r.id===2?taunt:comments[role][r.id],{duration:1.85})
       r.say(r.speech.choose(replies[r.id]),1.22)
+      const before=r.meter
       this.affect(r,[-13,10,-(14+this.random()*12)][r.id])
+      if(this.onExchange){
+        const who=fish>=0?this.academy.fish[fish].type.name:
+          this.family.fashion.lagoon.game.pair.find(c=>c===speaker)?.name??
+          ['Octa','Gus','Gandalf','Milo','Ditto','Leto','Riff'][role]
+        this.onExchange(r.id,who,before,r.meter)
+      }
       if(r.work++===0)this.log(r.id,(['steady','boast','focus'] as const)[r.id])
       r.chat=17+this.random()*12
       this.chatter=5.5
-      break
+      return
     }
+    r.chat=.26+.027*r.id
   }
   private hunt(r:Seahorse,dt:number){
     const pool=this.family.fashion.lagoon
@@ -217,8 +242,9 @@ export class Derby {
       r.reverse=true
       r.progress=Math.max(0,r.progress-dt*1.07/r.lane.getLength())
       r.status=r.progress?'Returning to the start':'On the starting line'
+      const ready=r.chat<=0
       if(!r.progress && !this.family.radio.busy)this.talk(r)
-      if(!r.progress && !r.speech.text && r.chat<0){
+      if(!r.progress && !r.speech.text && ready){
         r.say(r.speech.choose(reactions[r.id]),r.id*.53)
         r.chat=12
       }
@@ -238,6 +264,7 @@ export class Derby {
   }
   private start(){
     this.stage='racing'
+    this.mixedCourse=false
     this.age=0
     this.seat=0
     this.nextSeat=0
@@ -247,8 +274,7 @@ export class Derby {
       r.reverse=false
       r.hunting=0
       // Form and mood matter, but no one is guaranteed a win.
-      const edge=[(90-r.meter)*.0006,(75-r.meter)*.0007,(r.meter-55)*.0014][r.id]
-      r.pace=1.11+this.random()*.19+edge
+      r.pace=racePace(r.id,r.meter,this.random())
       r.say(['Oh! I’m doing it!','Watch the crest!','Locked in.'][r.id],.5*r.id)
     }
     this.log(0,'start')
@@ -278,14 +304,14 @@ export class Derby {
       if(this.stage==='solo'&&r.id!==2)continue
       if(r.progress===1){r.status='Across the line';continue}
       if(!r.id)this.affect(r,-dt*18)
-      const speed=r.pace*(1+.09*sin(this.age*.76+2*r.id)+.035*sin(this.age*4+r.id))
+      const speed=r.pace*stroke(r.id,this.age)
       const step=dt*speed/r.lane.getLength()
       const last=r.progress
       r.progress=Math.min(1,r.progress+step)
       r.locate()
       r.status=(this.live?'Racing':'Solo lap')+' · '+Math.floor(100*r.progress)+'%'
       if(r.progress===1){
-        finishes.push({id:r.id,time:this.age-dt+dt*(1-last)/step})
+        finishes.push({id:r.id,time:this.age+dt*(1-last)/step})
         r.status='Across the line'
       }
     }
@@ -310,7 +336,7 @@ export class Derby {
     this.age=0
     const winner=this.order[0]
     // A late alarm can still void a partial finish. Commit records together.
-    this.order.forEach((id,i)=>{
+    if(!this.mixedCourse)this.order.forEach((id,i)=>{
       const r=this.racers[id]
       r.best=Math.min(r.best||Infinity,this.splits[i])
     })
@@ -320,6 +346,18 @@ export class Derby {
     this.log(winner,'win')
     this.racers[winner].say(['Me? Really?!','As advertised.','Back to work tomorrow.'][winner],2.5)
     if(winner!==1)this.racers[1].say('The current was rigged.',5)
+  }
+
+  private coolDown(r:Seahorse,dt:number){
+    // Retrace the final approach and peel off at separate resting spots.
+    // Progress remains the save/restore anchor, including during ice drills.
+    r.reverse=true
+    const roost=[.775,.56,.297][r.id]
+    if(r.progress<=roost){r.status='Resting after the race';return}
+    r.status='Cooling down'
+    if(r.progress===1 && !r.move(r.lane.points.at(-1)!,dt*.96))return
+    r.progress=Math.max(roost,r.progress-dt*.75/r.lane.getLength())
+    r.locate()
   }
 
   watching(id:number){return this.live && this.spectators.has(id)}
@@ -403,7 +441,7 @@ export class Derby {
     if(!dt)return
     if(day!==this.day)this.reset(day)
     this.minute=Math.floor(hour*60)
-    this.age+=dt
+    if(!this.live && this.stage!=='solo')this.age+=dt
     this.chatter-=dt
     const {radio}=this.family,pipe=this.nav.space.outfall
     if(this.stage==='training' && hour>=postTime){
@@ -414,22 +452,25 @@ export class Derby {
         if(radio.busy)this.signal(radio.pending??'lava')
       }
     }
-    const podiumTime=this.stage==='podium'
-    if(podiumTime && this.age>=13)this.stage='done'
+    if(this.stage==='podium' && this.age>=ceremonySeconds)this.stage='done'
     for(const r of this.racers){
       r.tick(dt)
       if(pipe && r.drill(dt,this.nav,pipe,radio.pending==='ice'&&this.enters(r.id)))continue
       if(this.stage==='training'){
         this.train(r,dt,hour,local)
-      }else if(this.stage==='podium'||this.stage==='done'){
+      }else if(this.stage==='podium'){
         const place=this.order.indexOf(r.id)
-        r.move(stand[place],dt*1.06)
-        r.status=podiumTime?['On the winner’s cap','Second place','Third place'][place]:'Resting after the race'
+        r.status=r.move(stand[place],dt*1.06)?['On the winner’s cap','Second place','Third place'][place]:'Heading to the podium'
+      }else if(this.stage==='done'){
+        this.coolDown(r,dt)
       }else if(this.stage==='cancelled'||this.stage==='missed'||(this.stage==='solo'&&r.id!==2)){
         r.status=this.stage==='missed'?'Resting':'Race called off'
       }
     }
-    if(this.live||this.stage==='solo')this.run(dt)
+    if(this.live||this.stage==='solo'){
+      this.run(dt)
+      if(this.live||this.stage==='solo')this.age+=dt
+    }
     for(const r of this.racers)r.animate(dt)
   }
 }

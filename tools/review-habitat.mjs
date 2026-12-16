@@ -97,7 +97,13 @@ function run(seed){
   let last=records(),sinceCapture=0,captures=0
   for(let cycle=1;cycle<=days;cycle++){
     const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
-    const eventCounts={},classroom={},track={cheers:0,disguised:0,shots:0}
+    const eventCounts={},classroom={},track={clockAtStart:true,cheers:0,disguised:0,shots:0}
+    const costs={training:[],race:[],other:[]}
+    track.exchanges=[]
+    derby.onExchange=(id,name,before,after)=>{
+      track.exchanges.push([id,name,clock.minutes,+before.toFixed(2),+after.toFixed(2)])
+      if(id===2)review.event('distraction',derby.racers[2].position)
+    }
     const sample=schoolReview(academy,review.directed,sight,hz)
     book.onEvent=([,,[kind]])=>{eventCounts[kind]=(eventCounts[kind]??0)+1}
     book.log=(minute,fact)=>{
@@ -117,9 +123,18 @@ function run(seed){
       clock.update(dt)
       const {day,hour,isNight}=clock
       book.newDay(day)
+      const section=derby.live?'race':derby.stage==='training' && hour>=6?'training':'other'
+      const started=performance.now()
       const running=derby.live
+      const moods=derby.stage==='training' && hour>=18.5?derby.racers.map(r=>r.meter):null
       derby.update(dt,day,hour)
-      if(!running && derby.live)track.meters=derby.racers.map(r=>Math.round(r.meter))
+      costs[section].push(performance.now()-started)
+      if(!running && derby.live){
+        track.meters=moods
+        track.paces=derby.racers.map(r=>r.pace)
+        track.lengths=derby.racers.map(r=>r.lane.getLength())
+      }
+      if(running && !derby.live)track.times=derby.snapshot().splits
       for(const r of derby.racers){
         if(r.strike===1)track.shots++
         if(r.camo>.8)track.disguised+=dt
@@ -206,6 +221,10 @@ function run(seed){
         sizes.push(Buffer.byteLength(JSON.stringify({revision:10000,state})))
       }
     }
+    track.costMs=Object.fromEntries(Object.entries(costs).map(([key,values])=>{
+      values.sort((a,b)=>a-b)
+      return [key,[.5,.95,.99,1].map(f=>+values[Math.floor(f*(values.length-1))]?.toFixed(4))]
+    }))
     const end=records()
     const [frog,climber,octa,pokes,v,c,tv,tc,sv,sc,losses,...changes]=end.map((q,j)=>q-last[j])
     last=end

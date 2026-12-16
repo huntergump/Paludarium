@@ -367,7 +367,9 @@ test('a shrimp stays in the mapped water, keeps its identity across a save, and 
   const {l,o,g}=setup(44)
   const model=shrimpModels(l,makeUniforms(new Texture(),new Texture()))
   let hired=0
-  for(let i=0;i<3600;i++){
+  // Include four minutes of roaming. The whitewall detour puts this
+  // seed's first recruitment just after the three-minute mark.
+  for(let i=0;i<4800;i++){
     g.update(.05)
     o.update(.05,false)
     l.update(.05)

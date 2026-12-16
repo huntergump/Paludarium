@@ -2,6 +2,7 @@ import { SphereGeometry, Vector3 } from 'three'
 import { bead } from './crabModel.ts'
 import { MeshData, V } from './mesh.ts'
 import { line, metal, paint, prop } from './keepsakes.ts'
+import { beetleYaw } from './raceSalvage.ts'
 import { den } from './reef.ts'
 import type { Uniforms } from './space.ts'
 
@@ -32,25 +33,25 @@ export function beetle(u:Uniforms){
       }
     }
   }
-  // Rounded bonnet, engine cover, floorpan and the far door.
+  // Both doors have rusted away. Keep the original running boards.
   oval(V(0,-.14,0),V(1.57,.105,.662),ink)
   panel([[.48,.31,0,.35,.615],[.74,.29,0,.356,.655],[1.04,.255,0,.31,.63],
     [1.37,.21,0,.23,.49],[1.55,.11,0,.16,.38],[1.62,.084,0,.07,.04]],sun)
   panel([[-1.57,.12,0,.13,.24],[-1.46,.21,0,.24,.49],[-1.16,.272,0,.344,.615],
     [-.83,.31,0,.376,.625],[-.47,.307,0,.36,.61]],sun)
-  oval(V(-.05,.27,-.546),V(1.24,.34,.104),sun,0,paint)
-  oval(V(.045,.47,-.667),V(.11,.023,.022),chrome)
   // The curved back and windscreen. Two narrow pillars frame an open roof.
   for(const s of [-1,1]){
     const front=s>0
-    const x=front?.65:-.865
-    const tilt=front?-1.03:.795
-    oval(V(x,.781,0),V(front?.338:.513,.083,.589),cream,tilt,paint)
-    oval(V(x+.038*s,.806,0),V(front?.29:.434,.078,.495),glass,tilt)
-    line(g,[V(x-.14*s,.997,.27),V(x-.066*s,.907,.27),V(x-.095*s,.93,.16),V(x+.055*s,.77,.32)],.009,chrome)
+    const x=front?.705:-.887
+    const tilt=front?-1.217:1.032
+    oval(V(x,1.165,0),V(front?.795:.914,.107,.589),cream,tilt,paint)
+    oval(V(x+.057*s,1.182,0),V(front?.69:.82,.095,.51),glass,tilt)
+    line(g,[V(x+.025*s,1.52,.27),V(x+.093*s,1.33,.27),V(x+.046*s,1.386,.16),V(x+.192*s,1.013,.32)],.009,chrome)
     const z=s*.508
-    line(g,[V(-1.27,.444,z),V(-.964,.787,z),V(-.66,1.023,z),V(-.454,1.088,z),
-      V(-.15,1.112,z),V(.224,1.09,z),V(.46,1.023,z),V(.613,.833,z),V(.772,.578,z)],.053,cream,paint)
+    // The old sunroof bows are bent up. A sleeper fits below the opening.
+    line(g,[V(-1.34,.444,z),V(-1.18,.87,z),V(-.86,1.46,z),V(-.586,1.81,z),
+      V(-.421,1.967,z),V(-.235,2.067,z),V(.015,2.091,z),V(.23,2.052,z),
+      V(.417,1.957,z),V(.576,1.72,z),V(.76,1.1,z),V(.875,.578,z)],.061,cream,paint)
     line(g,[V(-.53,.019,z),V(-.603,.578,z),V(-.599,1.026,z)],.043,rust)
     line(g,[V(-.52,-.011,z),V(.548,-.011,z),V(.532,.611,z),V(.456,1.02,z)],.029,cream)
     oval(V(-.027,-.024,s*.639),V(.74,.047,.104),ink)
@@ -79,11 +80,16 @@ export function beetle(u:Uniforms){
   // A few stubborn colonies on the roof seam and rear fender.
   for(let i=0;i<24;i++){
     const p=i<13?V(-.73+.383*sin(i*8),.608+.061*sin(i*5),.421+.16*cos(i*4)):
-      V(-.39+.19*sin(i),1.114,.46+.06*sin(i*3))
+      V(-.68+.026*(i-13),1.69+.033*(i-13),.46+.06*sin(i*3))
     oval(p,V(.096,.044,.079),[0x52722c,0xa4b632,0x7d9326][i%3])
+  }
+  // Widen the door opening without stretching the wheels and bumpers.
+  for(let i=0;i<g.xyz.length;i+=3){
+    const x=g.xyz[i]
+    g.xyz[i]+=Math.max(-.39,Math.min(.39,x*.94))
   }
   const home=prop(g,u,'Octa’s battered Beetle')
   home.position.copy(den)
-  home.rotation.y=-.356
+  home.rotation.y=beetleYaw
   return home
 }

@@ -84,7 +84,8 @@ export function fishView(academy:Academy,ui:ReturnType<typeof controls>,derby:De
         derby.abandoned?'Race cancelled · No points':derby.stage==='missed'?'No race recorded':'Driftwood Derby · '+riders[derby.order[0]].name+' won'
       if(bell.textContent!==line)bell.textContent=line
       const task=r.wins+(r.wins===1?' win · ':' wins · ')+(r.best?'Best '+r.best.toFixed(1)+' s · ':'')+r.meals+' shrimp caught'
-      if(note.textContent!==task)note.textContent=task
+      const record=task+(r.shortBest?' · Original course '+r.shortBest.toFixed(1)+' s':'')
+      if(note.textContent!==record)note.textContent=record
       if(status.textContent!==r.status)status.textContent=r.status
       ui.readMeters(r.hunger,t.meter,r.meter)
       return 5.45*Math.min(1,aspect*1.45)

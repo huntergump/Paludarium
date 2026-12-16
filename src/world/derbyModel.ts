@@ -2,7 +2,9 @@ import { Group, Mesh, SphereGeometry, Vector3 } from 'three'
 import { MeshData, sweep, V } from './mesh.ts'
 import { bead, enamel } from './crabModel.ts'
 import { bed } from './habitat.ts'
-import { podium, lanes, type Seahorse } from './seahorse.ts'
+import { line, prop, rubber, salvage } from './keepsakes.ts'
+import { tire, tread, iron, shank, stock, flukes, eye, cup } from './raceSalvage.ts'
+import { podium, type Seahorse } from './seahorse.ts'
 import type { Derby } from './derby.ts'
 import type { Uniforms } from './space.ts'
 
@@ -21,18 +23,18 @@ function thread(g:MeshData,path:Vector3[],r:number,color:number){
   sweep(g,path,path.map(()=>r),6,color,15,0)
 }
 
-function rider(r:Seahorse,u:Uniforms,spotlight:{value:number}){
+function rider(r:Seahorse,u:Uniforms){
   const root=new Group(),material=enamel(u)
   const disguise={value:0},flutter={value:0}
-  material.uniforms={...material.uniforms,disguise,flutter,spotlight}
+  material.uniforms={...material.uniforms,disguise,flutter}
   // Leave eyes and specular flecks bright in the dappled ambush pattern.
-  material.fragmentShader=material.fragmentShader.replace('uniform vec3 sun;', 'uniform float disguise,spotlight; uniform vec3 sun;')
+  material.fragmentShader=material.fragmentShader.replace('uniform vec3 sun;', 'uniform float disguise; uniform vec3 sun;')
     .replace('vec3 c=base;',`vec3 c=base;
       vec3 moss=mix(vec3(.036,.13,.16),vec3(.44,.59,.15),smoothstep(.31,.7,noise(uv*23.)));
       if(kind<12.5 || kind>14.5)c=mix(base,moss,.91*disguise);`)
     .replace('if(kind>12.5 && kind<14.5)',`
-      // Keep the colours readable under moonlight during the last turns.
-      lit=mix(lit,c,(.32*sky.z+.67*sky.w)*spotlight);
+      // Pigment stays legible in moonlight. No lighting change during a lap.
+      lit=mix(lit,c,(.25*sky.z+.57*sky.w)*(1.-disguise));
       if(kind>12.5 && kind<14.5)`)
   // The membrane undulates along its outer edge. Its base is anchored.
   material.vertexShader=material.vertexShader.replace('attribute vec3 tint;', 'uniform float flutter; attribute vec3 tint;')
@@ -194,32 +196,59 @@ function dais(){
   return g.build()
 }
 
-export function derbyModel(derby:Derby,u:Uniforms){
-  const spotlight={value:0}
-  const group=new Group(),field=derby.racers.map(r=>rider(r,u,spotlight))
-  const material=enamel(u)
-  material.uniforms={...material.uniforms,spotlight}
-  material.fragmentShader=material.fragmentShader.replace('uniform vec3 sun;', 'uniform float spotlight; uniform vec3 sun;')
-     .replace('if(kind>12.5 && kind<14.5)',`lit=mix(lit,c,.45*sky.w*spotlight);
-      if(kind>12.5 && kind<14.5)`)
-  const marks=new MeshData()
-  // Small buoys mark the bends during competition only.
-  for(const fraction of [0,.13,.25,.39,.55,.7,.85,1]){
-    const top=lanes[2].getPointAt(fraction)
-    top.y+=.68
-    thread(marks,[top,top.clone().add(V(0,.24,0))],.018,ivory)
-    dot(marks,top,.05,ink)
-    dot(marks,top.clone().add(V(0,.25,0)),.104,0xff702c,14)
+// Three pieces of salvage, batched together. The tire's axis is along the
+// first descent. The chipped enamel cup and grapnel mark the last hairpin.
+function courseObjects(u:Uniforms){
+  const g=new MeshData(),tau=2*PI
+  const black=0x172029,ironBlue=0x445260
+  const wheel=(a:number,r:number,z:number)=>tire.point(r*cos(a),r*sin(a),z)
+  sweep(g,tread,tread.map(()=>.277),16,0x3c3c44,rubber,0)
+  for(const s of [-1,1]){
+    for(const [r,z,w,c] of [[1.08,.216,.018,black],[1.21,.265,.033,0xcac19b],[1.31,.258,.017,black]]){
+      line(g,Array.from({length:53},(_,j)=>wheel(j*tau/52,r,s*z)),w,c,rubber)
+    }
+    for(let i=0;i<44;i++){
+      const a=i*tau/44
+      line(g,[wheel(a,1.476,0),wheel(a+.046,1.449,s*.128),wheel(a+.054,1.382,s*.191)],.036,black,rubber)
+      if(i%3 && i>6 && i<16)line(g,[wheel(a,1.308,.244*s),wheel(a+.025,1.365,.221*s)],.021,0xb1aa8d,rubber)
+    }
   }
-  const buoys=new Mesh(marks.build(),material)
-  group.add(...field.map(f=>f.root),new Mesh(dais(),material),buoys)
+  // A cracked mug with a hollow middle, a blue rim and a handle.
+  const china=0xe2ca92,blue=0x207594
+  const m=(x:number,y:number,z:number)=>V(x-y*.135,y+x*.135,z).add(cup)
+  const rings=[[.43,0],[.488,.08],[.55,1.11],[.559,1.16],[.5,1.17],[.424,.17],[0,.17]]
+  for(const [i,[r,y]] of rings.entries())for(let j=0;j<=36;j++){
+    const a=j*tau/36,chipped=j===8?.17:j===7?.082:0
+    const p=m(r*cos(a),y-(y>1?chipped:0),r*sin(a))
+    const k=g.point(p,i===2||i===3?blue:i>4?0x655947:china,salvage)
+    if(i&&j)g.quad(k-38,k-37,k,k-1)
+  }
+  line(g,[m(-.45,.93,0),m(-.805,.91,0),m(-.935,.731,0),m(-.886,.45,0),m(-.47,.288,0)],.073,china,salvage)
+  line(g,[m(.105,.98,.538),m(.064,.8,.527),m(.13,.75,.518),m(.04,.496,.515)],.013,black)
+  // Rusted iron anchor. The heavy tips are nearly buried in the gravel.
+  line(g,shank,.113,ironBlue,salvage)
+  line(g,stock,.082,0xb99a64,salvage)
+  line(g,eye,.068,0xa68354,salvage)
+  line(g,flukes,.111,ironBlue,salvage)
+  for(const side of [-1,1]){
+    const p=iron(side*1.06,.97)
+    sweep(g,[p,iron(side*1.14,1.08),iron(side*1.23,1.29)],[.12,.212,.013],7,ironBlue,salvage,0)
+    bead(g,stock[side>0?1:0],V(.108,.11,.111),0x724126,salvage)
+  }
+  for(let j=0;j<7;j++){
+    const r=.138+.013*cos(j*1.79)
+    line(g,Array.from({length:15},(_,i)=>iron(r*cos(i*tau/14),2.29-j*.069+.07*sin(i*tau/14),r*sin(i*tau/14))),.046,0x997443,rubber)
+  }
+  return prop(g,u,'Whitewall, chipped mug and grapnel')
+}
+
+export function derbyModel(derby:Derby,u:Uniforms){
+  const group=new Group(),field=derby.racers.map(r=>rider(r,u))
+  group.add(...field.map(f=>f.root),new Mesh(dais(),enamel(u)),courseObjects(u))
   return {group,update(){
     for(const f of field)f.update()
-    buoys.visible=derby.live||derby.stage==='solo'
     const ceremony=derby.stage==='podium'
-    const resting=derby.stage==='done'
-    spotlight.value=buoys.visible || ceremony?1:resting?.44+.56*Math.exp((13-derby.age)*.45):.22
-    if(ceremony || resting){
+    if(ceremony){
       // The two runners-up turn toward the winner. A quick bow on the top cap.
       const winner=field[derby.order[0]].root
       const left=field[derby.order[1]].root,right=field[derby.order[2]].root

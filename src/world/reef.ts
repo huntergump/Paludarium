@@ -10,7 +10,7 @@ export type Trip={path:Vector3[],walk:Step[]}
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 export const facing=(yaw:number)=>V(Math.sin(yaw),0,Math.cos(yaw))
 export const den=V(burrow[0],bed(...burrow)+.3,burrow[1])
-export const doorstep=V(den.x,den.y+1.86,den.z)
+export const doorstep=V(den.x,den.y+2.86,den.z)
 // The same moving point drives the stone and the arm sweeping it aside.
 export function rimStone(side:number,progress:number,out:Vector3){
   const x=den.x+side*(.19+.62*progress),z=den.z+.62-.24*progress

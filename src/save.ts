@@ -109,12 +109,13 @@ export type Visitor=z.infer<typeof visitor>
 const runner=z.int().check(z.gte(0),z.lte(2))
 const order=z.array(runner).check(z.maxLength(3),z.refine(a=>new Set(a).size===a.length))
 const derby=z.strictObject({
+  mixedCourse:z.optional(z.literal(true)),
   day:positive,stage:z.enum(['training','racing','solo','cancelled','podium','done','missed']),
   age:range(0,1e9),order,splits:z.array(range(0,3600)).check(z.maxLength(3)),starts:count,cancelled:count,
   previous:z.optional(z.strictObject({day:positive,order,cancelled:z.boolean()}).check(z.refine(p=>p.order.length===(p.cancelled?0:3)))),
   racers:z.array(z.strictObject({
     meter:range(0,100),hunger:range(0,100),wins:count,meals:count,progress:range(0,1),
-    reverse:z.boolean(),pace:range(.5,2),best:range(0,3600),
+    reverse:z.boolean(),pace:range(.5,2),best:range(0,3600),shortBest:z.optional(range(0,3600)),
   })).check(z.length(3)),
   picks:z.array(runner).check(z.length(6)),correct:z.array(count).check(z.length(6)),
 }).check(z.refine(d=>d.correct.every(n=>n<=d.starts) &&

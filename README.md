@@ -12,7 +12,9 @@ An explorable tropical lagoon built with Three.js. The waterfall cove sits betwe
 
 ## The Driftwood Derby
 
-At **18:30 habitat time**, [three seahorses race](docs/driftwood-derby.jpg) from the western gap, down behind the roots, round the shrimp pipe and back along the glass to a [bottle-cap podium](docs/derby-podium.jpg). Fixed lighting does not change the start time. Look for orange buoys and three coloured bubble trails. The race strip follows the leader when clicked. Open the clock for individual follow buttons, results and the adults’ prediction records. The six adults make one pick each for bragging rights.
+At **18:30 habitat time**, [three seahorses race](docs/driftwood-derby.jpg) through a wedged tire, beneath a slate bridge, [through the Beetle](docs/derby-beetle.jpg) and under a root. Follow their bubble trails past the chipped mug and around a rusty anchor. The racers take a brief bow on the [bottle-cap podium](docs/derby-podium.jpg) and swim off to separate resting spots. Fixed lighting does not change the start time.
+
+Click the race strip to follow the leader. Open the clock for individual follow buttons, results and the six adults’ prediction records. Their picks are for bragging rights. Lifetime wins carry over to the longer course, which has its own personal bests. See the [gameplay and performance review](docs/derby-review.md) for how distractions and starting meters affect the odds.
 
 - **Pippa** has pink pearl rosettes and a nervous tremor. The nerves drain away once she starts.
 - **Dazzle** has a great orange crest and a banded tail. A loss wipes out the day's swagger.

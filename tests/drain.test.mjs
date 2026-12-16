@@ -17,6 +17,9 @@ import { NightGarden } from '../src/world/nightGarden.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
 import { Derby } from '../src/world/derby.ts'
 import { podium } from '../src/world/seahorse.ts'
+import { ceremonySeconds, racePace } from '../src/world/raceCourse.ts'
+import { tire, inCabin, iron, cup } from '../src/world/raceSalvage.ts'
+import { bed } from '../src/world/habitat.ts'
 import { Academy } from '../src/world/academy.ts'
 import { SwimSpace } from '../src/world/swim.ts'
 import { Outfall } from '../src/world/outfall.ts'
@@ -208,6 +211,34 @@ test('ice releases swimmers and grazers at their actual finish without a reverse
     d.update(1/15,1,12)
     runners.forEach((a,i)=>assert.ok(a.player.position.equals(finishes[i]),a.player.name))
   }
+})
+
+test('a narrow gate is a safe route back to open water when the radio crackles',()=>{
+  const {derby,water}=race()
+  for(const r of derby.racers){
+    const pts=r.lane.getSpacedPoints(1000)
+    for(const gate of [tire.hub,inCabin(0,1.34,0),tire.hub.clone().set(-7.1,-6.03,-1.22)]){
+      const near=pts.reduce((a,b)=>a.distanceToSquared(gate)<b.distanceToSquared(gate)?a:b)
+      r.progress=pts.indexOf(near)/1000
+      r.locate()
+      for(let i=0;i<1300 && !r.safe;i++){
+        const p=r.position.clone()
+        r.drill(.05,derby.nav,water.outfall,true)
+        assert.ok(p.distanceTo(r.position)<.08)
+      }
+      assert.ok(r.safe,r.name+' failed to exit '+gate.toArray())
+      for(let i=0;i<2000 && r.away;i++)r.drill(.05,derby.nav,water.outfall,false)
+      assert.ok(r.position.distanceTo(near)<.001)
+    }
+  }
+})
+
+test('the same form draw rewards composure and focus, keeping old lap records separate',()=>{
+  for(const id of [0,1,2])assert.equal(racePace(id,100,.5)>racePace(id,0,.5),id===2)
+  const save=race().derby.snapshot()
+  for(const r of save.racers){delete r.shortBest;r.best=54}
+  const current=race(snapshot.shape.derby.parse(save)).derby.snapshot()
+  for(const r of current.racers){assert.equal(r.best,0);assert.equal(r.shortBest,54)}
 })
 
 test('the creature filter includes both participants and ignores names in rumours',()=>{
@@ -532,13 +563,31 @@ function race(save){
 
 test('the three equal-distance courses round the blind root and reach the cap in clear water',()=>{
   const {derby,water}=race()
+  const lengths=derby.racers.map(r=>r.lane.getLength())
+  assert.ok(Math.max(...lengths)-Math.min(...lengths)<.01)
   for(const r of derby.racers){
-    const c=r.lane,pts=c.getSpacedPoints(1200)
-    assert.ok(c.getLength()>68 && c.getLength()<71)
+    const c=r.lane,pts=c.getSpacedPoints(3000)
+    assert.ok(c.getLength()>90 && c.getLength()<95)
     assert.ok(pts.some(p=>p.z< -4.5) && pts.some(p=>p.z>6))
-    assert.ok(pts.some(p=>p.y< -4) && pts.some(p=>p.y> -3.5))
-    for(let i=1;i<pts.length;i++)assert.ok(water.clear(pts[i-1],pts[i],r.radius),r.name+' at '+i)
-    assert.ok(!water.clear(pts[0],pts[365],r.radius))
+    // The upright torso is a narrow vertical capsule in the doorways.
+    // Include the distance between adjacent probes in the swept radius.
+    for(const p of pts){
+      assert.ok(p.y-bed(p.x,p.z)>.84 && p.z<7.55 && p.y<-.82)
+      for(const off of [-.39,0,.38]){
+        const hit=water.solid(p.clone().setY(p.y+off),.23)
+        assert.equal(hit,null,r.name+' at '+p.toArray()+' clipped '+hit)
+      }
+    }
+    const side=r.id-1
+    assert.ok(pts.some(p=>p.distanceTo(tire.point(.43*side,0,0))<.04))
+    assert.ok(pts.some(p=>p.x< -6 && Math.abs(p.z)<.2 && p.y< -5))
+    assert.ok(pts.some(p=>p.distanceTo(inCabin(.42*side,1.34,0))<.04))
+    assert.ok(pts.some(p=>Math.abs(p.x-5)<.45 && Math.abs(p.z-1.5)<.3 && p.y< -4))
+    const anchor=iron(0,2)
+    assert.ok(pts.some(p=>p.x>anchor.x+1 && p.z<anchor.z))
+    assert.ok(pts.some(p=>p.x<anchor.x-.5 && p.x>anchor.x-1.5 && p.z>anchor.z))
+    assert.ok(pts.some(p=>Math.abs(p.x-cup.x)<.2 && Math.abs(p.z-cup.z)<1.1 && p.y>cup.y+1.5))
+    assert.ok(!water.clear(pts[0],pts[900],r.radius))
     assert.ok(water.clear(pts.at(-1),podium,r.radius))
     assert.ok(derby.nav.plan(pts[0],water.outfall.entrance))
     const subject={fish:28+r.id}
@@ -567,7 +616,8 @@ test('riders train, line up, compete once and keep adult predictions and records
   assert.deepEqual(saved.derby.snapshot(),copy)
   derby=saved.derby
   derby.racers[1].pace=.91
-  for(let i=0;i<1450;i++)derby.update(.05,1,19+i/600)
+  for(let i=0;i<2300 && derby.live;i++)derby.update(.05,1,19+i/600)
+  for(let i=0;i<100;i++)derby.update(.05,1,22)
   assert.equal(derby.order.length,3)
   assert.equal(derby.starts,1)
   assert.equal(derby.racers[1].meter,0)
@@ -576,8 +626,18 @@ test('riders train, line up, compete once and keep adult predictions and records
   assert.equal(derby.racers[id].wins,1)
   assert.deepEqual(derby.correct,derby.picks.map(p=>+(p===id)))
   const after=race(snapshot.shape.derby.parse(derby.snapshot())).derby
-  after.update(.05,1,18.5)
+  assert.equal(after.stage,'podium')
+  assert.ok(after.racers[id].position.distanceTo(podium)<.01)
+  for(let i=0;i<360;i++){
+    const before=after.racers.map(r=>r.position.clone())
+    after.update(.05,1,22)
+    if(after.age>ceremonySeconds)assert.equal(after.stage,'done')
+    for(const r of after.racers)assert.ok(before[r.id].distanceTo(r.position)<.09)
+  }
   assert.equal(after.starts,1)
+  for(const r of after.racers)assert.ok(r.position.distanceTo(podium)>3)
+  const restored=race(snapshot.shape.derby.parse(after.snapshot())).derby
+  for(const r of restored.racers)assert.ok(r.position.distanceTo(after.racers[r.id].position)<.001)
   after.update(.05,2,0)
   assert.deepEqual(after.previous,{day:1,order:derby.order,cancelled:false})
   assert.equal(after.racers[id].wins,1)
@@ -638,6 +698,30 @@ test('a camouflaged suction strike respects active deals and reports the actual 
   assert.equal(s.alive,false)
   assert.deepEqual(d.book.history.at(-1)[2],['seahorseMeal',2,s.seed])
   assert.equal(pool.ambush(s,horse.position,true,2),false)
+})
+
+test('upgrading mid-race keeps wins but separates short, mixed and full course times',()=>{
+  const {derby}=race()
+  for(const r of derby.racers)r.progress=0
+  derby.update(.05,1,18.5)
+  const old=derby.snapshot()
+  old.age=50
+  for(const r of old.racers){
+    delete r.shortBest
+    r.best=55
+    r.progress=.97
+  }
+  const migrated=race(snapshot.shape.derby.parse(old)).derby
+  const resumed=race(snapshot.shape.derby.parse(migrated.snapshot())).derby
+  for(let i=0;i<100 && resumed.live;i++)resumed.update(.05,1,20.2)
+  assert.equal(resumed.starts,1)
+  assert.equal(resumed.racers[resumed.order[0]].wins,1)
+  assert.ok(resumed.racers.every(r=>r.best===0 && r.shortBest===55))
+  resumed.update(.05,2,0)
+  for(const r of resumed.racers)r.progress=0
+  for(let i=0;i<2100;i++)resumed.update(.05,2,18.5+i/600)
+  assert.equal(resumed.starts,2)
+  assert.ok(resumed.racers.every(r=>r.best>60 && r.shortBest===55))
 })
 
 test('a photo finish stays provisional until the last racer crosses, even across reloads',()=>{

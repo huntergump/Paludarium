@@ -1,7 +1,8 @@
+import { cabinPose, salvageSolids } from './raceSalvage.ts'
 import { panels, type Panel } from './campus.ts'
 import type { Outfall } from './outfall.ts'
 import { Box3, CatmullRomCurve3, Line3, Vector3 } from 'three'
-import { bed, bedCeiling, bounds, burrow, type Habitat, type Limb, type XYZ } from './habitat.ts'
+import { bed, bedCeiling, bounds, type Habitat, type Limb, type XYZ } from './habitat.ts'
 
 type Solid = Panel & {axis?:Line3}
 const cell=4
@@ -20,16 +21,24 @@ export class SwimSpace {
     this.outfall=outfall
     for(const panel of panels)this.insert(panel)
     if(outfall)extra=extra.concat(outfall.wall)
-    // Keep through traffic off the toy car. Octa switches from swimming
-    // to a deliberate descent through the open roof at her doorstep.
-    const [x,z]=burrow,y=bed(x,z)+.3
-    this.insert({box:new Box3(new Vector3(x-1.72,y-.3,z-1.12),new Vector3(x+1.72,y+1.16,z+1.12)),
-      radius:0,name:'Beetle'})
+    // Two missing doors, with the windscreen, bonnet and engine still solid.
+    const inverse=cabinPose.clone().invert()
+    const panel=(x:number,y:number,z:number,w:number,h:number,d:number)=>{
+      const box=new Box3().setFromCenterAndSize(new Vector3(x,y,z),new Vector3(w,h,d))
+      this.insert({box:box.clone().applyMatrix4(cabinPose),local:{box,inverse},radius:0,name:'Beetle'})
+    }
+    panel(0,-.1,0,4,.4,1.48)
+    for(const end of [-1,1]){
+      panel(1.33*end,.4,0,1.24,1.38,1.82)
+      panel(1.98*end,.13,0,.26,.32,1.25)
+      panel(1.02*end,1.43,0,.59,.99,1.22)
+      panel(0,2.075,.51*end,1.52,.1,.1)
+    }
     layout.rocks.forEach(({center,radii},i)=>{
       const box=new Box3().setFromCenterAndSize(center,radii.clone().multiplyScalar(2.10))
       this.insert({box,radius:0,name:'rock '+i})
     })
-    layout.limbs.concat(extra).forEach(({points,radii},i)=>{
+    layout.limbs.concat(extra,salvageSolids).forEach(({points,radii},i)=>{
       for(let j=1;j<points.length;j++){
         const axis = new Line3(points[j-1],points[j])
         const radius = Math.max(radii[j-1],radii[j])*1.11

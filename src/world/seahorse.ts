@@ -1,5 +1,6 @@
-import { CatmullRomCurve3, MathUtils, Vector3 } from 'three'
+import { type CatmullRomCurve3, MathUtils, Vector3 } from 'three'
 import { Speech } from './speech.ts'
+import { lanes } from './raceCourse.ts'
 import { riders } from './derbyData.ts'
 import type { Snapshot } from '../save.ts'
 import type { Navigation } from './navigation.ts'
@@ -7,23 +8,6 @@ import type { Outfall } from './outfall.ts'
 
 export type DerbySave=NonNullable<Snapshot['derby']>
 const {sin,cos,atan2}=Math
-// In through the western gap, behind the roots, down under the fork,
-// double back around the shrimp pipe and hook past the eastern snag.
-// Every lane is swept against the full school collision map in tests.
-const turns=[
-  [-10,-3,6.45],[-7,-4.1,6.5],[-4,-3,5],[-1.7,-2.25,2],[-2,-3,-.7],
-  [-1,-4.4,-2.9],[.2,-3.8,-4.95],[1.7,-3.45,-4],[3.7,-3.1,-2.35],
-  [5.1,-4.69,-1.1],[5,-4.8,1.5],[4,-3.6,4.6],[1,-3.15,5.8],[-.3,-4.65,4.2],
-  [-2,-4.3,4.25],[-3.3,-3.8,6.45],[.4,-2.6,6.7],[4.4,-2.2,6.45],
-  [7.3,-3.7,6.75],[10,-4,6.55],[11.45,-3.4,5],[9,-2.55,4.1],
-  [8.4,-2.45,5.2],[10.4,-3,6.5],[13.7,-4.4,6.5],
-]
-export const lanes=[-1,0,1].map(j=>{
-  const curve=new CatmullRomCurve3(turns.map(([x,y,z],i)=>i===9||i===10?
-    new Vector3(x+j*.37,y+j*.7,z+j*.22):new Vector3(x,y+j*1.02,z+j*.19)))
-  curve.arcLengthDivisions=800
-  return curve
-})
 export const podium=new Vector3(14.9,-5.22,6.35)
 
 export class Seahorse {
@@ -41,6 +25,7 @@ export class Seahorse {
   wins=0
   meals=0
   best=0
+  shortBest=0
   time=0
   yaw=0
   aim?:number
@@ -69,12 +54,16 @@ export class Seahorse {
     this.meter=[15,32,88][id]
     this.chat=3+id*3
     this.rest=6+id*3
-    if(save)Object.assign(this,save)
+    if(save){
+      Object.assign(this,save)
+      // Keep the old 69-unit course record out of the longer course's PBs.
+      if(save.shortBest===undefined){this.shortBest=save.best;this.best=0}
+    }
     this.locate()
   }
   snapshot(){
-    const {progress,reverse,meter,hunger,wins,meals,best,pace}=this
-    return {progress,reverse,meter,hunger,wins,meals,best,pace}
+    const {progress,reverse,meter,hunger,wins,meals,best,shortBest,pace}=this
+    return {progress,reverse,meter,hunger,wins,meals,best,shortBest,pace}
   }
   say(line:string,delay=0){
     this.speech.say(line,{delay,important:true,duration:2.35})
@@ -108,6 +97,22 @@ export class Seahorse {
 
   // Retrace just the portion actually swum, even if the alarm ends
   // a long way short of the pipe. Normal practice resumes at that spot.
+  // The open-water planner uses a sphere large enough to turn freely.
+  // In a tight gate, follow the known lane to open water before turning.
+  private exitRoute(nav:Navigation,goal:Vector3){
+    const direct=nav.plan(this.position,goal)
+    if(direct)return direct
+    const path=[this.position.clone()]
+    const step=.18/this.lane.getLength()
+    for(let t=this.progress+step;t<=1;t+=step){
+      const p=this.lane.getPointAt(t)
+      path.push(p)
+      if(nav.space.obstacle(p,this.radius+.1))continue
+      const route=nav.plan(p,goal)
+      if(route)return path.concat(route.slice(1))
+    }
+    return null
+  }
   get away(){return !!(this.path.length||this.back.length)}
   get safe(){return this.entered&&!this.headingHome}
   drill(dt:number,nav:Navigation,pipe:Outfall,enter:boolean){
@@ -115,7 +120,7 @@ export class Seahorse {
     this.hunting=0
     if(enter&&!this.away && (this.retry-=dt)<=0){
       this.retry=1
-      const route=nav.plan(this.position,pipe.entrance)
+      const route=this.exitRoute(nav,pipe.entrance)
       if(route){
         this.back=[route[0]]
         this.path=[...route.slice(1),pipe.lip,pipe.pillow.clone().add(new Vector3(0,.33*(this.id-1),0))]
