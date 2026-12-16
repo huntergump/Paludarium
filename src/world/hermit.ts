@@ -95,7 +95,7 @@ export class Hermit extends Walker {
     this.adjust(yes?13:behind?-14:-6)
     this.last=who.name+' · '+line
     this.speech.say([intros[this.index],'Too much shimmer?','Your verdict?'],{duration:1.55})
-    who.speech?.say(line,{tone:'reply',delay:.72,duration:2})
+    who.speech?.say(line,{tone:'reply',delay:.72,duration:2,important:who.kind==='critic'})
     this.social=8
     this.wait=Math.max(this.wait,2.55)
     this.flourish=yes?2:0

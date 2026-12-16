@@ -635,7 +635,7 @@ export class Academy {
           this.reward(it,14);this.reward(target,target===17?14:7)
           if(!hide && (this.referee===game || (!this.occupied(16) && !this.recess.busy(16))) && this.see(16,target,4.3)){
             this.fish[16].perform('nod')
-            this.say(16,'Clean tag. Play on.',1.3)
+            this.say(16,'Clean tag. Play on.',1.3,true)
             this.reward(16)
             this.log(16,'scrimmage',it)
           }

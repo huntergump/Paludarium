@@ -164,6 +164,24 @@ test('a nearby seeker counts for Pell and a referee must see the tag',()=>{
   assert.ok(!book.history.some(e=>e[2][2]==='scrimmage'))
 })
 
+test('a witnessed tag gets its delayed call even in the quieter speech mode',()=>{
+  const {academy:a,book}=setup()
+  a.enrol(1,9)
+  const point=new Vector3(0,-2,5),ref=a.fish[16]
+  for(const id of [4,13,16])a.fish[id].position.copy(point)
+  const tag={it:4,target:13,site:point,sideline:point,age:2,hide:false}
+  a.referee=tag
+  a.games=[tag]
+  a.nextGame=10
+  ref.speech.say('A passing aside.')
+  a.play(.05)
+  assert.ok(book.history.some(e=>e[2][2]==='scrimmage'))
+  assert.equal(ref.speech.show(true,1),false)
+  ref.speech.update(1.4)
+  assert.equal(ref.speech.text,'Clean tag. Play on.')
+  assert.equal(ref.speech.show(true,1),true)
+})
+
 test('a live lab and the fish positions survive saving during a jump',()=>{
   const {academy:a,school}=setup()
   a.enrol(1,12)

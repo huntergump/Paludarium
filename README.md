@@ -25,7 +25,7 @@ At 09:00 and 17:30 look for students playing across classes. At 12:45 follow som
 
 A student who misses a paired activity can try another partner or take one more turn at the next break. Watch for Pell counting in with a seeker and Marshal swimming to the finish to referee a tag. Class notes collect routine activities under one bell. Filter the event log by fish to get that resident’s part of the story and follow them.
 
-Your save keeps the class draw, meters, lesson progress, positions and headings. See [how often each personality appears in Ambient](docs/quiet-fish-review.md). Open the [school notes](docs/fish-school.md) for the bell schedule and route checks, or browse the [illustrated class book](docs/fish-school.html) for character ideas.
+Your save keeps the class draw, meters, lesson progress, positions and headings. See [how often each personality appears in Ambient](docs/quiet-fish-review.md) and the [follow-up on Velour, Marshal and ultrawide frame timing](docs/ambient-follow-up.md). Open the [school notes](docs/fish-school.md) for the bell schedule and route checks, or browse the [illustrated class book](docs/fish-school.html) for character ideas.
 
 ## Run
 

@@ -17,6 +17,10 @@ export function schoolReview(academy,view,sight,hz){
   const rows=fish.map(()=>({actions:0,framed:0,clear:0,quotes:0,quotedInView:0}))
   const byPeriod={},frames=[],pending=[],projection=new Vector3(),lastLine=fish.map(()=>null)
   const locations=[cabin,office,trap].map(()=>0)
+  // A verdict and a whistle arrive after their journal event. Measure
+  // a full second of the line itself separately from the action window.
+  const replies={Velour:{spoken:0,clear:0},Marshal:{spoken:0,clear:0}}
+  const streak=[0,0]
   // Some of the best character moments never reach the event feed.
   // Keep these separate because a hobby can overlap a logged action.
   const gestures={},jokers=[-1,-1,-1]
@@ -67,6 +71,16 @@ export function schoolReview(academy,view,sight,hz){
       }
       for(const [id,f] of fish.entries()){
         const line=f.speech.visible?f.speech.text:null
+        if(id===11 || id===16){
+          const i=id===11?0:1,report=i?replies.Marshal:replies.Velour
+          const speaking=line && (i?line==='Clean tag. Play on.':/Front cover\.|would sell the look\./.test(line))
+          if(speaking && lastLine[id]!==line)report.spoken++
+          if(!speaking || lastLine[id]!==line)streak[i]=0
+          if(speaking && streak[i]<hz){
+            streak[i]=visible(f.position)&&clear(f.position)?streak[i]+1:0
+            if(streak[i]===hz)report.clear++
+          }
+        }
         if(line && lastLine[id]!==line && (line===profiles[id][2]||line===profiles[id][3])){
           rows[id].quotes++
           if(visible(f.position)&&clear(f.position))rows[id].quotedInView++
@@ -90,7 +104,7 @@ export function schoolReview(academy,view,sight,hz){
     },
     result(){
       frames.sort((a,b)=>a-b)
-      return {locations,byPeriod,gestures,rows:Object.fromEntries(fish.map((f,i)=>[f.type.name,rows[i]])),
+      return {locations,byPeriod,gestures,replies,rows:Object.fromEntries(fish.map((f,i)=>[f.type.name,rows[i]])),
         ms:[.5,.95,.99].map(p=>+frames[Math.floor(frames.length*p)].toFixed(3))}
     }
   }

@@ -286,7 +286,8 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
         const dx=(scene?.x??x)-focus.x
         const waterline=scene && scene.y<-5?-.92:MathUtils.lerp(.8,Math.min(.08,low),edge)
         const dy=(scene?clamp(scene.y,scene.y<0?waterline:1.2,7):y)-focus.y
-        const step=ui.paused?0:Math.min(dt*1.25,dt*(scene?3.6:2.1)/Math.max(.01,Math.hypot(dx,dy)))
+        const speed=scene?director.panSpeed(dx):2.1
+        const step=ui.paused?0:Math.min(dt*1.25,dt*speed/Math.max(.01,Math.hypot(dx,dy)))
         focus.x+=dx*step
         focus.y+=dy*step
       }else if(!director)focus.set(x,y)

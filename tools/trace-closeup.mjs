@@ -61,3 +61,57 @@ export async function trace(page,base='http://127.0.0.1:4194/'){
   const leaving=await take(),passing=await take()
   return {follow,transition,initial,settled,leaving,passing}
 }
+
+// Use a new page for each repetition. Keep these timings separate from
+// trace(), which instruments WebGL and follows a different timeline.
+// Optional Chromium sampling targets the inspected page only.
+export async function pace(page,base='http://127.0.0.1:4194/',profile=false){
+  await page.goto(base,{waitUntil:'domcontentloaded'})
+  await page.locator('#arrival').waitFor({state:'detached',timeout:33000})
+  if(await page.locator('#habitat-guide').isVisible())await page.keyboard.press('Escape')
+  const sample=()=>page.evaluate(async()=>{
+    const frames=[],canvas=document.querySelector('canvas')
+    let last=await new Promise(requestAnimationFrame)
+    for(let i=0;i<120;i++){
+      const now=await new Promise(requestAnimationFrame)
+      frames.push(now-last)
+      last=now
+    }
+    frames.sort((a,b)=>a-b)
+    return {ms:[60,114,118].map(i=>+frames[i].toFixed(1)),late:frames.filter(f=>f>24).length,
+      buffer:[canvas.width,canvas.height]}
+  })
+  await page.waitForTimeout(2200)
+  const ambient=await sample()
+  await page.keyboard.press('i')
+  await page.locator('#fish-select').selectOption('24')
+  await page.waitForTimeout(2100)
+  const follow=await sample()
+  const session=profile?await page.context().newCDPSession(page):null
+  try{
+    await session?.send('Profiler.enable')
+    await page.locator('#close-up').click()
+    await page.waitForTimeout(2100)
+    await session?.send('Profiler.start')
+    const initial=await sample()
+    let cpu
+    if(session){
+      const {profile:{nodes}}=await session.send('Profiler.stop')
+      const parent=new Map()
+      for(const n of nodes)for(const child of n.children??[])parent.set(child,n)
+      const stack=n=>{
+        const path=[]
+        while(n && path.length<8){
+          path.push(n.callFrame.functionName||'?')
+          n=parent.get(n.id)
+        }
+        return path.join(' ← ')
+      }
+      cpu=nodes.sort((a,b)=>b.hitCount-a.hitCount).slice(0,10).map(n=>[stack(n),n.hitCount])
+    }
+    const settled=await sample()
+    return {ambient,follow,initial,settled,cpu}
+  }finally{
+    await session?.detach()
+  }
+}

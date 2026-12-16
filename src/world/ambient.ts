@@ -1,10 +1,15 @@
 import type { Academy } from './academy.ts'
 import { cabin, monitor, office, trap } from './campus.ts'
 import type { Drain } from './drain.ts'
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import type { Chameleon } from './chameleon.ts'
 import type { Fashion } from './fashion.ts'
 import { refuge } from './land.ts'
+
+// The chance to see one of these exchanges can be shorter than
+// a normal pan across the habitat.
+const quickReply=(key:string)=>key==='fashion'||key==='whistle'
+const fleeting=new Set(['prank','deal','lunch','blanket','rustle'])
 
 // Watch decisions already made by residents. Never steer their behaviour
 // or consume a random number from the simulation to stage a shot.
@@ -41,7 +46,8 @@ export class AmbientDirector {
     if(this.key!==key){
       if(this.time<(this.cooldown.get(key)??0))return false
       // Give an established scene a few beats before another takes over.
-      if(this.key && this.time<this.started+6)return false
+      const brief=quickReply(key) && !fleeting.has(this.key)
+      if(this.key && this.time<this.started+(brief?2:6))return false
       this.key=key
       this.started=this.time
       this.cooldown.set(key,this.time+duration+20)
@@ -131,6 +137,20 @@ export class AmbientDirector {
       a.fish[27].position.distanceToSquared(office)<23**2 &&
       this.frame('conference',office,17))return
     if(!a?.free && this.school(x,wide))return
+    if(a?.free && !a.dining && !a.trips.broadcast && !a.school.drill?.active){
+      // Brief appointments take priority over ordinary breaks and repairs.
+      // Stay for the reply. If a match finishes near the fitting, show both.
+      const meeting=a.recess.destination(11),sideline=a.matchFocus(16)
+      if(meeting && !a.seen[11] && this.frame('fashion',meeting,24)){
+        if(sideline && Math.abs(sideline.x-meeting.x)<21)this.point.x+=(sideline.x-meeting.x)*.36
+        return
+      }
+      if(this.key==='fashion' && this.time<this.until)return
+      if(sideline && !a.seen[16] && this.frame('whistle',sideline,24))return
+      if(this.key==='whistle' && this.time<this.until)return
+      // Give the first pair a chance to form before leaving the bank.
+      if(a.age<5 && this.key.startsWith('bell'))return
+    }
     if(a?.free && (this.key==='play19'||this.key==='play15')){
       // Stay for the discovery and its response, unless something
       // exceptional (above) needs the camera.
@@ -141,13 +161,6 @@ export class AmbientDirector {
         return
       }
       if(this.time<this.lookAgain)return
-    }
-    if(a?.free && !a.dining && !a.trips.broadcast && !a.school.drill?.active){
-      // The appointment precedes the actual exchange. Start while
-      // Velour is still crossing the pool, before the hermit stops.
-      const meeting=a.recess.destination(11)
-      if(meeting && !a.seen[11] && this.frame('fashion',meeting,24))return
-      if(this.key==='fashion' && this.time<this.until)return
     }
     const d=this.drain
     if(d){
@@ -165,6 +178,15 @@ export class AmbientDirector {
       if(c.job==='raid' && !c.caged && c.away && this.frame('raid'+c.name,c.position,14))return
     }
     if(o.act==='shrimp' && this.frame('shrimp',o.position,12))return
+  }
+
+  panSpeed(dx:number){
+    if(this.drain?.radio.focus)return 3.6
+    // A review or whistle has only a few seconds of lead time. Give
+    // other brief stories a boost only on a long crossing. Settle at
+    // the ordinary speed as the subject enters the frame.
+    const near=quickReply(this.key)?10:fleeting.has(this.key)?24:undefined
+    return near===undefined?3.6:3.6+3*MathUtils.smoothstep(Math.abs(dx),near,near+20)
   }
 
   update(dt:number,x=0,wide=false){

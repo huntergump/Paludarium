@@ -83,6 +83,38 @@ test('a real shell review can finish before Ambient leaves for a routine repair'
   assert.deepEqual(director.update(3),antenna)
 })
 
+test('Ambient can leave a repair for the sideline and keeps the call in frame',()=>{
+  const antenna=new Vector3(10,0,0),side=new Vector3(-30,-2,6)
+  const school={free:true,phase:'recess',trips:{},school:{},seen:[],fish:[],age:9,
+    matchFocus:()=>undefined,recess:{destination:()=>undefined}}
+  const d={mouse:{},milo:{},ditto:{beat:'repair',position:antenna},radio:{antenna}}
+  const director=new AmbientDirector({branch:{}},{lagoon:{octa:{},game:{pair:[]}}},d,school)
+  assert.deepEqual(director.update(.1),antenna)
+  school.matchFocus=id=>id===16?side:undefined
+  assert.deepEqual(director.update(1),antenna)
+  assert.deepEqual(director.update(1.1),side)
+  assert.equal(director.panSpeed(-36),6.6)
+  assert.equal(director.panSpeed(8),3.6)
+  d.radio.focus=antenna
+  assert.equal(director.update(0),antenna)
+  assert.equal(director.panSpeed(-36),3.6)
+  d.radio.focus=undefined
+  school.matchFocus=()=>undefined
+  assert.deepEqual(director.update(3.5),side)
+})
+
+test('Ambient fits a nearby match beside a review without moving either goal',()=>{
+  const meeting=new Vector3(-14,-6,5),sideline=new Vector3(2,-2,4)
+  const school={free:true,phase:'recess',trips:{},school:{},seen:[],age:10,
+    matchFocus:id=>id===16?sideline:undefined,recess:{destination:id=>id===11?meeting:undefined}}
+  const director=new AmbientDirector({branch:{}},{lagoon:{octa:{},game:{pair:[]}}},undefined,school)
+  const aim=director.update(.1)
+  assert.ok(aim.x>meeting.x && aim.x<sideline.x)
+  assert.equal(aim.y,meeting.y)
+  assert.equal(meeting.x,-14)
+  assert.equal(sideline.x,2)
+})
+
 test('Ambient anticipates the last poke and stays on Gus through his dive',()=>{
   const gus={position:new Vector3(6,0,1),crankiness:81}
   const deal={state:'active',rest:18}

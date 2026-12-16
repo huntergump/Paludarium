@@ -204,6 +204,13 @@ test('five independent listeners, selective praise, ties, and one vote per speak
   assert.equal(h.ask(gus,f.seed,1,single((f.likes(1)+1)%6)),false)
   assert.ok(h.ask(gandalf,f.seed,1,single(f.likes(3))))
   assert.ok(h.confidence>down && gandalf.speech.text)
+  const critic={id:61,name:'Velour',kind:'critic',speech:new Speech()}
+  assert.ok(h.ask(critic,f.seed,1,single(f.likes(61))))
+  assert.equal(critic.speech.show(true,1),false)
+  critic.speech.update(.8)
+  assert.match(critic.speech.text,/Front cover/)
+  assert.equal(critic.speech.show(true,1),true)
+  assert.equal(gandalf.speech.important,false)
   assert.equal(other.heard.length,0)
 })
 
