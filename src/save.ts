@@ -115,6 +115,7 @@ const derby=z.strictObject({
   previous:z.optional(z.strictObject({day:positive,order,cancelled:z.boolean()}).check(z.refine(p=>p.order.length===(p.cancelled?0:3)))),
   racers:z.array(z.strictObject({
     meter:range(0,100),hunger:range(0,100),wins:count,meals:count,progress:range(0,1),
+    work:z.optional(count),routine:z.optional(z.enum(['count','calm','fluster','flourish','drill'])),
     reverse:z.boolean(),pace:range(.5,2),best:range(0,3600),shortBest:z.optional(range(0,3600)),
   })).check(z.length(3)),
   picks:z.array(runner).check(z.length(6)),correct:z.array(count).check(z.length(6)),
@@ -129,7 +130,9 @@ const student=z.int().check(z.gte(0),z.lt(24))
 export const routineActions=['answer','trial','drill','replay','labDive','debate','tag','found','whisper','flight','lift'] as const
 const classNote=z.tuple([minute,swimmer,z.enum(routineActions),swimmer])
 const eventFact=z.union([
-  z.tuple([z.literal('derby'),runner,z.enum(['start','cancel','solo','win','focus','practice','escape','steady','boast'])]),
+  z.tuple([z.literal('derby'),runner,z.enum(['start','cancel','solo','win','focus','practice','escape','steady','boast','calm','fluster','flourish','drill'])]),
+  z.tuple([z.literal('heckle'),z.union([z.enum(['octa','gus','gandalf','Milo','Ditto','Leto','Riff','vlad','carmilla']),
+    z.strictObject({fish:swimmer})]),z.int().check(z.gte(1),z.lte(26))]),
   z.tuple([z.literal('seahorseMeal'),runner,count]),
   z.tuple([z.literal('recap'),z.array(classNote).check(z.minLength(1),z.maxLength(16))]),
   z.tuple([z.literal('classmate'),student,z.union([z.enum(['Riff','gus','vlad','carmilla']),z.strictObject({hermit:designer}),z.strictObject({shrimp:count})])]),

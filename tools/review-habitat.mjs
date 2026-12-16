@@ -102,13 +102,19 @@ function run(seed){
     track.exchanges=[]
     derby.onExchange=(id,name,before,after)=>{
       track.exchanges.push([id,name,clock.minutes,+before.toFixed(2),+after.toFixed(2)])
-      if(id===2)review.event('distraction',derby.racers[2].position)
+      if(id===2 && before>after){
+        review.event('distraction',derby.racers[2].position)
+        if(clock.minutes>=1050)review.event('lateDistraction',derby.racers[2].position)
+      }
     }
     const sample=schoolReview(academy,review.directed,sight,hz)
     book.onEvent=([,,[kind]])=>{eventCounts[kind]=(eventCounts[kind]??0)+1}
     book.log=(minute,fact)=>{
       const [kind,id,action,other]=fact
-      if(kind==='derby')track[action]=clock.minutes
+      if(kind==='derby'){
+        track[action]=clock.minutes
+        if(['calm','fluster','flourish','drill'].includes(action))review.event('practice',derby.racers[id].position)
+      }
       if(kind==='school'||kind==='classmate'){
         sample.log(kind,id,action,other)
         const key=kind==='school'?action:school.fish[id].type.name
@@ -131,6 +137,7 @@ function run(seed){
       costs[section].push(performance.now()-started)
       if(!running && derby.live){
         track.meters=moods
+        track.routines=derby.racers.map(r=>r.routine??null)
         track.paces=derby.racers.map(r=>r.pace)
         track.lengths=derby.racers.map(r=>r.lane.getLength())
       }

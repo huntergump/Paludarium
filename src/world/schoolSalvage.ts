@@ -4,7 +4,7 @@ import { bead } from './crabModel.ts'
 import { card, keepsake, metal, rubber, salvage, thread } from './keepsakes.ts'
 import type { Uniforms } from './space.ts'
 import { randomSource } from './habitat.ts'
-import { attitude, cabin, trap, monitor, office, jarScale } from './campus.ts'
+import { attitude, cabin, trap, monitor, computerYaw, keyboard, office, jarScale } from './campus.ts'
 import { openJar } from './jarModel.ts'
 
 const {cos,sin,PI}=Math
@@ -187,36 +187,100 @@ function lobsterPot(){
 }
 
 function computer(){
-  const g=new MeshData(),plastic=0xcbbd8c,pale=0xe3dcba
-  block(g,plastic,0,0,-.98,3.17,2.64,.29)
-  for(const s of [-1,1])block(g,plastic,1.49*s,0,0,.4,2.98,2.06)
-  block(g,plastic,0,1.21,0,3.43,.58,2.09)
-  block(g,plastic,0,-1.27,0,3.43,.92,2.09)
-  block(g,steel,0,-1.84,0,2.34,.22,1.72)
-  block(g,plastic,0,-2,0,3.16,.22,2.07)
-  block(g,0x223136,0,0,-.822,2.63,1.91,.08,rubber)
-  // CRT bezel with fractured tinted glass left in the rebate.
-  for(const s of [-1,1]){
-    block(g,pale,0,.075+s*.999,1.08,2.96,.226,.15)
-    block(g,pale,s*1.456,.055,1.08,.19,2.09,.15)
-    for(const y of [-.79,.91]){
-      const p=V(s*1.33,y,1.076),a=Math.sign(y)
-      for(let i=0;i<4;i++)panel(g,i%2?0x357677:0x204651,[p,V(s*(1.28-.22*i),y,1.049),V(s*(1.31-.13*i),y-a*(.46-.1*i),.99)],metal)
-      rod(g,0x93cec4,.022,V(s*.59,y,1.094),V(s*1.22,y-.1*a,1.09),V(s*1.33,y-.41*a,1.09))
+  const g=new MeshData(),plastic=0xd8c9a4,pale=0xffefcf,shade=0x9c896c,lip=0xb5a88d
+  // Rounded rectangles at different depths form the tapered CRT housing,
+  // the bevel of the bezel and the recessed black glass seal.
+  const rim=(w:number,h:number,y:number,z:number,r:number)=>{
+    const p:Vector3[]=[]
+    for(let i=0;i<4;i++)for(let j=0;j<=5;j++){
+      const a=(i+j/5)*PI*.5
+      p.push(V((i===1||i===2?-1:1)*(w-r)+r*cos(a),y+(i>1?-1:1)*(h-r)+r*sin(a),z))
     }
-    for(let i=0;i<10;i++)block(g,ink,s*1.701,.12,.62-i*.14,.034,1.89,.049,rubber)
+    return p
   }
-  for(let i=0;i<9;i++)block(g,ink,-1.26+.085*i,-1.29,1.064,.049,.23,.042,rubber)
-  block(g,ink,.54,-1.23,1.065,1.44,.105,.047,rubber)
-  block(g,red,1.24,-1.45,1.085,.22,.084,.062,metal)
-  stud(g,V(-.31,-1.31,1.08),.069,0xa9e254)
-  for(let i=0;i<3;i++)rod(g,[red,brass,steel][i],.028,V(-.81+.13*i,.948,.16),V(-.7,.33+.24*i,.12),V(-.47+.15*i,.18*i,.19))
-  rod(g,ink,.063,V(1.67,-1.26,-.41),V(2.19,-1.58,-.31),V(2.46,-2.26,.66),V(2.14,-2.44,1.78),V(1.21,-2.37,2.01))
-  block(g,steel,0,-2.35,1.78,3.24,.241,1.11)
-  for(let j=0;j<4;j++)for(let i=0;i<14;i++){
-    if((i*3+j*31)%9===1)continue
-    block(g,i===13?red:plastic,i*.22-1.46,-2.21,1.46+j*.23,.201,.162,.197)
+  const band=(a:Vector3[],b:Vector3[],c:number,kind=card)=>{
+    for(let i=0;i<a.length;i++){
+      const j=(i+1)%a.length
+      panel(g,c,[a[i],a[j],b[j],b[i]],kind)
+    }
   }
+  const back=rim(1.35,1.09,-.02,-1.34,.14)
+  const seam=rim(1.68,1.405,-.07,.6,.135)
+  const face=rim(1.7,1.43,-.07,1.21,.122)
+  const outer=rim(1.755,1.485,-.07,1.135,.145)
+  const inner=rim(1.42,1.078,.111,1.21,.106)
+  const edge=rim(1.343,1.006,.111,1.111,.14)
+  band(back,seam,plastic)
+  band(seam,rim(1.75,1.48,-.07,.63,.148),shade)
+  band(rim(1.75,1.48,-.07,.63,.148),outer,plastic)
+  band(outer,face,pale)
+  band(face,inner,0xeee1c5)
+  band(inner,edge,lip)
+  band(edge,rim(1.28,.956,.111,1.042,.15),ink,rubber)
+  band(rim(1.28,.956,.111,1.042,.15),rim(1.22,.935,.068,-1.03,.06),0x263140,rubber)
+  panel(g,shade,back)
+  block(g,0x111b2b,0,0,-1.142,2.62,2.05,.213,rubber)
+  // Most of the tube is gone. Curved shards around the corners still
+  // reflect the water. Leave the dark central opening clear for a pupil.
+  const glass=(x:number,y:number)=>V(x,y,1.172-.036*x*x-.058*y*y)
+  for(const s of [-1,1])for(const k of [-1,1]){
+    const a=(x:number,y:number)=>glass(s*x,.11+k*y)
+    const reach=(s===k ? .77 : .53)+k*.16
+    const cut=s>0 ? .23 : -.15
+    const outline=[a(.02,.987),a(.59+cut,.844),a(.53+cut,.76+k*.128),a(.95,.83),a(1.04,reach*.59),a(1.11,reach*.75),
+      a(1.067,.16),a(1.18,.25),a(1.237,-.01)]
+    const corner=a(1.317,.967)
+    for(let i=1;i<outline.length;i++)
+      panel(g,i%3?0x1a3548:0x335268,[corner,outline[i-1],outline[i]],metal)
+    rod(g,0x92c6c7,.012,...outline)
+    rod(g,0x7498aa,.014,a(1.31,.89),a(1.19,.72),a(1.13,.75),a(1.04,reach*.59))
+  }
+  for(let i=0;i<3;i++)rod(g,[crust,brass,steel][i],.023,V(-.91+.17*i,.95,-.72),V(-.82,.52+.09*i,-.6),V(-.57+.13*i,.39+.1*i,-.68))
+  for(const s of [-1,1]){
+    // Louvered sides and fine speaker grilles below the tube.
+    for(let j=0;j<11;j++){
+      const y=-.76+.081*j
+      rod(g,shade,.022,V(1.436*s,y,-.89),V(1.645*s,y,.32))
+    }
+    block(g,lip,s*1.269,-1.306,1.219,.79,.32,.022,card)
+    for(let j=0;j<5;j++)block(g,shade,s*1.269,-1.418+.056*j,1.239,.742,.028,.024,rubber)
+    for(let j=0;j<9;j++)block(g,plastic,s*(.946+.081*j),-1.31,1.255,.023,.29,.016,card)
+  }
+  // The china-coloured chin, analogue thumb wheels and power button.
+  block(g,shade,0,-1.131,1.222,3.27,.023,.018,card)
+  block(g,ink,.365,-1.18,1.223,.5,.083,.032,rubber)
+  for(const x of [.234,.49])bead(g,V(x,-1.184,1.248),V(.083,.071,.038),lip,card,0,round)
+  stud(g,V(1.35,-1.035,1.23),.077,shade)
+  stud(g,V(1.35,-1.035,1.26),.064,pale)
+  stud(g,V(1.13,-1.035,1.232),.024,0x7a9e48)
+  block(g,lip,-1.046,-1.04,1.225,.36,.075,.03,card)
+  // Swivel neck and low desktop drive, wedged into the bank of gravel.
+  bead(g,V(0,-1.593,0),V(.82,.314,.707),shade,card,0,round)
+  block(g,plastic,0,-1.874,0,2.14,.163,1.54,card)
+  block(g,shade,0,-1.968,0,2.11,.061,1.49,card)
+  block(g,plastic,0,-2.4,-.069,3.47,.78,2.68,card)
+  block(g,shade,0,-2.376,1.306,3.5,.74,.115,card)
+  block(g,pale,0,-2.305,1.39,3.55,.558,.13,card)
+  block(g,lip,0,-2.708,1.303,3.46,.21,.149,card)
+  block(g,ink,.81,-2.155,1.47,1.41,.077,.036,rubber)
+  bead(g,V(.81,-2.155,1.481),V(.184,.103,.022),ink,rubber,0,round)
+  block(g,shade,1.325,-2.306,1.475,.267,.074,.061,card)
+  block(g,0x335a67,-1.348,-2.272,1.47,.322,.167,.043,rubber)
+  for(let j=0;j<3;j++)block(g,[0xe0a95a,0xcf6345,0x62a184][j],-1.434+.076*j,-2.267,1.502,.047,.121,.026,card)
+  for(let i=0;i<5;i++)block(g,shade,1.741,-2.155-.082*i,-.12,.021,.023,2.18,rubber)
+  for(let i=0;i<12;i++)block(g,shade,1.374,-2.005,-.85+i*.151,.51,.023,.039,rubber)
+  // Yellowed keys, missing caps and a long space bar on a slant of sand.
+  rod(g,ink,.043,V(1.57,-2.39,-.36),V(2.02,-2.83,-.06),V(2.19,-3.11,.86),V(1.93,-3.33,1.74),V(1.24,-3.15,2.16))
+  const keys=g.xyz.length
+  block(g,plastic,0,0,0,3.4,.241,1.28,card)
+  block(g,shade,0,.141,0,3.19,.053,1.11,rubber)
+  for(let j=0;j<5;j++)for(let i=0;i<15;i++){
+    if([7,18,33,41,53,72].includes(j*15+i) || j===4 && i>2 && i<10)continue
+    block(g,i===14||j===0?lip:pale,i*.211-1.477,.229,-.425+j*.213,.186,.145,.19,card)
+  }
+  block(g,pale,-.21,.226,.427,1.432,.142,.19,card)
+  const point=V(0,0,0)
+  for(let i=keys;i<g.xyz.length;i+=3)point.fromArray(g.xyz,i).applyMatrix4(keyboard).toArray(g.xyz,i)
   return g
 }
 
@@ -230,7 +294,7 @@ export function classroomProps(group:Group,u:Uniforms){
     return m
   }
   install('History · Flight 28',airframe(),cabin).rotation.copy(attitude)
-  install('Science · Broken computer',computer(),monitor)
+  install('Science · Broken computer',computer(),monitor).rotation.y=computerYaw
   install('Survival · Broken lobster pot',lobsterPot(),trap)
   const jar=openJar(u)
   jar.name='Stillwater’s office'

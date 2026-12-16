@@ -305,6 +305,9 @@ export function habitat() {
   plant('vine',5.78,2.45,2.92,1.55)
   // A mossy shelf extends the crown of the boulder beneath the radio.
   rocks.push({center:new Vector3(22.4,-5.25,-1.03),radii:new Vector3(1.48,.82,1.76),moss:.87,seed:4472})
+  // A broken fork of the west exit root catches the back of the tire.
+  wood([-6.73,-2.52,3.98,.13],[-6.96,-3.19,4.28,.144],[-7.6,-3.69,5.17,.115],
+    [-7.88,-3.81,5.29,.092],[-8.32,-3.93,5.23,.024])
   // Keep the broken screen and the lobster pot clear of tall swords.
   for(const plant of plants){
     const {x,y,z}=plant.p

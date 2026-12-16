@@ -85,6 +85,8 @@ export function story(fact:EventFact,seed:number,filter=''):Report{
   const [kind,id,detail,extra]=fact
   switch(kind){
     case 'seahorseMeal':return ['fish',riders[id].name+' ambushes '+shrimpName(detail)+' from cover.',{fish:fishTypes.length+id},{shrimp:detail}]
+    case 'heckle':return ['fish',subjectLabel(id)+' distracts Mamba. Focus drops '+detail+' '+(detail===1?'point.':'points.'),
+      {fish:fishTypes.length+2},id]
     case 'derby':{
       const name=riders[id].name
       const lines={
@@ -97,6 +99,10 @@ export function story(fact:EventFact,seed:number,filter=''):Report{
         escape:'A shrimp dodges '+name+'’s ambush.',
         steady:'Pippa gets a little help with the pre-race jitters.',
         boast:'Dazzle rehearses another victory speech.',
+        calm:'Pippa counts three breaths through the tire. Steady fins.',
+        fluster:'Pippa loses count at the tire. Were there two breaths or four?',
+        flourish:'Dazzle turns the warm-up into a victory parade.',
+        drill:'Dazzle skips the applause and practises a tight turn.',
       }
       const field=['start','cancel','win'].includes(detail)?riders.flatMap((_,i)=>i===id?[]:[{fish:fishTypes.length+i}]):[]
       return ['fish',lines[detail],{fish:fishTypes.length+id},...field]

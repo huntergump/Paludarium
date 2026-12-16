@@ -18,7 +18,7 @@ import { FishSchool, schoolWater } from '../src/world/fish.ts'
 import { Derby } from '../src/world/derby.ts'
 import { podium } from '../src/world/seahorse.ts'
 import { ceremonySeconds, racePace } from '../src/world/raceCourse.ts'
-import { tire, inCabin, iron, cup } from '../src/world/raceSalvage.ts'
+import { tire, tread, inCabin, iron, cup, porcelain } from '../src/world/raceSalvage.ts'
 import { bed } from '../src/world/habitat.ts'
 import { Academy } from '../src/world/academy.ts'
 import { SwimSpace } from '../src/world/swim.ts'
@@ -596,11 +596,70 @@ test('the three equal-distance courses round the blind root and reach the cap in
   }
 })
 
+test('the tire rests against the fork and the cup lies on the mossy bank',()=>{
+  assert.ok(tire.point(0,1,0).x>tire.hub.x+.2)
+  assert.ok(layout.limbs.some(fork=>fork.points.some((p,i)=>tread.some(t=>p.distanceTo(t)<fork.radii[i]+.29))))
+  const rock=layout.rocks.find(s=>s.center.x===6.31 && s.center.z===6.44)
+  assert.ok(porcelain(0,1,0).x<cup.x-.8)
+  const footprint=Array.from({length:24},(_,j)=>porcelain(.43*Math.cos(j*Math.PI/12),0,.43*Math.sin(j*Math.PI/12)))
+  assert.ok(footprint.some(p=>p.sub(rock.center).divide(rock.radii).length()<1))
+})
+
+test('each last practice can change the start meter once, survives a reload and resets tomorrow',()=>{
+  const {derby,d}=race()
+  const results=new Set()
+  for(let day=1;day<=12;day++){
+    derby.update(.05,day,6)
+    const [pippa,dazzle]=derby.racers
+    for(const r of derby.racers){
+      assert.equal(r.routine,undefined)
+      r.chat=60;r.work=7;r.progress=.13;r.meter=86;r.locate()
+    }
+    for(let i=0;i<210;i++)derby.update(.05,day,18.5-(17-i*.05)/30)
+    assert.ok(pippa.routine==='calm'||pippa.routine==='fluster')
+    assert.ok(dazzle.routine==='drill'||dazzle.routine==='flourish')
+    assert.equal(pippa.meter<60,pippa.routine==='calm')
+    assert.equal(dazzle.meter<60,dazzle.routine==='drill')
+    results.add(pippa.routine);results.add(dazzle.routine)
+    if(day===1){
+      const copy=race(snapshot.shape.derby.parse(derby.snapshot())).derby
+      for(const r of copy.racers)r.chat=60
+      for(let i=0;i<120;i++)copy.update(.05,day,18.5-(6.5-i*.05)/30)
+      assert.ok(copy.racers.every((r,i)=>r.work===7 && r.routine===derby.racers[i].routine))
+      assert.equal(copy.racers[0].meter,pippa.meter)
+      assert.equal(copy.racers[1].meter,dazzle.meter)
+    }
+    for(let i=210;i<340;i++)derby.update(.05,day,18.5-(17-i*.05)/30)
+    assert.ok(derby.racers.every(r=>r.progress===0))
+  }
+  assert.deepEqual(results,new Set(['calm','fluster','drill','flourish']))
+  assert.equal(d.book.history.filter(([,,e])=>e[0]==='derby'&&results.has(e[2])).length,24)
+})
+
+test('a late distraction frames Mamba and credits the actual resident in both histories',()=>{
+  const {derby,d,f}=race()
+  const m=derby.racers[2]
+  for(const r of derby.racers){r.progress=0;r.locate();r.chat=10}
+  m.work=4;m.chat=0;m.meter=100
+  f.lagoon.octa.position.copy(m.position).x+=.15
+  derby.update(.05,1,18.4)
+  assert.equal(derby.focus.x,m.position.x)
+  const saved=snapshot.shape.journal.parse(d.book.snapshot())
+  const e=saved.events.find(([,,fact])=>fact[0]==='heckle')[2]
+  assert.deepEqual(e,['heckle','octa',Math.round(100-m.meter)])
+  assert.match(story(e,1)[1],/Octa distracts Mamba/)
+  assert.deepEqual(story(e,1).slice(2),[{fish:30},'octa'])
+  assert.deepEqual(story(['heckle',{fish:16},20],1).slice(2),[{fish:30},{fish:16}])
+  assert.equal(story(['derby',2,'focus'],1)[2].fish,30)
+})
+
 test('riders train, line up, compete once and keep adult predictions and records across reloads',()=>{
   let {derby,a}=race()
   for(let i=0;i<3900;i++)derby.update(.05,1,12+i/600)
   const [pippa,dazzle,mamba]=derby.racers
-  assert.ok(pippa.meter>60 && dazzle.meter>55)
+  // The final tilt at the tire and slate bridge can override the day's build-up.
+  assert.ok(pippa.routine==='calm'?pippa.meter<60:pippa.meter>60)
+  assert.ok(dazzle.routine==='drill'?dazzle.meter<55:dazzle.meter>55)
   assert.ok(derby.racers.every(r=>r.progress===0))
   derby.update(.05,1,18.5)
   assert.equal(derby.live,true)

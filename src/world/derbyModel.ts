@@ -3,7 +3,7 @@ import { MeshData, sweep, V } from './mesh.ts'
 import { bead, enamel } from './crabModel.ts'
 import { bed } from './habitat.ts'
 import { line, prop, rubber, salvage } from './keepsakes.ts'
-import { tire, tread, iron, shank, stock, flukes, eye, cup } from './raceSalvage.ts'
+import { tire, tread, iron, shank, stock, flukes, eye, porcelain } from './raceSalvage.ts'
 import { podium, type Seahorse } from './seahorse.ts'
 import type { Derby } from './derby.ts'
 import type { Uniforms } from './space.ts'
@@ -155,6 +155,23 @@ function rider(r:Seahorse,u:Uniforms){
     face.rotation.y=.133*sin(t*1.86)
     face.position.x=-.012+.099*sin(PI*r.strike)
     if(!id)face.position.y=.304+.006*sin(t*28)*r.meter/100
+    if(r.gesture>0){
+      const phase=1-r.gesture/2.35,wave=sin(PI*phase)
+      if(r.routine==='flourish'){
+        root.rotation.y+=PI*2*phase*phase*(3-2*phase)
+        root.rotation.z+=.21*wave
+        face.rotation.z+=.28*wave
+        tail.rotation.z-=.54*wave
+      }else if(r.routine==='drill'){
+        face.rotation.z-=.24*wave
+        tail.rotation.z+=.27*wave
+      }else{
+        const nod=sin(PI*phase*(r.routine==='count'?4:r.routine==='fluster'?10:2))*wave
+        face.rotation.z+=.21*nod
+        tail.rotation.z-=.18*nod
+        if(r.routine==='fluster')face.rotation.y+=.32*nod
+      }
+    }
   }
   return {root,update}
 }
@@ -215,7 +232,7 @@ function courseObjects(u:Uniforms){
   }
   // A cracked mug with a hollow middle, a blue rim and a handle.
   const china=0xe2ca92,blue=0x207594
-  const m=(x:number,y:number,z:number)=>V(x-y*.135,y+x*.135,z).add(cup)
+  const m=porcelain
   const rings=[[.43,0],[.488,.08],[.55,1.11],[.559,1.16],[.5,1.17],[.424,.17],[0,.17]]
   for(const [i,[r,y]] of rings.entries())for(let j=0;j<=36;j++){
     const a=j*tau/36,chipped=j===8?.17:j===7?.082:0
@@ -223,7 +240,7 @@ function courseObjects(u:Uniforms){
     const k=g.point(p,i===2||i===3?blue:i>4?0x655947:china,salvage)
     if(i&&j)g.quad(k-38,k-37,k,k-1)
   }
-  line(g,[m(-.45,.93,0),m(-.805,.91,0),m(-.935,.731,0),m(-.886,.45,0),m(-.47,.288,0)],.073,china,salvage)
+  line(g,[m(.45,.93,0),m(.805,.91,0),m(.935,.731,0),m(.886,.45,0),m(.47,.288,0)],.073,china,salvage)
   line(g,[m(.105,.98,.538),m(.064,.8,.527),m(.13,.75,.518),m(.04,.496,.515)],.013,black)
   // Rusted iron anchor. The heavy tips are nearly buried in the gravel.
   line(g,shank,.113,ironBlue,salvage)

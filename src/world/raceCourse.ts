@@ -9,12 +9,12 @@ export const lanes=[-1,0,1].map(j=>{
   const deep=(x:number,y:number,z:number)=>v(x,y-j,z-.19*j)
   const low=(x:number,y:number,z:number)=>v(x+.42*j,y,z)
   const bridge=(z:number,y:number)=>low(-7.1,y,z)
-  const wheel=(along:number)=>tire.point(.43*j,0,along)
+  const wheel=(along:number)=>tire.point(.43*j,along*.41,along)
   const cab=(z:number,y=1.34)=>inCabin(.42*j,y,z)
   const fork=(x:number,y:number,z:number)=>v(x+j*.37,y+j*.7,z+j*.22)
   const curve=new CatmullRomCurve3([
     // Stagger the start to compensate for the radii of the return turns.
-    open([-13.98,-14.10,-12.73][j+1],-3.4,6.92),wheel(-1.3),wheel(0),wheel(1.2),
+    open([-13.92,-13.95,-12.396][j+1],-3.4,6.92),wheel(-1.3),wheel(0),wheel(1.2),
     bridge(3.32,-5.1),bridge(1.85,-5.1),bridge(.5,-5.51),
     bridge(-1.22,-6.03),bridge(-2.54,-6.06),
     v(-5.67,-6.05,-3.29+j*.42),v(-3.95,-5.92,-3.28+j*.42),

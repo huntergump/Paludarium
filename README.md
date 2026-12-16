@@ -12,13 +12,13 @@ An explorable tropical lagoon built with Three.js. The waterfall cove sits betwe
 
 ## The Driftwood Derby
 
-At **18:30 habitat time**, [three seahorses race](docs/driftwood-derby.jpg) through a wedged tire, beneath a slate bridge, [through the Beetle](docs/derby-beetle.jpg) and under a root. Follow their bubble trails past the chipped mug and around a rusty anchor. The racers take a brief bow on the [bottle-cap podium](docs/derby-podium.jpg) and swim off to separate resting spots. Fixed lighting does not change the start time.
+At **18:30 habitat time**, [three seahorses race](docs/driftwood-derby.jpg) through a [tire leaning on a forked root](docs/derby-tire.jpg), beneath a slate bridge, [through the Beetle](docs/derby-beetle.jpg) and under a root. Follow their bubble trails past the [chipped mug](docs/derby-cup.jpg) and around a rusty anchor. The racers take a brief bow on the [bottle-cap podium](docs/derby-podium.jpg) and swim off to separate resting spots. Fixed lighting does not change the start time.
 
-Click the race strip to follow the leader. Open the clock for individual follow buttons, results and the six adults’ prediction records. Their picks are for bragging rights. Lifetime wins carry over to the longer course, which has its own personal bests. See the [gameplay and performance review](docs/derby-review.md) for how distractions and starting meters affect the odds.
+Click the race strip to follow the leader. Open the clock for individual follow buttons, results and the six adults’ prediction records. Their picks are for bragging rights. Lifetime wins carry over to the longer course, which has its own personal bests. See the [practice and replay comparison](docs/derby-practice.md) for how distractions and starting meters affect the odds.
 
-- **Pippa** has pink pearl rosettes and a nervous tremor. The nerves drain away once she starts.
-- **Dazzle** has a great orange crest and a banded tail. A loss wipes out the day's swagger.
-- **Mamba** has turquoise spines and a violet body. Neighbours try to break that focus before the start. A tap affects each racer’s own meter.
+- **Pippa** has pink pearl rosettes and a nervous tremor. She [counts breaths](docs/derby-count.jpg) through the tire to settle her nerves. Encouragement helps her keep count.
+- **Dazzle** has a great orange crest and a banded tail. An audience encourages a victory twirl. After a defeat, Dazzle is more likely to practise quietly and start with less swagger.
+- **Mamba** has turquoise spines and a violet body. Neighbours try to break that focus before the start. Ambient watches the final approach. Look for the culprit and lost focus points in both residents’ histories. A tap affects each racer’s own meter.
 
 Practice laps include short camouflaged ambushes. Shrimp often escape. The [lined seahorse](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/lined-seahorse/) and [seahorse identification guide](https://library.seahorse.org/quickid.html) inspired the shapes and markings.
 
@@ -31,7 +31,7 @@ Press **I** or choose **Fish** in the camera panel. Right-click a fish to follow
 The 24 high school students are drawn into three classes of eight. Their in-game lengths range from 5.6 to 8.4 cm. Lessons start at 07:30, 11:15 and 16:00 habitat time, even with fixed lighting.
 
 - At the far left, Ms. Marigold teaches History [inside a wrecked plane](docs/history-plane.jpg). Watch for a student acting out an event in the aisle.
-- Left of centre, Mr. Standish sends a lab assistant through the shattered screen of the [old computer](docs/science-class.jpg). Classmates can argue over the result.
+- Left of centre, Mr. Standish sends a lab assistant through the shattered screen of the [old computer](docs/science-crt.jpg). Classmates can argue over the result.
 - On the right, Coach Pike’s students practise finding cover through the torn net of an [old lobster trap](docs/lobster-trap.jpg).
 - Principal Stillwater holds office hours in a [glass jar](docs/office.jpg) on a mossy rock below and to the right of Ditto’s radio. Every one to three habitat days, when both are free, Octa may confuse it with lunch. Stillwater sets her straight.
 

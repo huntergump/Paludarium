@@ -25,6 +25,7 @@ export class AmbientDirector {
   private drain?:Drain
   private academy?:Academy
   private lookAgain=0
+  private lastPractice=-1
   private west=cabin.clone().lerp(monitor,.48)
   private east=office.clone().lerp(trap,.49)
   private framedAt=new Map<number,number>()
@@ -163,6 +164,14 @@ export class AmbientDirector {
       if(this.time<this.lookAgain)return
     }
     const d=this.drain
+    if(d?.derby && this.lastPractice!==d.derby.day){
+      const rider=d.derby.company
+      if(rider && this.frame('practice',rider,12)){
+        this.lastPractice=d.derby.day
+        this.until=this.time+12
+        return
+      }
+    }
     if(d){
       if(d.milo.beat==='climb' && this.frame('summit',d.milo.position,16))return
       if(d.mouse.beat==='search' && this.frame('lefty',d.mouse.position,13))return
@@ -185,7 +194,7 @@ export class AmbientDirector {
     // A review or whistle has only a few seconds of lead time. Give
     // other brief stories a boost only on a long crossing. Settle at
     // the ordinary speed as the subject enters the frame.
-    const near=quickReply(this.key)?10:fleeting.has(this.key)?24:undefined
+    const near=this.drain?.derby?.approaching||this.key==='practice'||quickReply(this.key)?10:fleeting.has(this.key)?24:undefined
     return near===undefined?3.6:3.6+3*MathUtils.smoothstep(Math.abs(dx),near,near+20)
   }
 

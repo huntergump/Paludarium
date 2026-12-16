@@ -34,6 +34,7 @@ const reactions=[
   ['Gotta stay locked in.','No distractions.','Eyes on the next turn.'],
 ] as const
 type Speaker={position:Vector3,speech:Speech}
+type Distractor=Extract<EventFact,['heckle',...unknown[]]>[1]
 type Event=Extract<EventFact,['derby',...unknown[]]>[2]
 const stand=[podium,podium.clone().add(new Vector3(-1.26,-.47,0)),podium.clone().add(new Vector3(1.26,-.66,0))]
 
@@ -58,6 +59,8 @@ export class Derby {
   // Optional read-only observation for the headless gameplay review.
   onExchange?:(id:number,speaker:string,before:number,after:number)=>void
   private chatter=0
+  private toBell=Infinity
+  private reply=0
   private nextFan=0
   private skipIce=true
   private cheer=0
@@ -115,10 +118,19 @@ export class Derby {
   get live(){return this.stage==='racing'}
   get abandoned(){return this.stage==='cancelled'||this.stage==='solo'}
   get leader(){return this.order.length?this.racers[this.order[0]]:this.racers.reduce((a,b)=>a.progress>=b.progress?a:b)}
+  get approaching(){return this.stage==='training' && this.toBell>0 && this.toBell<=24}
+  // Give Ambient one advance cue for an afternoon exchange. Don't make
+  // anyone speak, and don't consume a random draw to predict the outcome.
+  get company(){
+    const m=this.racers[2]
+    if(this.stage!=='training' || this.minute<840 || this.minute>=1050 || this.family.radio.busy ||
+      m.away || m.hunting || m.chat<3 || m.chat>8 || this.toBell<=m.progress*m.lane.getLength()/1.1+18)return
+    if(this.speakers.some(([s,role])=>(role!==8||this.academy.free) && s.position.distanceToSquared(m.position)<7**2))return m.position
+  }
   get focus(){
     if(this.stage==='podium')return podium
-    if(this.live||this.stage==='solo'||(this.stage==='training'&&this.minute>=1090 && this.minute<1110)){
-      this.camera.copy(this.stage==='solo'?this.racers[2].position:this.stage==='training'?this.racers[1].position:this.leader.position)
+    if(this.live||this.stage==='solo'||this.approaching||(this.stage==='training'&&this.reply>0)){
+      this.camera.copy(this.live?this.leader.position:this.racers[2].position)
       this.camera.y=-6
       return this.camera
     }
@@ -132,11 +144,14 @@ export class Derby {
     if(this.stage==='done'||this.stage==='podium'||this.abandoned)
       this.previous={day:this.day,order:this.order.slice(),cancelled:this.abandoned}
     this.day=day
+    this.reply=0
     this.release()
     this.stage='training';this.order=[];this.splits=[];this.age=0
     this.predict()
     for(const r of this.racers){
       r.work=0
+      r.routine=undefined
+      r.gesture=0
       r.meter=[8,16,94][r.id]
       r.reverse=true
     }
@@ -166,13 +181,20 @@ export class Derby {
       r.say(r.speech.choose(replies[r.id]),1.22)
       const before=r.meter
       this.affect(r,[-13,10,-(14+this.random()*12)][r.id])
+      const residents=['octa','gus','gandalf','Milo','Ditto','Leto','Riff'] as const
+      const actor:Distractor=fish>=0?{fish}:role===7?
+        (speaker===this.family.fashion.lagoon.game.pair[0]?'vlad':'carmilla'):residents[role]
       if(this.onExchange){
-        const who=fish>=0?this.academy.fish[fish].type.name:
-          this.family.fashion.lagoon.game.pair.find(c=>c===speaker)?.name??
-          ['Octa','Gus','Gandalf','Milo','Ditto','Leto','Riff'][role]
+        const who=typeof actor==='string'?actor[0].toUpperCase()+actor.slice(1):this.academy.fish[actor.fish].type.name
         this.onExchange(r.id,who,before,r.meter)
       }
-      if(r.work++===0)this.log(r.id,(['steady','boast','focus'] as const)[r.id])
+      if(r.id===2){
+        const lost=Math.round(before-r.meter)
+        const late=this.toBell<=30
+        if(lost && (!r.work||late))this.family.book.log(this.minute,['heckle',actor,lost])
+        if(late)this.reply=4
+      }else if(!r.work)this.log(r.id,r.id?'boast':'steady')
+      r.work++
       r.chat=17+this.random()*12
       this.chatter=5.5
       return
@@ -219,8 +241,36 @@ export class Derby {
     }
     return true
   }
-  private train(r:Seahorse,dt:number,hour:number,local:boolean){
-    const remaining=(postTime-hour)*(local?3600:30)
+  // Each seahorse gets one final run at the skill. Keep its decision
+  // stable across saves without changing the draw for form at the bell.
+  private practice(r:Seahorse){
+    if(r.id===2 || this.family.radio.busy || this.toBell<2)return
+    if(!r.id && !r.routine && r.progress<=.08 && r.progress>.052){
+      r.routine='count'
+      r.say('One... two...')
+      r.gesture=2.35
+    }
+    const breathing=r.routine==='count' && r.progress<=.052
+    const bend=r.id===1 && !r.routine && r.progress<=.117 && r.progress>.08
+    if(!breathing && !bend)return
+    const roll=randomSource(this.family.fashion.seed ^ Math.imul(this.day,0x9e3779b9) ^ Math.imul(1+r.id,0x85ebca6b))()
+    const crowd=Math.min(10,r.work)
+    if(breathing){
+      const calm=!r.startle && roll<.18+.052*crowd
+      r.routine=calm?'calm':'fluster'
+      this.affect(r,calm?-42-crowd:11)
+      r.say(calm?'Three. I’ve got this.':'Two... two?!')
+    }else{
+      const lost=this.previous && !this.previous.cancelled && this.previous.order[0]!==1
+      const show=roll<.24+.048*crowd-(lost ? .21 : 0)
+      r.routine=show?'flourish':'drill'
+      this.affect(r,show?26:-56)
+      r.say(show?'Save that applause!':'One more. Quietly.')
+    }
+    r.gesture=2.35
+    this.log(r.id,r.routine)
+  }
+  private train(r:Seahorse,dt:number,hour:number){
     if(hour<6){
       r.hunger=Math.max(0,r.hunger-dt*.42)
       r.status='Resting in the weeds'
@@ -233,15 +283,19 @@ export class Derby {
       return
     }
     const toStart=r.progress*r.lane.getLength()
-    const lineUp=remaining<=toStart/1.1+9
-    if(r.id===0)this.affect(r,(12+84*(hour/postTime)**3-r.meter)*dt*.065)
-    if(r.id===1)this.affect(r,(20+75*(hour/postTime)**2-r.meter)*dt*.052)
+    const lineUp=this.toBell<=toStart/1.1+9
+    if(!r.routine && r.id===0)this.affect(r,(12+84*(hour/postTime)**3-r.meter)*dt*.065)
+    if(!r.routine && r.id===1)this.affect(r,(20+75*(hour/postTime)**2-r.meter)*dt*.052)
     if(r.id===2)this.affect(r,dt*.44)
     if(lineUp){
       r.hunting=0
       r.reverse=true
       r.progress=Math.max(0,r.progress-dt*1.07/r.lane.getLength())
-      r.status=r.progress?'Returning to the start':'On the starting line'
+      this.practice(r)
+      r.status=r.gesture>0 && r.routine?({
+        count:'Counting breaths at the tire',calm:'Steady fins',fluster:'Lost count!',
+        flourish:'Taking a victory twirl',drill:'Practising quietly',
+      })[r.routine]:r.progress?'Returning to the start':'On the starting line'
       const ready=r.chat<=0
       if(!r.progress && !this.family.radio.busy)this.talk(r)
       if(!r.progress && !r.speech.text && ready){
@@ -272,6 +326,7 @@ export class Derby {
     this.applause=3.6
     for(const r of this.racers){
       r.reverse=false
+      r.gesture=0
       r.hunting=0
       // Form and mood matter, but no one is guaranteed a win.
       r.pace=racePace(r.id,r.meter,this.random())
@@ -441,6 +496,8 @@ export class Derby {
     if(!dt)return
     if(day!==this.day)this.reset(day)
     this.minute=Math.floor(hour*60)
+    this.toBell=(postTime-hour)*(local?3600:30)
+    this.reply-=dt
     if(!this.live && this.stage!=='solo')this.age+=dt
     this.chatter-=dt
     const {radio}=this.family,pipe=this.nav.space.outfall
@@ -457,7 +514,7 @@ export class Derby {
       r.tick(dt)
       if(pipe && r.drill(dt,this.nav,pipe,radio.pending==='ice'&&this.enters(r.id)))continue
       if(this.stage==='training'){
-        this.train(r,dt,hour,local)
+        this.train(r,dt,hour)
       }else if(this.stage==='podium'){
         const place=this.order.indexOf(r.id)
         r.status=r.move(stand[place],dt*1.06)?['On the winner’s cap','Second place','Third place'][place]:'Heading to the podium'

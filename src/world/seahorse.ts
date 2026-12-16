@@ -39,6 +39,8 @@ export class Seahorse {
   status='Warming up'
   chat=0
   work=0
+  routine?:DerbySave['racers'][number]['routine']
+  gesture=0
   private previous=new Vector3()
   private path:Vector3[]=[]
   private back:Vector3[]=[]
@@ -63,7 +65,8 @@ export class Seahorse {
   }
   snapshot(){
     const {progress,reverse,meter,hunger,wins,meals,best,shortBest,pace}=this
-    return {progress,reverse,meter,hunger,wins,meals,best,shortBest,pace}
+    return {progress,reverse,meter,hunger,wins,meals,best,shortBest,pace,work:this.work,
+      ...(this.routine?{routine:this.routine}:{})}
   }
   say(line:string,delay=0){
     this.speech.say(line,{delay,important:true,duration:2.35})
@@ -74,6 +77,7 @@ export class Seahorse {
     this.time+=dt
     this.speech.update(dt)
     this.chat-=dt
+    this.gesture=Math.max(0,this.gesture-dt)
     this.strike=Math.max(0,this.strike-dt*3)
     this.startle=Math.max(0,this.startle-dt)
     this.hunger=Math.min(100,this.hunger+dt*.104)

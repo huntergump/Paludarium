@@ -17,7 +17,7 @@ const winning=times=>times.indexOf(Math.min(...times))
 const starts=rows.map(r=>r.derby.meters)
 const typical=riders.map((_,id)=>mean(starts.map(m=>m[id])))
 const wins=[0,0,0]
-const talks=[],staff={}
+const talks=[],staff={},habits={}
 let visible=0,lateDays=0,lateSwings=0,lateWins=0
 for(const {hz,derby:d,framing,bad} of rows){
   assert.deepEqual(bad,{})
@@ -54,11 +54,13 @@ for(const {hz,derby:d,framing,bad} of rows){
   })
   const actual=clocks.map((finish,i)=>finish(d.paces[i]))
   d.previous.order.forEach((id,k)=>assert.ok(Math.abs(actual[id]-d.times[k])<.0001))
+  const dayWins=riders.map(()=>0)
   for(let j=0;j<draws;j++){
     const form=riders.map(()=>random())
     const finish=(i,m)=>clocks[i](racePace(i,m,form[i]))
     const times=d.meters.map((m,i)=>finish(i,m)),first=winning(times)
     counts[first].base++
+    dayWins[first]++
     if(last){
       lateWins+=+(first===2)
       lateSwings+=+(first!==2 && finish(2,restored)<Math.min(times[0],times[1]))
@@ -78,6 +80,15 @@ for(const {hz,derby:d,framing,bad} of rows){
       c.neutral+=Math.abs(normal-times[i])
     })
   }
+  // Summarise the situations that occurred naturally. Opponents also
+  // differ across these groups. Only the paired comparisons isolate a meter.
+  d.routines?.slice(0,2).forEach((action,i)=>{
+    const key=action??riders[i].name+' skipped'
+    const group=habits[key]??={days:0,meter:0,wins:0}
+    group.days++
+    group.meter+=d.meters[i]
+    group.wins+=dayWins[i]
+  })
 }
 const n=draws*rows.length
 const pct=x=>round(x*100/n)
@@ -87,7 +98,13 @@ const cases=counts.map((c,i)=>({
   deltaSeconds:round(c.delta/n),typicalChangeSeconds:round(c.neutral/n),flippedPct:pct(c.flipped)
 }))
 const perf=phase=>[0,1,2].map(i=>Math.round(mean(rows.map(r=>r.derby.costMs[phase][i]))*1000))
-console.log(JSON.stringify({days:rows.length,replays:n,cases,distractions:talks.length,
+const routines=Object.fromEntries(Object.entries(habits).map(([key,{days,meter,wins}])=>
+  [key,{days,meanMeter:round(meter/days),winPct:round(100*wins/(days*draws))}]))
+const inShot=kind=>rows.reduce(({seen,total},{framing:f})=>({
+  seen:seen+(f[kind]?.directed??0),total:total+(f[kind]?.total??0)
+}),{seen:0,total:0})
+console.log(JSON.stringify({days:rows.length,replays:n,cases,routines,
+  practiceFraming:inShot('practice'),lateFraming:inShot('lateDistraction'),distractions:talks.length,
   perDay:range(rows.map(r=>r.derby.exchanges.filter(t=>t[0]===2&&t[4]<t[3]).length)),
   inFrame:visible,lastHour:talks.filter(t=>t[2]>=1050).length,lateDays,
   lastHit:lateDays?{winPct:round(lateWins*100/(draws*lateDays)),
