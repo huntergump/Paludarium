@@ -104,7 +104,7 @@ export class Broadcast {
     this.tipped.clear()
     this.checkSnails=0
     this.seekSnails()
-    d.report('radio','Static on Ditto’s radio. Riff heads for the snails.','Riff')
+    d.report('static')
     d.ditto.move('listen',radio)
     d.ditto.say('Wait. That’s my frequency!',true)
     this.after=0
@@ -159,8 +159,7 @@ export class Broadcast {
       s.go(goal)
       this.tipped.add(s.shell)
       r.say('Psst! Wait by the waterline!',true)
-      d.report('snail',this.tipped.size===1?'Riff warns Snail '+s.shell+' about the static.':
-        'Snail '+s.shell+' gets a head start from Riff.',{snail:s.shell})
+      d.report(this.tipped.size===1?'warning':'headStart',s.shell)
       if(this.tipped.size>=3)break
     }
     if(r.resting && this.tipped.size<3){
@@ -177,7 +176,7 @@ export class Broadcast {
     const d=this.d,kind=this.pending!,ice=kind==='ice'
     this.stage='race';this.age=0;this.left=duration;this.rescued=false
     d.sound('alarm',this.alarms[kind])
-    d.report('radio',ice?'Ditto sounds the ice alarm. Make for shore!':'Ditto sounds the lava alarm. Get off the ground!','Ditto')
+    d.report(ice?'ice':'lava')
     for(const s of d.fashion.snails){
       if(!s.warned)continue
       s.warned=false
@@ -227,7 +226,7 @@ export class Broadcast {
           this.snailWins++
           const {shell}=r.player.body as Snail
           if(this.tipped.has(shell))this.assists++
-          this.d.report('snail',name+' beats the buzzer!',{snail:shell})
+          this.d.report('snailWin',shell)
         }
       }
       if(id<=5 || this.random()<.12)speech?.say(id===5?(won?'Son?':'Did I win bingo?'):
@@ -245,7 +244,7 @@ export class Broadcast {
       this.scores.length=96
     }
     this.pending=undefined;this.stage='return';this.age=0
-    this.d.report('radio',winners.length+' of '+entrants.length+' safe.'+(this.last.rescued?' Leto saved Splint!':' False alarm again.'),this.last.rescued?'Leto':'Ditto')
+    this.d.report('result',winners.length,entrants.length,this.last.rescued)
     this.announce('False alarm. Again.')
     this.after=32
   }

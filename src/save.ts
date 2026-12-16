@@ -1,5 +1,5 @@
 import * as z from 'zod/mini'
-import { beats, parts } from './world/drainData.ts'
+import { beats, parts, trees } from './world/drainData.ts'
 import { trailIds } from './world/trails.ts'
 import { landEdges, cricketCount, cricketName, patches } from './world/patches.ts'
 import { edgeCount, sites } from './world/crabSites.ts'
@@ -94,7 +94,32 @@ const garden=z.strictObject({
 }).check(z.refine(g=>g.crickets.every(c=>c.id<=g.serial) &&
   new Set(g.crickets.map(c=>cricketName(c.id))).size===cricketCount))
 const captures=z.tuple([count,count])
-const highlight=z.tuple([z.int().check(z.gte(0),z.lt(1440)),
+// Store the facts used to draw each row, including the shell ID at the time
+// of a change. Rebuild captions and participant lists on read.
+const minute=z.int().check(z.gte(0),z.lt(1440))
+const visitor=z.union([
+  z.strictObject({cricket:positive}),z.strictObject({shrimp:count}),z.strictObject({dragonfly:count}),
+])
+export type Visitor=z.infer<typeof visitor>
+const eventFact=z.union([
+  z.tuple([z.enum(['gus','gandalf','vlad','carmilla','hat','jar','gusFly','gandalfFly','stash',
+    'vladTag','carmillaTag','search','crumbs','found','lost','flip','help','signal','static','ice','lava'])]),
+  z.tuple([z.literal('boop'),z.boolean()]),
+  z.tuple([z.enum(['deal','immune']),count]),
+  z.tuple([z.enum(['missing','warning','headStart','snailWin']),positive]),
+  z.tuple([z.literal('salad'),z.union([z.string().check(z.maxLength(36)),visitor])]),
+  z.tuple([z.literal('rumour'),z.string().check(z.maxLength(90))]),
+  z.tuple([z.enum(['climb','splash','fall']),z.int().check(z.gte(0),z.lt(trees.length))]),
+  z.tuple([z.literal('part'),z.int().check(z.gte(0),z.lt(parts.length))]),
+  z.tuple([z.literal('shell'),z.int().check(z.gte(0),z.lt(designers.length)),positive]),
+  z.tuple([z.literal('result'),count,count,z.boolean()]).check(z.refine(([,won,total])=>won<=total)),
+])
+export type EventFact=z.infer<typeof eventFact>
+export const eventLimit=100
+const logEntry=z.tuple([positive,minute,eventFact])
+export type LogEntry=z.infer<typeof logEntry>
+
+const highlight=z.tuple([minute,
   z.enum(['gandalf','gus','vlad','carmilla','boop','hat','deal','immune','salad','missing','jar']),count])
   .check(z.refine(([,kind,id])=>kind==='missing'?id>0:kind==='boop'?id<=1:kind==='deal'||kind==='immune'||id===0))
 export type Highlight=z.infer<typeof highlight>
@@ -107,6 +132,7 @@ const quests={
 }
 const journal=z.strictObject({
   day:positive,start:captures,...quests,
+  events:z.optional(z.array(logEntry).check(z.maxLength(eventLimit))),
   last:z.optional(z.strictObject({
     day:positive,gus:count,gandalf:count,captures,
     confidence:z.array(z.int().check(z.gte(0),z.lte(100))).check(z.length(designers.length)),

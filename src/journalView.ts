@@ -1,27 +1,12 @@
 import type { Highlight } from './save'
-import type { Report } from './world/events'
-import type { Journal } from './world/journal'
+import { story } from './world/events'
+import { highlightFact, type Journal } from './world/journal'
 import type { Chameleon } from './world/chameleon'
 import type { Fashion } from './world/fashion'
 import { designers } from './world/fashionData'
 import { shrimpName } from './world/shrimp'
 import { cricketName } from './world/patches'
 
-export function story([,event,id]:Highlight,witness?:string):Report{
-  switch(event){
-    case 'gandalf':return ['gandalf','Gandalf took the fly lead. Quietly, he hopes.','gandalf']
-    case 'gus':return ['fly','Gus pulled ahead in the race he “doesn’t care about.”','gus']
-    case 'vlad':return ['crab','Vlad brought a shell home. “Textbook operation.”','vlad']
-    case 'carmilla':return ['crab','Carmilla delivered a shell. “Count them again, Vlad.”','carmilla']
-    case 'boop':return ['octa','Octa got a clean poke in on '+(id?'Gandalf':'Gus')+'.','octa']
-    case 'hat':return ['gandalf','Gandalf put on his secret hat. You saw nothing.','gandalf']
-    case 'jar':return ['octa','Octa cracked the jar and claimed her shrimp.','octa']
-    case 'deal':return ['shrimp',shrimpName(id)+' struck a deal with Octa. Gus was not consulted.',{shrimp:id}]
-    case 'immune':return ['shrimp',shrimpName(id)+' sent Gus into the mud. Off Octa’s menu for life!',{shrimp:id}]
-    case 'salad':return ['pumpkin',(witness||'A witness')+' watched Pumpkin eat greens. For the record.','pumpkin']
-    case 'missing':return ['cricket',cricketName(id)+' is missing. The crickets are comparing notes.','crickets']
-  }
-}
 export function eventRow(minute:number,icon:string,caption:string){
   const li=document.createElement('li'),time=document.createElement('time')
   const ns='http://www.w3.org/2000/svg',drawing=document.createElementNS(ns,'svg')
@@ -37,8 +22,8 @@ export function eventRow(minute:number,icon:string,caption:string){
   li.append(time,drawing,line)
   return li
 }
-function entry(item:Highlight,witness?:string){
-  const [icon,line]=story(item,witness)
+function entry(item:Highlight,seed:number,witness?:string){
+  const [icon,line]=story(highlightFact(item,witness),seed)
   return eventRow(item[0],icon,line)
 }
 
@@ -85,7 +70,7 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon){
       if(data.day!==shownDay || lastEvent!==items.at(-1)){
         shownDay=data.day
         lastEvent=items.at(-1)
-        list.replaceChildren(...items.map(h=>entry(h,data.alibi)))
+        list.replaceChildren(...items.map(h=>entry(h,fashion.seed,data.alibi)))
         if(!items.length){
           const empty=document.createElement('li')
           empty.textContent=past?'No highlights recorded that day.':'All quiet so far. Check back after the first bit of mischief.'

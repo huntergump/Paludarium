@@ -32,7 +32,18 @@
           <span>History</span>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg>
         </button>
+        <div id="activity-tools">
+          <label>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg>
+            <select id="activity-filter" aria-label="Filter events by creature" aria-controls="activity">
+              <option value="">All creatures</option>
+            </select>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+          </label>
+          <span id="activity-count" role="status"></span>
+        </div>
         <ol id="activity" aria-label="Recent events" role="log" aria-live="polite" aria-relevant="additions"></ol>
+        <p id="activity-empty">No events for this creature in the last 100.</p>
       </aside>
       <template id="balloon">
         <div class="balloon" hidden role="img">

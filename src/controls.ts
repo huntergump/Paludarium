@@ -319,7 +319,7 @@ export function controls(clock:HabitatClock) {
   document.addEventListener('keydown', e=>{
     if(guide.open || get('#station').hasAttribute('open'))return
     if(e.target instanceof Element && e.target!==document.body){
-      if(!e.target.closest('main') || e.target.closest('#user-button, input[type=text], textarea, [contenteditable]'))return
+      if(!e.target.closest('main') || e.target.closest('#user-button, input[type=text], select, textarea, [contenteditable]'))return
     }
     wake()
     if(e.key==='Escape' && !journal.hidden)closeJournal()

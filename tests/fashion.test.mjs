@@ -65,6 +65,34 @@ test('highlights track transitions once, survive a reload and never replay at mi
   assert.deepEqual(copy.last.highlights,rows)
 })
 
+test('event history upgrades highlights once and rolls across saves and habitat days',()=>{
+  const {f,game,gus}=family()
+  const race={tally:0,today:0,meals:0,unseen:0}
+  const legacy={day:2,start:[0,0],buried:0,unseen:0,streak:0,highlights:[[4,'boop',1]],
+    last:{day:1,highlights:[[122,'salad',0]],alibi:'Leto'}}
+  const book=new Journal(f,race,2,legacy)
+  assert.deepEqual(book.history,[[1,122,['salad','Leto']],[2,4,['boop',true]]])
+  gus.meals++;race.tally++
+  book.observe(5)
+  gus.meals++;race.tally++
+  game.pair[0].tags++
+  book.observe(5)
+  const early=book.snapshot()
+  assert.deepEqual(early.events.slice(-3),[[2,5,['gus']],[2,5,['gusFly']],[2,5,['vladTag']]])
+  const resume=new Journal(f,race,2,early)
+  resume.observe(5)
+  assert.deepEqual(resume.history,early.events)
+  for(let i=0;i<99;i++)resume.log(i+10,['warning',i+24])
+  resume.newDay(3)
+  resume.log(1,['rumour','A very good source.'])
+  assert.equal(resume.history.length,100)
+  assert.deepEqual(resume.history[0],[2,10,['warning',24]])
+  assert.deepEqual(resume.history.at(-1),[3,1,['rumour','A very good source.']])
+  const copy=new Journal(f,race,3,JSON.parse(JSON.stringify(resume.snapshot())))
+  assert.deepEqual(copy.history,resume.history)
+  assert.equal(early.events.length,5)
+})
+
 test('midnight archives the last played day with daily captures, personal bests and a frozen deal',()=>{
   const {f,o,game}=family()
   const race={tally:3,today:5,unseen:93}

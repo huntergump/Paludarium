@@ -67,6 +67,7 @@ function run(seed){
   const comment=sidelines(game,sight,gus,g)
   const p=garden.pumpkin
   const drain=new Drain(fashion,g,book,1,randomSource(seed+452))
+  drain.report=(...fact)=>book.log(clock.minutes,fact)
   const review=ambientReview(g,fashion,drain)
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
@@ -176,7 +177,7 @@ function run(seed){
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
-      meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
+      events:book.history.length,meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
       meanSpeech:+(totals.talk/n).toFixed(2),quiet:+(totals.important/n).toFixed(2),peakBubbles,...percentages}))
   }
 }

@@ -46,7 +46,7 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
   for(const fixedHour of [-.1,24,'day']){
     assert.equal((await put(cookie,0,{...state,clock:{...state.clock,mode:'cycle',fixedHour}})).status,400)
   }
-  assert.equal((await put(cookie,0,{...state,extra:'a'.repeat(25000)})).status,413)
+  assert.equal((await put(cookie,0,{...state,extra:'a'.repeat(32768)})).status,413)
   assert.deepEqual(await (await put(cookie,0)).json(),{revision:1})
   assert.equal((await put(cookie,0)).status,409)
   // A guest save from before the first resident upgrades on the next write.
@@ -149,7 +149,18 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
       choice:2,witness:'Vlad',target:-1,missing:{day:3,id:4,plant:10},
       crickets:Array.from({length:6},(_,i)=>({id:i+1,site:{edge:1,t:.5},plant:3,
         alertness:94,returnDay:i===3?5:0,hunger:24,meals:2}))}
+    const events=Array.from({length:100},(_,i)=>[i<40?2:3,i,['headStart',i+1]])
+    events[96]=[3,96,['salad',{dragonfly:55}]]
+    events[97]=[3,100,['boop',true]]
+    events[98]=[3,100,['shell',2,19]]
+    events[99]=[3,104,['rumour','Gus likes being poked. 3 field tests!']]
+    journal.events=events
     const full={...restored,fashion,journal,garden}
+    for(const bad of [[...events,events[0]],[[0,0,['found']]],[[3,1440,['vladTag']]],
+      [[3,2,['shell',5,9]]],[[3,2,['headStart',0]]],[[3,2,['rumour','A'.repeat(91)]]],
+      [[3,2,['result',5,4,false]]],[[3,2,['invented']]],[[3,2,['part',12]]]]){
+      assert.equal((await put(cookie,6,{...full,journal:{...journal,events:bad}})).status,400)
+    }
     for(const invalid of [{site:{edge:7,t:.45}},{mode:'swimming'},{target:6},
       {crickets:garden.crickets.slice(1)},{crickets:garden.crickets.map(c=>({...c,id:1}))},
       {crickets:garden.crickets.map(c=>({...c,alertness:101}))}]){
@@ -172,7 +183,18 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     assert.deepEqual((await (await get(cookie)).json()).state.fashion,fashion)
     assert.deepEqual((await (await get(cookie)).json()).state.garden,garden)
     assert.deepEqual((await (await get(cookie)).json()).state.journal,journal)
-  assert.deepEqual((await (await get(cookie)).json()).state.gandalf,stone)
+    assert.deepEqual((await (await get(cookie)).json()).state.gandalf,stone)
+
+    // Stress the request budget with maximum-length rumours and a full leaderboard.
+    const site={edge:2,t:.53},line='A'.repeat(90)
+    const scores=Array.from({length:96},(_,i)=>[3300000001+i,'Snail '+(i+1),234,101,109,32])
+    const drain={day:3,night:2,aware:true,recovered:false,heights:[1,2,3,4],tree:0,part:0,attempts:0,cargo:false,errand:-1,
+      crew:Array(5).fill({site,goal:site,beat:'idle',wait:1,age:2,meter:55,hunger:32,today:2,total:5}),
+      rumour:{line,age:2,quiet:1,heard:[],best:5,longest:23,serial:100},radio:{scores,rounds:[234,109]}}
+    const large={...full,drain,journal:{...journal,events:events.map(([,minute])=>[3,minute,['rumour',line]])}}
+    assert.ok(Buffer.byteLength(JSON.stringify(large))>24*1024)
+    assert.equal((await put(cookie,7,large)).status,200)
+    assert.deepEqual((await (await get(cookie)).json()).state.journal.events,large.journal.events)
   assert.equal((await (await get('')).json()).state,null)
   const { rows } = await db.query("SELECT to_regclass('public.habitats') AS wrong, owner_hash FROM paludarium.habitats")
   assert.equal(rows.length,1)

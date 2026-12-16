@@ -1,5 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
-import type { Snapshot } from '../save.ts'
+import type { Snapshot, Visitor } from '../save.ts'
 import type { CrabPaths, Leg, Station } from './crabPaths.ts'
 import type { Fashion } from './fashion.ts'
 import type { Chameleon } from './chameleon.ts'
@@ -145,6 +145,7 @@ export class Pumpkin extends Walker {
   choice=0
   target=-1
   witness=''
+  visitor?:Visitor
   private direction=new Quaternion()
   constructor(paths:CrabPaths){
     super(paths,pumpkinDoor,.157)
@@ -319,6 +320,11 @@ export class NightGarden {
     p.eat(48)
     p.alibi=this.day
     p.witness=witness.name
+    // Capture the identity now, before this visitor's slot can be reused.
+    const shrimp=this.fashion.lagoon.shrimp.find(s=>s===witness)
+    const wing=this.fashion.air?.members.find(d=>d===witness)
+    p.visitor=witness instanceof Cricket?{cricket:witness.id}:shrimp?{shrimp:shrimp.seed}:
+      wing?{dragonfly:wing.seed}:undefined
     this.bites[p.choice]=66
     this.change('chew')
     p.speech.say(['Only greens. Always.','See? A vegetarian.','Salad. As usual.'][this.day%3],{important:true,duration:2.35})

@@ -321,7 +321,8 @@ async function start() {
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
   },new AmbientDirector(gandalf,fashion,family))
-  const activity=activityLog(family,clock,view.followEvent)
+  family.report=(...fact)=>journal.log(clock.minutes,fact)
+  activityLog(family,view.followEvent)
   const seek=hideAndSeek(octa,ui,view)
   const placement=jarPlacement(octa,ui,view.camera,canvas)
   const art=printing(renderer,view.camera,uniforms,land)
@@ -427,7 +428,6 @@ async function start() {
       comment(elapsed)
     }
     journal.observe(clock.minutes)
-    activity()
     standings()
     brood.update()
     shoal.update()

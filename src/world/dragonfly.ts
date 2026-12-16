@@ -9,6 +9,7 @@ import type { FlyPopulation } from './flies.ts'
 type Row=NonNullable<Snapshot['dragonflies']>[number]
 type Team=0|1
 const names=['Ledger','Quill','Vesper','Echo','Sterling','Delta','Vector','Flint','Piper','Scout','Atlas','Indigo','Merit','Vale','Wren','Dash']
+export const dragonflyName=(seed:number)=>names[seed%names.length]
 const colours=[['Malachite',0x38d892],['Cobalt',0x479cff],['Saffron',0xffb122],['Carmine',0xff4936],
   ['Azure',0x56e2fa],['Iris',0xad87ff],['Rose',0xff68ae]] as const
 const orders={patrol:'On patrol',watch:'On overwatch',meet:'Interviewing',scout:'Surveying the far bank',
@@ -50,7 +51,7 @@ export class Dragonfly {
   target=-1
   perch=false
   constructor(index:number){this.index=index}
-  get name(){return names[this.seed%names.length]}
+  get name(){return dragonflyName(this.seed)}
   get colour(){return colours[Math.floor(this.seed/names.length)%colours.length]}
   get key(){return 8.5e8+this.seed%1e8}
   get level(){return this.tasks>=6?3:this.tasks>=3?2:this.tasks?1:0}
