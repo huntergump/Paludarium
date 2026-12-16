@@ -1,4 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
+import { boarding, bunk, inspection, jarRim } from './campus.ts'
 import type { Reporter, Snapshot } from '../save.ts'
 import type { Bullfrog } from './bullfrog.ts'
 import type { Chameleon } from './chameleon.ts'
@@ -15,7 +16,7 @@ import type { ShellTrip } from './shellStash.ts'
 
 type Save=NonNullable<Snapshot['octa']>
 type Stones=ReturnType<typeof pebbles>
-type Act='explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'|'jar'|'shrimp'|'collect'|'stash'
+type Act='office'|'explore'|'stalk'|'poke'|'snack'|'bat'|'shore'|'home'|'dig'|'sleep'|'retreat'|'ditch'|'hide'|'jar'|'shrimp'|'collect'|'stash'
 const smooth=MathUtils.smoothstep
 const up=new Vector3(0,1,0)
 const names:Record<Act,string>={
@@ -23,7 +24,7 @@ const names:Record<Act,string>={
   bat:'Pebble bowling',shore:'Exploring the shore',home:'Heading to the Beetle',sleep:'Asleep in the Beetle',
   retreat:'Slipping away',ditch:'Hiding the evidence',hide:'Playing hide & seek',
   dig:'Clearing the footwell',
-  jar:'Opening a jar',
+  office:'Investigating a suspiciously large jar',jar:'Opening a jar',
   shrimp:'Reaching for a shrimp',
   collect:'Collecting a shell',stash:'Hiding a shell',
 }
@@ -140,11 +141,16 @@ export class Octopus {
     this.ripple=ripple
     this.random=random
   }
+  private get lodging(){
+    if(this.back.at(-1)?.point===boarding)return {entrance:boarding,pillow:bunk}
+    return this.pipeBed
+  }
   private get pipeBed(){
     const pipe=this.reef.nav.space.outfall
     return pipe && this.back.at(-1)?.point===pipe.entrance?pipe:undefined
   }
   get status(){
+    if(this.lodging?.entrance===boarding)return this.act==='sleep'?'Asleep in the wreck':'Boarding the old plane'
     if(this.pipeBed && this.act==='home')return 'Heading to the warm drain'
     if(this.pipeBed && this.act==='sleep')return 'Napping in the warm pipe'
     if(this.act==='shrimp' && this.accomplice?.order==='bargain')return 'Making a deal'
@@ -184,7 +190,7 @@ export class Octopus {
     const exit=this.jar?this.walk:this.back
     const end=this.walk.at(-1)?.point
     const p=this.act==='hide'?this.returnNode:exit.at(-1)?.point??
-      (end && end===this.reef.nav.space.outfall?.entrance?end:this.position)
+      (end && (end===boarding||end===this.reef.nav.space.outfall?.entrance)?end:this.position)
     return {spot:[p.x,p.y,p.z],hunger:this.hunger.value,fun:this.fun,meals:this.meals,
       streak:this.streak,best:this.best,pokes:this.pokes,spotted:this.spotted,games:this.games,wins:this.wins,
       cooldown:Math.max(0,this.nextPrank-this.time),
@@ -538,7 +544,7 @@ export class Octopus {
       if(this.back.length || this.walk.length)this.leave()
       return true
     }
-    const pipe=this.pipeBed
+    const pipe=this.lodging
     if(!pipe && this.walk.length && this.back.length && this.act!=='home')return true
     const start=this.path.length?this.position:pipe?.entrance??(this.act==='sleep'||this.act==='dig'?doorstep:this.position)
     const banks=this.reef.shore.banks.slice().sort((a,b)=>a.point.distanceToSquared(start)-b.point.distanceToSquared(start))
@@ -609,11 +615,24 @@ export class Octopus {
     if(t>=2.76)this.leave()
   }
 
+  // Only divert an idle swimmer. This visit never creates a FoodJar,
+  // consumes prey or interrupts a player's puzzle.
+  inspectOffice(){
+    if(this.act!=='explore'||this.preview||this.vessel||this.carrying||this.walk.length||this.accomplice)return false
+    if(!this.travel('office',inspection))return false
+    this.target.copy(jarRim)
+    return true
+  }
   private choose(evening:boolean){
     const pipe=this.reef.nav.space.outfall
     if(evening && pipe && this.random()<.45 && this.travel('home',pipe.entrance)){
       this.back=[{point:pipe.entrance,normal:up}]
       this.walk=[{point:pipe.pillow,normal:up}]
+      return
+    }
+    if(evening && pipe && this.random()<.49 && this.travel('home',boarding)){
+      this.back=[{point:boarding,normal:up}]
+      this.walk=[{point:bunk,normal:up}]
       return
     }
     if(evening && this.travel('home',doorstep)){
@@ -756,6 +775,21 @@ export class Octopus {
     this.age+=dt
     const t=this.age
     switch(this.act){
+      case 'office':
+        if(t===dt)this.quip(['Delivery for eight?','An extra large snack!','No lid? My lucky day.'])
+        this.reach=smooth(t,.45,1.72)*(1-smooth(t,2.42,2.97))
+        this.target.y=jarRim.y-.56*smooth(t,1.66,2.18)*(1-smooth(t,2.22,2.58))
+        if(t>1.72 && !this.touched){
+          this.touched=true
+          this.embarrassed=this.time+6
+          this.ripple(jarRim)
+          this.quip(['Just cleaning the glass.','Wrong jar. Wrong jar!','I knew that.'],1.98,true)
+        }
+        if(t>=4.95){
+          const away=this.position.clone().add(new Vector3(2.15,-1.15,1.24))
+          if(!this.travel('retreat',away))this.leave()
+        }
+        break
       case 'collect':case 'stash':this.tuckShell(t);break
       case 'shrimp':this.snatch(t);break
       case 'stalk':
@@ -798,6 +832,11 @@ export class Octopus {
         if(t>this.wait || evening)this.leave()
         break
       case 'home':
+        if(this.lodging?.entrance===boarding){
+          this.act='sleep'
+          this.quip(['Window seat.','Wake me at landing.','First class.'])
+          break
+        }
         if(this.pipeBed){
           this.act='sleep'
           this.quip(['Heated seats.','Eight arms. One hot tub.','My secret spa.'])
@@ -812,7 +851,7 @@ export class Octopus {
         if(t>2.9)this.act='sleep'
         break
       case 'sleep':
-        if(!this.pipeBed)this.cleared=this.time
+        if(!this.lodging)this.cleared=this.time
         if(!evening)this.leave()
         break
       default:
@@ -882,7 +921,7 @@ export class Octopus {
     const speed=before.sub(this.position).multiplyScalar(-1/dt)
     this.velocity.lerp(speed,1-Math.exp(-dt*6))
     this.orient(dt)
-    const focus=this.act==='poke' || this.act==='shrimp' || (!this.path.length && (this.tidy || this.act==='bat'||this.act==='snack'))
+    const focus=(this.act==='office' && !this.path.length) || this.act==='poke' || this.act==='shrimp' || (!this.path.length && (this.tidy || this.act==='bat'||this.act==='snack'))
     const heading=before.copy(focus?this.target:this.velocity)
     if(focus)heading.sub(this.position)
     heading.applyQuaternion(this.inverseTilt)

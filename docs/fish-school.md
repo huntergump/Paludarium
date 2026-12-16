@@ -127,10 +127,10 @@ Use [habitat time](../src/world/clock.ts) even with Day lighting pinned. At the 
 | 06:00–07:30 | 45 | Wake and travel | Wake and travel | Wake and travel |
 | 07:30–09:00 | 45 | History | Science | Survival |
 | 09:00–10:00 | 30 | Recess | Recess | Recess |
-| 10:00–11:15 | 37.5 | Cross to middle | Cross to right | Cross to left |
+| 10:00–11:15 | 37.5 | Head to Science | Head to Survival | Head to History |
 | 11:15–12:45 | 45 | Science | Survival | History |
 | 12:45–14:45 | 60 | Lunch | Lunch | Lunch |
-| 14:45–16:00 | 37.5 | Cross to right | Cross to left | Cross to middle |
+| 14:45–16:00 | 37.5 | Head to Survival | Head to History | Head to Science |
 | 16:00–17:30 | 45 | Survival | History | Science |
 | 17:30–18:30 | 30 | Recess | Recess | Recess |
 | 18:30–19:45 | 37.5 | Collect props and find cover | Same | Same |
@@ -140,14 +140,14 @@ Rotate the opening subject one station forward each new day. Membership stays fa
 
 ### Where the lessons happen
 
-Teacher and office positions in the current Three.js world use **(x, y, z)** with water at y = 0. Mark each spot with one small, weathered prop. Keep the viewing lanes open. Teachers hold station with natural fin corrections while teaching and leave only for searches, a genuine rescue or a break.
+Teacher and office positions in the current Three.js world use **(x, y, z)** with water at y = 0. Students can enter the props through real openings. Fish and Octa use the same walls and doorways to plan their routes. Transparent glass allows sight through the principal’s jar.
 
 | Station | Position | Landmark and lesson |
 | --- | --- | --- |
-| History · west | (−49.87, −2.54, 3.71) | An old brass photo frame on a root. Ms. Marigold asks which event happened first. Use two confirmed events from the last played day, then an eyewitness if one is present. |
-| Science · near centre | (0.13, −2.54, 3.71) | A scratched measuring spoon. Mr. Standish draws an experiment, takes predictions, runs it and asks what actually happened. |
-| Survival · east | (44.13, −2.54, 3.71) | A frayed whistle at the rock garden. Coach Pike chooses a hide drill, a safe hunt for drifting food flecks, a route around a mock trap or a return-to-cover relay. |
-| Office · west of centre | (−20, −2.62, 4.28) | An old bent key with a hollow bow. Stillwater waits beside it. An office visitor can be seen from the main channel. |
+| History · west | (−51.12, −3.08, 3.61) | The whole class fits [inside the fuselage](history-plane.jpg). Ms. Marigold quizzes them on the log, then calls someone into the aisle to act it out. [Octa sometimes sleeps here](flight-nap.jpg). |
+| Science · left of centre | (−21.81, −2.54, 3.71) | The lab assistant swims through the [broken computer screen](science-class.jpg). Another pupil can make a competing prediction. Mr. Standish settles the debate with an experiment. |
+| Survival · east | (44.53, −2.54, 3.71) | Coach Pike sends a student through the [rusted cage door](survival-cage.jpg). The drill counts when they make it back to their seat. |
+| Office · by Science | (−24.72, −3.52, 2.32) | Stillwater enters her [glass jar](office.jpg) through the open top. Students meet her by the glass. Octa occasionally mistakes it for lunch, gets a reprimand and retreats. Her next visit is due in one to three habitat days, when both are available. |
 
 **A 45-second lesson** starts with 5 seconds of roll call, 7 to set the problem, 18 for one or two students to act, 10 for a result and 5 to regroup. A missed roll pauses the task. Keep the bell fixed. If time runs short the teacher drops the optional second turn. A returning visitor never has to replay the start of a lesson.
 
@@ -166,9 +166,11 @@ Teacher and office positions in the current Three.js world use **(x, y, z)** wit
 
 ## Between bells
 
+Watch Kite lead a synchronised swim, Lumi flash a greeting or Topsy perform upside down. During each break a rotating set of students also seeks out other residents. Ticker interviews Gus about the fly count. Kazoo wants his opinion on a croak. Velour’s verdict counts toward a hermit’s confidence. Latch tries to interview a major or a recruited shrimp, while Docket presses Riff for a lead. A chat requires proximity and a clear view. Shared events appear under both participants.
+
 - **Passing period.** Start from the fish’s actual position. Passing groups split into offset depth lanes. A student with spare travel time can slow for a joke, a note or a prank. The late student chooses the shortest safe route. A school is a loose group with individual steering, never eight fish glued to a moving point.
 - **First recess.** A volunteer can invite any group to tag, hide-and-seek or a formation challenge. In tag, close approach and sight are both required. Swap roles and allow a brief escape. In hide-and-seek the seeker looks away for a count of three, then checks actual cover. Release all roles on the bell. Quiet students may decline, explore or watch.
-- **Lunch.** Start with a short feeding pass at scattered algae and food flecks. The whole tank remains available. Let one mixed group play while another works on a project or watches the shoreline. Staff can meet near Science, roughly 17 seconds’ travel from each end at 3.1 units per second. Rotate who stays near school on shorter breaks. A staff meeting only plays if the participants actually arrive.
+- **Lunch.** Start with a short feeding pass at scattered algae and food flecks. The whole tank remains available. Let one mixed group play while another works on a project or watches the shoreline. Staff can meet near the Beetle, roughly 16 seconds’ travel from each end. Rotate who stays near school on shorter breaks. A staff meeting only plays if the participants actually arrive.
 - **Last recess.** Finish the morning’s joke, deliver a reply, hold a rematch or look for tomorrow’s exhibit. Encourage visits to both ends with changing play sites. No forced centre gathering.
 
 > **Standish** “I’ve covered this class for three terms.”
@@ -244,13 +246,14 @@ The [route check](../tools/check-school-routes.mjs) uses the current underwater 
 
 | Empty-water probe | Routes checked | Longest in world units |
 | --- | ---: | ---: |
-| Every seat to every seat in each other room, both ways | 384 | 99.16 |
-| Seats to office and back | 48 | 70.20 |
-| Adult routes between the four centres | 12 | 97.39 |
-| Outer teachers to lunch and back | 4 | 49.67 |
-| Seats and staff stations to the warm drain | 28 | 107.40 |
+| Every seat to every seat in each other room, both ways | 384 | 101.30 |
+| Seats to office and back | 48 | 78.01 |
+| Each seat to the aisle, screen or cage and back | 48 | 6.56 |
+| Adult routes between the four centres | 12 | 98.98 |
+| All teachers to lunch and back | 6 | 51.32 |
+| Seats and staff stations to the warm drain | 28 | 108.87 |
 
-All 476 routes cleared the terrain with 0.53 units of clearance for students and 0.70 for adults. At 3.46 units per second the longest seat change takes about 28.7 seconds before turns and braking. Passing periods last at least 37.5 seconds. The [simulation tests](../tests/academy.test.mjs) also check arrival times, jumps, lesson progress, save integrity and continuous motion.
+All 526 routes cleared the terrain with 0.53 units of clearance for students and 0.70 for adults. At 3.46 units per second the longest seat change takes about 29.3 seconds before turns and braking. Passing periods last at least 37.5 seconds. The [simulation tests](../tests/academy.test.mjs) also check arrival times, jumps, lesson progress, save integrity and continuous motion.
 
 ### Further checks
 

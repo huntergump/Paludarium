@@ -296,6 +296,11 @@ export function habitat() {
   plant('lotus',-2.3,1.07,3.02,.54)
   plant('fern',4.16,2.53,2.4,.85)
   plant('vine',5.78,2.45,2.92,1.55)
+  // Keep the broken screen and the crooked cage door clear of tall swords.
+  for(const plant of plants){
+    const {x,y,z}=plant.p
+    if(y< -5 && z>3.08 && (Math.abs(x+19.94)<2.08 || Math.abs(x-46.4)<2.06))plant.size=Math.min(plant.size,.73)
+  }
   return {rocks,limbs,plants,trails,supports}
 }
 export type Habitat = ReturnType<typeof habitat>

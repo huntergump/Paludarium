@@ -4,7 +4,9 @@ import type { FishSchool } from './fish.ts'
 import type { Fashion } from './fashion.ts'
 import type { Journal } from './journal.ts'
 import type { Sight } from './sight.ts'
-import { classes, desk, halls, lectern, office, periodAt, periods, profiles, roster, seating, subjects, visitor } from './schoolData.ts'
+import { classes, desk, halls, lectern, lounge as gathering, office, periodAt, periods, profiles, roster, seating, subjects, visitor } from './schoolData.ts'
+import { aisle, screen, pen, approach } from './campus.ts'
+import { Playground } from './playground.ts'
 import { FieldTrips } from './fieldTrips.ts'
 import { randomSource } from './habitat.ts'
 
@@ -14,7 +16,6 @@ type Book=Pick<Journal,'log'|'history'>
 const {clamp}=MathUtils
 const left=Math.PI
 const rooms=[0,1,2]
-const gathering=[new Vector3(-1.68,-2.64,4.8),lectern(1),new Vector3(1.76,-2.84,5.18)]
 const prompts=[
   ['Two bubbles. Who wins?', 'The little one!', 'The big one!'],
   ['Which seed sinks first?', 'The gold seed!', 'The green one!'],
@@ -44,7 +45,7 @@ export function historyQuestion(history:readonly LogEntry[],day:number){
   return ['Which came first here?', 'The rocks, before us!'] as const
 }
 
-const newRoom=()=>({elapsed:0,flags:0,question:['',''] as readonly [string,string],missing:-1,search:0,actor:-1,joker:-1})
+const newRoom=()=>({elapsed:0,flags:0,question:['',''] as readonly [string,string],missing:-1,search:0,actor:-1,joker:-1,inside:0,challenger:-1})
 type Match={it:number,target:number,hide:boolean,age:number,site:Vector3}
 export class Academy {
   readonly school:FishSchool
@@ -53,6 +54,7 @@ export class Academy {
   readonly groupOf:number[]
   readonly scores:Save['scores']
   readonly trips=new FieldTrips()
+  readonly recess=new Playground()
   readonly rooms=rooms.map(newRoom)
   readonly sight:Pick<Sight,'blocked'>
   readonly book:Book
@@ -86,6 +88,8 @@ export class Academy {
   exhibit:Save['exhibit']=null
   presented=0
   trial=0
+  nextVisit:number
+  fed=0
   flights=0
   lab={active:false,elapsed:0,finish:0,winner:0,rate:[0,0]}
   constructor(school:FishSchool,book:Book,sight:Pick<Sight,'blocked'>,seed:number,save?:Save,habitat?:Fashion){
@@ -103,6 +107,8 @@ export class Academy {
     this.presented=save?.presented??0
     this.trial=save?.trial??0
     this.flights=save?.flights??0
+    this.nextVisit=save?.nextVisit??(save?.day??1)
+    this.fed=save?.fed??0
     this.resume=save
     this.last=book.history.at(-1)
   }
@@ -123,6 +129,7 @@ export class Academy {
   get fish(){return this.school.fish}
   get bell(){return periods[this.period<0?0:this.period]}
   get phase(){return this.bell[1]}
+  get dining(){return this.phase==='lunch' && this.age<6.5}
   get free(){return this.phase==='lunch'||this.phase==='recess'}
   room(id:number){return id>=24?id-24:(this.groupOf[id]+this.day-1+this.bell[2])%3}
   group(room:number){return this.groups[(room+12-((this.day-1)%3)-this.bell[2])%3]}
@@ -138,12 +145,17 @@ export class Academy {
   snapshot():Save{
     return {seed:this.seed,day:this.day||this.resume?.day||1,period:this.period<0?this.resume?.period??periodAt(12):this.period,
       roster:this.groups.flat(),scores:this.scores.map(([m,h,s])=>[+m.toFixed(2),+h.toFixed(2),s]),
+      nextVisit:this.nextVisit,fed:this.fed,
+      speakers:this.resume?.speakers??this.rooms.map(r=>[r.actor,r.inside,r.challenger]),
       visitor:this.visitor,exhibit:this.exhibit,presented:this.presented,trial:this.trial,flights:this.flights,
       lab:this.resume?.lab??(this.lab.active?[this.rooms[1].actor,this.lab.elapsed,this.lab.finish,
         this.lab.winner===0?0:1,this.lab.rate[0],this.lab.rate[1]]:undefined),
       lessons:this.resume?.lessons??this.rooms.map(r=>[r.elapsed,r.flags,r.joker])}
   }
   log(id:number,event:Event,other=id){this.book.log(this.minute,['school',id,event,other])}
+  exchange(id:number,other:Extract<EventFact,['classmate',...unknown[]]>[2]){
+    this.book.log(this.minute,['classmate',id,other])
+  }
   reward(id:number,amount=11){
     const row=this.scores[id]
     row[0]=clamp(row[0]+amount,0,100)
@@ -156,7 +168,8 @@ export class Academy {
   }
   private quip(id:number,delay=0){
     // A neutral aside never fabricates a score or a confirmed tip.
-    this.say(id,profiles[id][id===1||id===8?3:this.rng()<.5?2:3],delay)
+    const f=this.fish[id]
+    this.say(id,id===1||id===8?profiles[id][3]:f.speech.choose([profiles[id][2],profiles[id][3]]),delay)
   }
   private see(a:number,b:number,range:number){
     const p=this.fish[a].position,q=this.fish[b].position
@@ -172,7 +185,7 @@ export class Academy {
     const f=this.fish[id]
     if(f.startled>0||f.outing)return false
     f.activity=activity
-    if(f.course && f.course.goal.distanceToSquared(to)<.018)return f.course.ready
+    if(f.course && f.course.goal.distanceToSquared(to)<.018){f.course.face=face;return f.course.ready}
     if(this.wait[id]>0 || this.budget<=0)return false
     this.budget--
     if(!this.school.direct(f,to,pace,face)){
@@ -187,11 +200,13 @@ export class Academy {
     const restore=saved?.day===day && saved.period===period
     this.resume=undefined
     const wasPassing=this.phase==='passing' && day===this.day
+    if(day!==(this.day||saved?.day))this.fed=0
     this.day=day
     this.period=period
     this.age=0
     this.seats=[]
     this.games=[]
+    this.recess.reset(this)
     this.nextGame=this.phase==='lunch'?8:2
     this.staffTalk=this.meeting=0
     this.lab.active=false
@@ -213,6 +228,11 @@ export class Academy {
         room.elapsed=elapsed
         room.flags=flags
         room.joker=offender
+        if(saved.speakers){
+          const [actor,inside,challenger]=saved.speakers[r]
+          if(this.group(r).includes(actor)){room.actor=actor;room.inside=inside}
+          if(this.group(r).includes(challenger))room.challenger=challenger
+        }
       }
       room.question=historyQuestion(this.book.history,day)
       const order=seating(this.group(r),day,r)
@@ -255,9 +275,21 @@ export class Academy {
       return true
     }
     const leads=[[3,13,19,1],[6,23,21,3],[8,16,7,9]][r]
-    const pupil=leads.find(i=>present.includes(i))??present[(this.day+r)%present.length]
-    if(when(1,1))this.say(teacher,['Welcome, historians!','Still your substitute.','Eight of you. I hope.'][r])
+    // Rotate volunteers so an eager classmate doesn't take every lesson.
+    const volunteers=leads.filter(i=>present.includes(i))
+    const pupil=volunteers.length?volunteers[(this.day-1)%volunteers.length]:present[(this.day+r)%present.length]
+    if(when(1,1)){
+      const greetings=[
+        ['Welcome, historians!','Another historic morning!','Window seats for everyone!'],
+        ['Still your substitute.','Yes, it’s still me.','Please ignore the smoke.'],
+        ['Eight of you. I hope.','Count off. Rocks stay quiet.','One exit. No shortcuts.'],
+      ] as const
+      this.say(teacher,this.fish[teacher].speech.choose(greetings[r]))
+      this.fish[teacher].perform(r===0?'bow':r===1?'peek':'nod')
+      for(const id of present)this.fish[id].perform(id===7?'peek':'nod',1+id%4*.19)
+    }
     if(when(4,2)){
+      if(r!==2)room.actor=pupil
       if(this.exhibit && this.exhibit[0]===this.day && r===1 && this.exhibit[1]===this.groupOf[pupil]){
         this.say(teacher,'Show me your finds!')
         const collected=present.filter(id=>this.exhibit![2]&(1<<id))
@@ -267,41 +299,62 @@ export class Academy {
         this.log(presenter,'exhibit',teacher)
       }else if(r===0)this.say(teacher,room.question[0])
       else if(r===1)this.say(teacher,prompts[this.trial][0])
-      else this.say(teacher,'Find cover. Back on three!')
+      else this.say(teacher,'Through the door. Back on three!')
     }
+    const speaker=room.actor>=0?room.actor:pupil
     if(when(7,4)){
+      this.fish[speaker].perform(speaker===3?'flash':speaker===14?'roll':'nod')
       if(r===0){
-        this.say(pupil,room.question[1])
-        this.reward(pupil);this.reward(teacher)
-        this.log(pupil,'answer',teacher)
+        this.say(speaker,room.question[1],0,true)
+        this.reward(speaker);this.reward(teacher)
+        this.log(speaker,'answer',teacher)
         this.say(teacher,'History in the making!',2)
       }else if(r===1){
         const lab=this.lab
         lab.rate=[.22+this.rng()*.22,.25+this.rng()*.23]
         lab.active=true;lab.elapsed=lab.finish=0
         lab.winner=this.rng()<.5?0:1
-        room.actor=pupil
-        this.say(pupil,prompts[this.trial][1+lab.winner])
+        room.actor=speaker
+        this.say(speaker,prompts[this.trial][1+lab.winner],0,true)
+        const rival=present.find(i=>i!==speaker && [3,21,23].includes(i))
+        if(rival!==undefined){
+          this.say(rival,prompts[this.trial][2-lab.winner],1.37)
+          this.log(rival,'debate',speaker)
+          this.fish[rival].perform('nod')
+          room.challenger=rival
+        }
       }else{
         room.actor=pupil
         this.quip(pupil)
       }
     }
-    if(r===2 && room.actor>=0){
-      const id=room.actor
-      if(room.elapsed<12)this.go(id,new Vector3(47.7,-4.06,5.64),2.36,left,'Duck behind the ledge')
-      else if(room.elapsed<19){
-        if(this.go(id,this.seats[id],2.36,left,'Return to cover')){
-          this.reward(id);this.reward(teacher);this.say(teacher,'All fins accounted for.')
-          this.log(id,'drill',teacher)
+    if(room.actor>=0 && !(room.flags&1024)){
+      const id=room.actor,prop=[aisle,screen,pen][r]
+      if(!room.inside && room.elapsed<(r===2?16:12)){
+        const label=['Taking the aisle','Starting the lab inside the screen','Through the cage door'][r]
+        if(this.go(id,prop,2.88,r===0?left:0,label)){
+          this.fish[id].perform(r===2?'peek':r===1?'drum':'bow')
+          room.inside=room.elapsed
+          if(r===1)this.log(id,'labDive',teacher)
+          if(r===2)this.say(id,['Door still open?','Counting the bars...','I can see you!'][(this.day+id)%3],0,true)
+        }
+      }else if(room.elapsed>=(r===2?20:14))room.actor=-1
+      else if(room.elapsed>=(r===2?room.inside+1.15:r===1?11:9)){
+        if(this.go(id,this.seats[id],2.9,left,'Back to class')){
+          if(r===2 && room.inside){
+            this.reward(id);this.reward(teacher)
+            this.say(teacher,this.fish[teacher].speech.choose(['All fins accounted for.','That door was locked once.','Eight in. Eight out.']))
+            this.log(id,'drill',teacher)
+          }
           room.actor=-1
         }
-      }else room.actor=-1
+      }
     }
     if(when(14,8)){
-      const prank=present.find(id=>[12,20,14].includes(id) && !this.seen[id] && this.see(teacher,id,6.3))
+      const prank=present.find(id=>id!==room.actor && [12,20,14].includes(id) && !this.seen[id] && this.see(teacher,id,6.3))
       if(prank!==undefined){
         room.joker=prank
+        this.fish[prank].perform(prank===14?'roll':prank===20?'drum':'peek',2)
         this.say(prank,prank===20?'Brrring! Class dismissed!':prank===14?'Class, stand on your heads!':'Your seat is now upstairs!')
         this.say(teacher,'One warning, '+this.fish[prank].type.name+'.',1.9)
         this.reward(prank,prank===20?13:6)
@@ -338,6 +391,25 @@ export class Academy {
       this.log(teacher,'assigned',pupil)
     }
     if(when(37,256))this.quip(teacher)
+    if(r===0 && when(29,1024)){
+      const actor=present.find(id=>[14,18,20].includes(id))??pupil
+      this.say(24,'Show us how it happened!')
+      room.actor=actor
+      room.inside=0
+    }
+    if(r===0 && room.flags&1024 && room.actor>=0){
+      const id=room.actor
+      if(room.elapsed>36)room.actor=-1
+      else if(!room.inside && this.go(id,aisle,2.45,left,'Re-enacting the answer')){
+        room.inside=room.elapsed
+        const fall=room.question[1].includes('Milo'),fly=room.question[0].includes('fly')
+        this.say(id,fall?'And then... gravity!':fly?'Gulp!':'I was there. Almost.',0,true)
+        this.fish[id].perform(fall?'roll':fly?'drum':'bow',2.25)
+        this.say(24,'Just as I remember it!',2.04)
+        this.log(id,'replay',24)
+        this.reward(id)
+      }
+    }
     if(when(26,512)){
       const helper=present.find(id=>id!==pupil && (r===1?[6,21,23]:r===2?[16,17,9]:[3,19,2]).includes(id))
       if(helper!==undefined && !this.seen[helper]){
@@ -364,6 +436,13 @@ export class Academy {
     if(id<0)return
     this.say(25,[['Small bubble wins!','Big bubble wins!'],['Gold hit first!','Green hit first!'],['Three beads!','Four beads!']][this.trial][winner])
     this.reward(id,winner===lab.winner?17:6)
+    const other=this.rooms[1].challenger
+    if(other>=0){
+      const right=winner!==lab.winner
+      this.reward(other,right?17:4)
+      this.say(other,right?'Called it!':other===23?'Retrograde. Obviously.':'One more trial?',1.4)
+      this.fish[right?other:id].perform('flash')
+    }
     this.reward(25)
     if(this.group(1).includes(21) && this.fish[21].course?.ready)this.reward(21)
     this.log(id,'trial',25)
@@ -373,13 +452,34 @@ export class Academy {
     return this.lab.elapsed*this.lab.rate[i]
   }
 
+  private visitCheck=0
   private officeHours(dt:number){
+    const octa=this.habitat?.lagoon.octa
+    const looking=octa?.act==='office'
+    if(looking && octa.reach>=.98 && this.day>=this.nextVisit){
+      // Charge the encounter at the rim. An interrupted swim can retry.
+      const next=randomSource(this.seed^Math.imul(this.day,0x9e3779b1))()
+      this.nextVisit=this.day+1+Math.floor(3*next)
+      this.say(27,this.fish[27].speech.choose(['You may eat your words.','I am the PRINCIPAL.','This is an office.']),0,true)
+      this.fish[27].perform('flare',2.8)
+      this.reward(27,16)
+      this.log(27,'wrongJar')
+    }
+    if(looking){
+      this.go(27,office,3.45,0,'Conducting a food chain review')
+      return
+    }
     const id=this.visitor
     if(id===null){
       const room=(this.day+this.bell[2])%3
       const rounds=this.phase==='lesson' && this.age<22
       const goal=rounds?new Vector3(halls[room]+.35,-2.43,6.4):office
-      this.go(27,goal,3.64,left,rounds?'Inspection rounds':'Office hours')
+      const seated=this.go(27,goal,3.64,rounds?left:0,rounds?'Inspection rounds':'Office hours')
+      if(!rounds && seated && octa && this.day>=this.nextVisit && !this.trips.broadcast &&
+        this.period>0 && this.period<9 && (this.visitCheck-=dt)<=0){
+        this.visitCheck=4
+        octa.inspectOffice()
+      }
       return
     }
     const head=this.go(27,office,3.45,0,'Waiting for a visitor')
@@ -407,6 +507,7 @@ export class Academy {
       if(this.see(id,27,4.2)){
         if(!this.seen[id]){
           f.speech.clear()
+          f.perform('nod')
           if(this.hush<=0){
             this.hush=7
             this.say(id,'Good day, Principal.')
@@ -447,9 +548,12 @@ export class Academy {
     }
   }
 
-  private match(){
-    const busy=(i:number)=>i===this.visitor || !!this.seen[i] || [0,7,12].includes(i) || (i===10 && !!this.habitat) ||
+  occupied(i:number){
+    return i===this.visitor || !!this.seen[i] || [0,7,12].includes(i) || (i===10 && !!this.habitat) ||
       this.games.some(g=>g.it===i||g.target===i)
+  }
+  private match(){
+    const busy=(i:number)=>this.occupied(i)||this.recess.reserved(i)
     const pairs=this.fish.slice(0,24).map((_,i)=>i).filter(i=>!busy(i))
     if(pairs.length<2)return
     const it=pairs[Math.floor(this.rng()*pairs.length)]
@@ -491,6 +595,7 @@ export class Academy {
           if(!hide && ![it,target].includes(16) && this.see(16,target,4.3)){
             this.say(16,'Clean tag. Play on.',1.3)
             this.reward(16)
+            this.log(16,'scrimmage',it)
           }
           if(this.age-this.previous>10){
             this.log(it,hide?'found':'tag',target)
@@ -512,7 +617,7 @@ export class Academy {
     if(!this.exhibit || this.exhibit[0]!==this.day+1)return
     const group=this.groups[this.exhibit[1]]
     for(const [index,id] of group.entries()){
-      if((this.free && [0,10,12].includes(id)) || id===this.visitor || this.exhibit[2]&(1<<id) || this.games.some(g=>g.it===id || g.target===id))continue
+      if((this.free && [0,10,12].includes(id)) || this.recess.busy(id) || id===this.visitor || this.exhibit[2]&(1<<id) || this.games.some(g=>g.it===id || g.target===id))continue
       const goal=this.pickup(index)
       if(this.go(id,goal,3.22,left,'Looking for a spring')){
         this.exhibit[2]|=1<<id
@@ -523,7 +628,7 @@ export class Academy {
     }
   }
   pickup(index:number){
-    return new Vector3(halls[index%3]+(index%4-1.5)*1.21,-3.7-.29*(index%3),5.91)
+    return approach[index%3].clone().add(new Vector3((index%4-1.5)*.61,.29*(index%3),.31))
   }
   hasSpring(id:number){
     return !!(this.exhibit && (this.exhibit[2]&(1<<id)) &&
@@ -538,7 +643,7 @@ export class Academy {
     const id=kind==='gus'||kind==='gandalf'||kind==='gusFly'||kind==='gandalfFly'?1:
       kind==='missing'||kind==='salad'||kind==='interview'?22:
       kind==='vlad'||kind==='carmilla'||kind==='moveHQ'||kind==='trap'?8:-1
-    if(id<0||this.seen[id]||this.fish[id].sleep>.4)return
+    if(id<0||this.recess.busy(id)||this.seen[id]||this.fish[id].sleep>.4)return
     this.reward(id,14)
     this.say(id,id===1?(kind==='gus'?'Gus leads! Quietly!':kind==='gandalf'?'Gandalf leads!':'Add one fly!'):
       id===8?(kind==='trap'?'Trap confirmed.':'Update the shell map.'):kind==='salad'?'A salad proves lunch.':'Another clue!')
@@ -551,7 +656,7 @@ export class Academy {
       i!==j && j<24 && !this.seen[j] && (!otherClass||this.groupOf[i]!==this.groupOf[j]) && this.see(i,j,2.65))
     this.alone=nearby(7)<0?this.alone+dt:0
     const moment=(id:number,ready:()=>boolean,line?:string)=>{
-      if(this.moments&(1<<id) || this.seen[id] || this.visitor===id || !ready())return
+      if(this.moments&(1<<id) || this.recess.busy(id) || this.seen[id] || this.visitor===id || !ready())return
       this.moments|=1<<id
       this.reward(id,13)
       if(line && this.talk>3.7 && !this.fish.some(f=>f.speech.visible && f.position.distanceToSquared(this.fish[id].position)<20)){
@@ -571,7 +676,7 @@ export class Academy {
   }
   private neighbours(){
     this.talk=6+this.rng()*6
-    const pairs=this.fish.slice(0,24).map((_,i)=>i).filter(id=>!this.seen[id] && id!==this.visitor)
+    const pairs=this.fish.slice(0,24).map((_,i)=>i).filter(id=>!this.seen[id] && id!==this.visitor && !this.recess.busy(id))
     const id=pairs[Math.floor(this.rng()*pairs.length)]
     if(id===undefined)return
     const other=pairs.find(k=>k!==id && this.see(id,k,3.4))
@@ -603,7 +708,7 @@ export class Academy {
       this.wait[id]-=dt
       const s=this.scores[id]
       s[0]=clamp(s[0]-dt*(night?.008:.062),0,100)
-      s[1]=clamp(s[1]+dt*(this.phase==='lunch' && this.age<11?-6:night?.035:.11),0,100)
+      s[1]=clamp(s[1]+dt*(this.phase==='lunch' && this.age<11 && (id>=24||id===this.visitor)?-6:night?.035:.11),0,100)
     }
     if(!night){
       this.officeHours(dt)
@@ -624,7 +729,7 @@ export class Academy {
         // route never keeps the other two classes waiting.
         for(let offset=0;offset<24;offset++){
           const id=(this.turn+offset)%24,r=this.room(id),room=this.rooms[r]
-          if(id===this.visitor||id===room.missing||(r===2 && id===room.actor))continue
+          if(id===this.visitor||id===room.missing||id===room.actor)continue
           const f=this.fish[id],goal=this.seats[id]
           const seated=this.go(id,goal,3.46+.12*(id%3),left,'Heading to '+subjects[r])
           if(seated)f.activity=this.seen[id]?'Best behaviour':lesson?subjects[r]+' · '+classes[this.groupOf[id]]:'Early for '+subjects[r]
@@ -632,11 +737,11 @@ export class Academy {
         this.turn=(this.turn+1)%24
       }
       if(this.phase==='lunch')this.mingle(dt)
-      if(this.free)this.play(dt)
+      if(this.free){this.recess.update(this,dt);if(!this.dining)this.play(dt)}
       if(this.phase==='home'||this.period===8)this.collect()
       if(!lesson && (this.talk-=dt)<=0)this.neighbours()
     }
-    this.trips.update(this,dt)
+    if(!this.dining)this.trips.update(this,dt)
     this.school.update(dt,night,hour)
   }
 }

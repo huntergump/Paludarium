@@ -1,8 +1,8 @@
 // Design check for docs/fish-school.md. Measures empty-water routes only.
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
 import { habitat } from '../src/world/habitat.ts'
-import { desk, lectern, office } from '../src/world/schoolData.ts'
+import { desk, lectern, office, lounge } from '../src/world/schoolData.ts'
+import { aisle, screen, pen } from '../src/world/campus.ts'
 import { gaps, schoolWater } from '../src/world/fish.ts'
 import { Navigation } from '../src/world/navigation.ts'
 import { pipe } from '../src/world/shrimp.ts'
@@ -18,7 +18,7 @@ const small = new Navigation(water, .53, [], gaps)
 const adult = new Navigation(water, .7, [], gaps)
 const [history, science, survival] = [0,1,2].map(lectern)
 const stations = [history, science, survival, office]
-const lunch = [new Vector3(-1.68, -2.64, 4.8), science, new Vector3(1.76, -2.84, 5.18)]
+const lunch = lounge
 
 const desks = stations.slice(0, 3).map((centre,room) => {
   const seats = Array.from({length:8},(_,i)=>desk(room,i))
@@ -60,6 +60,10 @@ for (const [i, stop] of lunch.entries()) {
 }
 report('Class changes', crossings)
 report('Office trips', referrals)
+report('Hands-on lessons', desks.flatMap((group, room) => {
+  const prop = [aisle,screen,pen][room]
+  return group.flatMap(seat=>[distance(seat,prop,small),distance(prop,seat,small)])
+}))
 report('Staff patrols', patrols)
 report('Lunch meet-up', lunches)
 report('Warm pipe', [

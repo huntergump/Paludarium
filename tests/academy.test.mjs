@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Texture, Vector3 } from 'three'
-import { banks, layout, sight } from './residents.mjs'
+import { cabin, cage, monitor, office, hatch, screen, pen, bunk, boarding } from '../src/world/campus.ts'
+import { arch } from '../src/world/drain.ts'
+import { Outfall } from '../src/world/outfall.ts'
+import { banks, crabPaths, layout, make, sight } from './residents.mjs'
 import { pipe } from '../src/world/shrimp.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
 import { fishTypes } from '../src/world/fishData.ts'
@@ -142,6 +145,108 @@ test('a live lab and the fish positions survive saving during a jump',()=>{
     }
   }
   assert.fail('Skiff never took off')
+})
+
+test('the booths have real walls, navigable entrances and live lessons inside',()=>{
+  const {academy:a,book}=setup()
+  for(const [p,offset] of [[cabin,[0,2,0]],[monitor,[0,-1,0]],[cage,[1.93,0,0]],[office,[1,0,0]]]){
+    assert.ok(water.obstacle(p.clone().add(new Vector3(...offset)),.3))
+  }
+  assert.ok(water.clear(hatch,office,.7))
+  assert.ok(!water.clear(office,office.clone().add(new Vector3(0,0,2)),.32))
+  assert.ok(!sight.blocked(office,office.clone().add(new Vector3(0,0,2))))
+  assert.ok(sight.blocked(screen,screen.clone().add(new Vector3(0,0,-2))))
+  a.enrol(1,8)
+  assert.ok(a.group(0).every(id=>a.fish[id].position.distanceTo(cabin)<2.84))
+  const entered=new Set()
+  for(let tick=0;tick<15*40;tick++){
+    a.update(1/15,1,8)
+    for(const [r,p] of [[1,screen],[2,pen]]){
+      if(a.group(r).some(id=>a.fish[id].position.distanceTo(p)<.25))entered.add(r)
+    }
+  }
+  assert.equal(entered.size,2)
+  for(const key of ['replay','labDive','trial','drill'])assert.ok(book.history.some(row=>row[2][2]===key),key)
+})
+
+test('students reach lunch under their own power and cannot claim the same meal after reloading',()=>{
+  const {academy:a,school}=setup()
+  a.enrol(1,12)
+  for(const row of a.scores)row[1]=84
+  a.update(.05,1,13)
+  assert.equal(a.fed,0)
+  assert.ok(a.recess.snacks.size>=18)
+  for(let i=0;i<75;i++)a.update(1/15,1,13)
+  const fed=a.fish.slice(0,24).filter(f=>a.fed&(1<<f.type.index))
+  assert.ok(fed.length>=18)
+  assert.ok(fed.every(f=>a.scores[f.type.index][1]<20))
+  const {academy:b}=setup(75,snapshot.shape.school.parse(a.snapshot()),school.snapshot())
+  b.update(.05,1,13)
+  for(const f of fed)assert.ok(!b.recess.snacks.has(f.type.index))
+  b.update(.05,2,7)
+  assert.equal(b.fed,0)
+})
+
+test('Ticker gets a fly count in person and both sides share the same event',()=>{
+  const {o,gus}=make()
+  const {academy:a,book}=setup(75,undefined,undefined,{
+    lagoon:{octa:o,shrimp:[],game:{pair:[]}},snails:[],hermits:[]})
+  a.enrol(3,9)
+  gus.today=17
+  gus.position.set(0,-2.45,5.8)
+  a.fish[1].position.set(-1.21,-2.05,6.04)
+  for(let tick=0;tick<15;tick++)a.update(1/15,3,9)
+  assert.match(a.fish[1].speech.text,/17 so far/)
+  for(let tick=0;tick<15*4;tick++)a.update(1/15,3,9)
+  const chat=book.history.filter(e=>e[2][0]==='classmate' && e[2][1]===1)
+  assert.equal(chat.length,1)
+  assert.deepEqual(story(chat[0][2],3).slice(2),[{fish:1},'gus'])
+  assert.ok(a.fish[1].position.distanceTo(gus.position)<3)
+})
+
+test('Octa can mistake the office for food, get corrected and leave Stillwater unharmed',()=>{
+  const {o}=make()
+  const {academy:a,book,school}=setup(75,undefined,undefined,{lagoon:{octa:o,shrimp:[]},snails:[],hermits:[]})
+  a.enrol(1,12)
+  assert.ok(o.inspectOffice())
+  const meals=o.meals
+  let reached=false
+  for(let i=0;i<500;i++){
+    o.update(.05,false)
+    a.update(.05,1,12)
+    if(o.reach>.97){
+      reached=true
+      assert.ok(o.target.distanceTo(office)<1.2 && o.position.distanceTo(o.target)<2.54)
+      assert.ok(a.fish[27].position.distanceTo(office)<.15)
+    }
+    if(o.act!=='office')break
+  }
+  assert.ok(reached && o.act!=='office' && o.meals===meals && !o.vessel)
+  assert.ok([2,3,4].includes(a.nextVisit))
+  const facts=book.history.filter(e=>e[2][2]==='wrongJar')
+  assert.equal(facts.length,1)
+  assert.deepEqual(story(facts[0][2],1).slice(2),['octa',{fish:27}])
+  const {academy:b}=setup(3,snapshot.shape.school.parse(a.snapshot()),school.snapshot())
+  assert.equal(b.nextVisit,a.nextVisit)
+})
+
+test('a night in the plane uses the torn side for entry and departure',()=>{
+  const vent=new Outfall(arch(crabPaths))
+  const {o}=make(9,schoolWater(layout,banks,pipe,vent))
+  o.random=()=>.465
+  for(let i=0;i<1150 && o.act!=='sleep';i++)o.update(.05,true)
+  assert.equal(o.act,'sleep')
+  assert.ok(o.position.distanceTo(bunk)<.01)
+  assert.deepEqual(o.snapshot().spot,boarding.toArray())
+  assert.match(o.status,/wreck/)
+  let out=false
+  for(let i=0;i<80;i++){
+    const last=o.position.clone()
+    o.update(.05,false)
+    assert.ok(last.distanceTo(o.position)<.2)
+    if(o.position.distanceTo(boarding)<.1)out=true
+  }
+  assert.ok(out && o.act!=='sleep')
 })
 
 test('an available dragonfly can catch Skiff, loop and release him back into open water',()=>{

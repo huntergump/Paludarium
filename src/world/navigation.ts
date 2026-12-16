@@ -1,3 +1,4 @@
+import { doorways } from './campus.ts'
 import { Vector3 } from 'three'
 import { SwimSpace, passages } from './swim.ts'
 import type { Place } from './places.ts'
@@ -23,6 +24,7 @@ export class Navigation {
     }
     for(const path of passages())path.points.forEach((p,i)=>{if(i%12===0)add(p)})
     for(const p of via)add(p)
+    for(const p of doorways)add(p)
     for(const place of sites)if(place.medium==='water')add(place.position.clone())
   }
 

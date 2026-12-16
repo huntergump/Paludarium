@@ -81,9 +81,33 @@ const ranks=['Recruit','Private','Sergeant','Officer']
 export function story(fact:EventFact,seed:number):Report{
   const [kind,id,detail,extra]=fact
   switch(kind){
+    case 'classmate':{
+      const name=fishTypes[id].name,pal=subjectLabel(detail)
+      const story=id===1?' gets a very unofficial fly count from Gus.':
+        id===20?' tries a bullfrog impression. Gus has notes.':
+        id===22?' asks Riff for a cricket alibi and gets another rumour.':
+        id===11?' gives '+pal+' a verdict on today’s shell colours.':
+        id===8?' takes notes on '+pal+' for a highly unofficial intelligence report.':
+        ' tags '+pal+' in a very one-sided game of chase.'
+      return ['fish',name+story,{fish:id},detail]
+    }
     case 'school':{
       const a=fishTypes[id].name,b=fishTypes[extra].name
+      if(detail==='wrongJar')return ['octa','Octa mistakes Stillwater’s office for lunch. The principal corrects her.','octa',{fish:27}]
       const lines={
+        extra:a+' asks '+b+' for extra homework. Voluntarily.',
+        rumour:a+' and '+b+' share an implausible theory about the principal.',
+        forecast:a+' predicts the next bell. '+b+' suspects a clock.',
+        survey:a+' inspects the '+(extra===24?'old plane':extra===25?'broken monitor':'cage')+' during break.',
+        recital:a+' puts on a show. '+b+' gets a front-row seat.',
+        replay:a+' re-enacts a piece of history aboard the old plane.',
+        relay:a+' hand-delivers the latest school news to '+b+'.',
+        dance:a+' and '+b+' pull off a synchronised turn.',
+        debate:a+' stakes a prediction against '+b+' in the lab.',
+        solitude:a+' finds a hiding spot and gets a little peace at last.',
+        exhibitFind:a+' uncovers a relic inside the broken computer.',
+        scrimmage:a+' calls a clean tag on '+b+'.',
+        labDive:a+' slips through the broken screen and sets up '+b+'’s experiment.',
         tag:a+' tags '+b+' just before the getaway.',
         found:a+' finds '+b+' in hide-and-seek.',
         search:a+' pauses class. '+b+' has slipped away again.',
@@ -101,7 +125,7 @@ export function story(fact:EventFact,seed:number):Report{
         whisper:a+' and '+b+' compare notes on Stillwater’s exit.',
         lift:a+' starts a very short shell elevator service.',
       }
-      return ['fish',lines[detail],{fish:id},...(id===extra?[]:[{fish:extra}])]
+      return ['fish',lines[detail],{fish:id},...(id===extra||detail==='survey'?[]:[{fish:extra}])]
     }
     case 'prod':return ['gus','Gus takes a poke personally. So much for peace and quiet.','gus']
     case 'sulk':return ['gus','Gus retreats into the mud. Visiting hours are over.','gus']

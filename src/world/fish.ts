@@ -27,7 +27,16 @@ export function schoolWater(layout:Habitat,banks:{roots:Limb[],rocks:Stone[]},pi
 
 // Independent locomotion. Positions are in the same volume as Octa and the
 // shrimp. The skeleton reads the actual speed and turn rate, not clock time.
+type Gesture='bow'|'flash'|'roll'|'nod'|'flare'|'peek'|'drum'
 export class Fish {
+  private gesture?:Gesture
+  private gestureAge=0
+  private gestureLength=0
+  perform(gesture:Gesture,seconds=1.6){
+    this.gesture=gesture
+    this.gestureAge=0
+    this.gestureLength=seconds
+  }
   readonly type:FishType
   readonly speech=new Speech()
   course?:{path:Vector3[],goal:Vector3,pace:number,face:number,ready:boolean}
@@ -266,9 +275,21 @@ export class Fish {
     if(style==='bow')pitch+=this.rest?-.39*sin(PI*clamp(this.rest/1.25,0,1)):.09*beat
     if(style==='flash'||style==='display')bank=.29*sin(this.time*3.3)
     if(style==='cling'||style==='graze')bank=.48*sin(this.time*.85)
+    // Gestures ride on the swimming rig. Never move the collision centre.
+    let swivel=0
+    if(this.gesture){
+      const f=this.gestureAge/this.gestureLength,weight=sin(PI*f)
+      if(this.gesture==='bow')pitch-=.84*weight
+      if(this.gesture==='flash')bank+=.97*sin(4*PI*f)*weight
+      if(this.gesture==='roll')bank+=PI*weight
+      if(this.gesture==='nod')pitch+=.52*sin(4*PI*f)*weight
+      if(this.gesture==='drum')pitch+=.18*sin(16*PI*f)*weight
+      if(this.gesture==='peek')swivel=.84*weight
+      if(this.gesture==='flare')bank+=.37*weight
+    }
     const desired=this.invert+(-.42*this.turn+bank)*(1-this.sleep)
     this.roll=damp(this.roll,desired,5,dt)
-    this.facing.setFromEuler(rotation.set(this.roll,-this.yaw,pitch,'YZX'))
+    this.facing.setFromEuler(rotation.set(this.roll,-this.yaw+swivel,pitch,'YZX'))
   }
 
   // School journeys use swept, connected segments. Offset parallel traffic
@@ -433,6 +454,20 @@ export class Fish {
       this.speed=0
       this.velocity.setScalar(0)
       if((this.blocked+=dt)>.23){
+        // Scull along the checked path while the body finishes the turn.
+        // This keeps broadside fish from repeatedly steering into a hinge.
+        const next=this.route[0]
+        if(next && space.clear(p,next,this.radius)){
+          probe.copy(p).lerp(next,Math.min(1,dt*.76/p.distanceTo(next)))
+          if(!space.obstacle(probe,this.radius+.06)){
+            this.velocity.subVectors(probe,p).divideScalar(dt)
+            p.copy(probe)
+            this.blocked=.23
+            this.avoid.setScalar(0)
+            this.animate(dt,true)
+            return
+          }
+        }
         this.route.length=0
         this.rest=.08
         this.blocked=0
@@ -449,7 +484,11 @@ export class Fish {
     this.phase=(this.phase+dt*tau*t.frequency*(.22+.75*this.effort)*(1-.78*this.sleep))%tau
     const scull=style==='hover'?6.8:style==='hum'?(sin(this.time*6)>.35?5.5:1.6):1.25+.4*t.pace
     this.finPhase=(this.finPhase+dt*tau*scull*(1-.83*this.sleep))%tau
-    const flare=(style==='display'||style==='wing'||style==='launch'||style==='inspect') && (this.rest>0||glide)
+    if(this.gesture){
+      this.gestureAge+=dt
+      if(this.gestureAge>=this.gestureLength||this.evacuating||this.sleep>.2)this.gesture=undefined
+    }
+    const flare=this.gesture==='flare'||this.gesture==='flash'||(style==='display'||style==='wing'||style==='launch'||style==='inspect') && (this.rest>0||glide)
     this.spread=damp(this.spread,(flare?1:.34+.2*Math.abs(this.turn))*(1-this.sleep),6,dt)
     this.orient(dt)
   }

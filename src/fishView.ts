@@ -48,8 +48,9 @@ export function fishView(academy:Academy,ui:ReturnType<typeof controls>){
     if(ui.closeUp && academy.phase==='lesson' && t.adult && t.index<27 && f.course?.ready){
       // Include the class beyond the teacher's nose, clear of the card.
       focus.x+=aspect<1?2:2.31
-      focus.y-=.22
-      return Math.min(3.56,aspect*2.13)
+      const cabin=t.index===24
+      focus.y-=cabin?.22:1.58
+      return Math.min(cabin?3.56:2.5,aspect*2.13)
     }
     return Math.min(24,5/t.length)*Math.min(1,aspect*1.45)
   }

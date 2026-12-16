@@ -172,16 +172,19 @@ export class FieldTrips {
     else if(!this.broadcast && a.free && this.next<=0 && !a.seen[0] && a.visitor!==0)this.launch(a)
     else if(this.runway){a.release(0);this.runway=undefined}
     this.elevator(a,dt)
-    if(a.free && a.habitat && this.chase<=0 && !a.seen[10] && a.visitor!==10){
+    if(!this.broadcast && a.free && a.habitat && this.chase<=0 && !a.seen[10] && a.visitor!==10){
       this.chase=1.1
       const f=a.fish[10]
-      const target=a.habitat.lagoon.shrimp.filter(r=>r.alive && !r.hidden &&
+      const target=a.habitat.lagoon.shrimp.filter(r=>r.alive && !r.hidden && !r.shot && !r.onMission && !r.alert &&
         r.position.distanceToSquared(f.position)<100 && !a.sight.blocked(f.position,r.position))
         .sort((x,y)=>x.position.distanceToSquared(f.position)-y.position.distanceToSquared(f.position))[0]
       if(target){
         if(target.position.distanceTo(f.position)<1.05){
           this.chase=9
           a.say(10,'You’re it!')
+          f.perform('flare')
+          if(!target.speech.text)target.speech.say(['On my lunch break?','Logging this as overtime.','Tag me by algae mail.'],{delay:1.2})
+          a.exchange(10,{shrimp:target.seed})
           a.reward(10,14)
           a.release(10)
         }else a.go(10,target.position,2.45,0,'Chasing a shrimp')

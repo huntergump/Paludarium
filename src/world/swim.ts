@@ -1,3 +1,4 @@
+import { panels } from './campus.ts'
 import type { Outfall } from './outfall.ts'
 import { Box3, CatmullRomCurve3, Line3, Vector3 } from 'three'
 import { bed, bounds, burrow, type Habitat, type Limb, type XYZ } from './habitat.ts'
@@ -16,6 +17,7 @@ export class SwimSpace {
   readonly outfall?:Outfall
   constructor(layout:Habitat,extra:Limb[]=[],outfall?:Outfall){
     this.outfall=outfall
+    for(const panel of panels)this.insert(panel)
     if(outfall)extra=extra.concat(outfall.wall)
     // Keep through traffic off the toy car. Octa switches from swimming
     // to a deliberate descent through the open roof at her doorstep.

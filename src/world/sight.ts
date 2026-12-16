@@ -1,4 +1,5 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three'
+import { panels } from './campus.ts'
 import { bed, type Habitat } from './habitat.ts'
 import { MeshData } from './mesh.ts'
 import { boulder, timber } from './terrain.ts'
@@ -62,6 +63,15 @@ export class Sight {
     if(distance<.001)return false
     this.ray.set(from,dir.divideScalar(distance))
     this.ray.far=distance
+    // Opaque wreckage screens hiding fish. Bars and clear glass allow a
+    // glimpse through to the other side.
+    if(Math.min(from.y,to.y)<0){
+      for(const {name,box} of panels){
+        if(name==='Cage'||name==='Principal’s jar'||box.distanceToPoint(from)>distance)continue
+        const hit=this.ray.ray.intersectBox(box,dir)
+        if(hit && from.distanceToSquared(hit)<distance*distance)return true
+      }
+    }
     for(const solid of this.solids){
       const box=solid.geometry.boundingBox!
       if(box.distanceToPoint(from)>distance || !this.ray.ray.intersectsBox(box))continue

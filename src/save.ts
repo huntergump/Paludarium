@@ -109,7 +109,8 @@ export type Visitor=z.infer<typeof visitor>
 const swimmer=z.int().check(z.gte(0),z.lt(fishTypes.length))
 const student=z.int().check(z.gte(0),z.lt(24))
 const eventFact=z.union([
-  z.tuple([z.literal('school'),swimmer,z.enum(['tag','found','search','return','sent','repair','exhibit','staff','answer','drill','assigned','trial','ride','flight','whisper','lift']),swimmer]),
+  z.tuple([z.literal('classmate'),student,z.union([z.enum(['Riff','gus','vlad','carmilla']),z.strictObject({hermit:designer}),z.strictObject({shrimp:count})])]),
+  z.tuple([z.literal('school'),swimmer,z.enum(['tag','found','search','return','sent','repair','exhibit','staff','answer','drill','assigned','trial','ride','flight','whisper','lift','wrongJar','recital','replay','relay','dance','debate','solitude','exhibitFind','scrimmage','labDive','extra','forecast','survey','rumour']),swimmer]),
   z.tuple([z.enum(['gus','gandalf','vlad','carmilla','hat','jar','gusFly','gandalfFly','stash',
     'vladTag','carmillaTag','search','crumbs','found','lost','flip','help','signal','static','ice','lava',
     'prod','sulk','leaf','breakdown','assist','clue','strike'])]),
@@ -263,6 +264,8 @@ export const snapshot=z.strictObject({
     roster:z.array(student).check(z.length(24),z.refine(a=>new Set(a).size===24)),
     scores:z.array(z.tuple([range(0,100),range(0,100),count])).check(z.length(fishTypes.length)),
     visitor:z.nullable(student),exhibit:z.nullable(z.tuple([positive,z.int().check(z.gte(0),z.lte(2)),count])),
+    nextVisit:z.optional(positive),fed:z.optional(z.int().check(z.gte(0),z.lt(1<<24))),
+    speakers:z.optional(z.array(z.tuple([z.int().check(z.gte(-1),z.lt(24)),range(0,45),z.int().check(z.gte(-1),z.lt(24))])).check(z.length(3))),
     presented:count,trial:z.int().check(z.gte(0),z.lte(2)),flights:count,
     lab:z.optional(z.tuple([student,range(0,6),range(0,2),z.union([z.literal(0),z.literal(1)]),range(.2,.5),range(.2,.5)])),
     lessons:z.array(z.tuple([range(0,45),count,z.int().check(z.gte(-1),z.lt(24))])).check(z.length(3)),

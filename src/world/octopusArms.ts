@@ -139,7 +139,7 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
           const arc=sin(Math.PI*u)
           point.lerpVectors(arm[0],tip,u)
           const high=tip.y>.45
-          point.y+=arc*(high?.01:rake?.14:.44)+.11*Math.sin(u*tau)*(1-reach)
+          point.y+=arc*(o.act==='office'?.68:high?.01:rake?.14:.44)+.11*Math.sin(u*tau)*(1-reach)
           if(holding)point.y-=arc*(1-o.reach)*.83
           point.addScaledVector(elbow,arc*sign*((high?.79:rake?.35:.42)+.16*Math.sin(t*8-u*5)*(1-reach)))
           p.lerp(point,reach)

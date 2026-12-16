@@ -138,6 +138,14 @@ function paint(uniforms:Uniforms,opacity:{value:number},glass=false){
   })
 }
 
+export function openJar(u:Uniforms){
+  const group=new Group(),{frame,glass}=vessel(),opacity={value:1}
+  const wall=new Mesh(glass.build(),paint(u,opacity,true))
+  wall.renderOrder=1
+  group.add(new Mesh(frame.build(),paint(u,opacity)),wall)
+  return group
+}
+
 export function jarModel(parent:Group,o:Octopus,uniforms:Uniforms){
   const group=new Group(),opacity={value:1}
   const solid=paint(uniforms,opacity)

@@ -25,10 +25,10 @@ const register = [
   ['Plumb','Hockeystick pencilfish',7.2,'Surface','The conscientious surveyor','measure',1.36,3.9,0.11,19,'Holds a steep nose-up angle to measure the world above the water.'],
   ['Docket','Elephantnose fish',8.4,'Bed','The amateur detective','probe',1.19,3.2,0.09,5,'Sweeps the sand with a flexible chin, then reverses along a promising trail.'],
   ['Aster','Celestial pearl danio',5.8,'Midwater','The pattern hunter','zigzag',1.84,5.35,0.138,27,'Traces little zigzags between imaginary constellations in the water.'],
-  ['Ms. Marigold','Pearl gourami',10.8,'Far left','History · the incurable optimist','lecture',0.72,1.92,0.095,-48,'Keeps a gentle orbit around the west lectern. Greets passers-by with a dip of the head.'],
-  ['Mr. Standish','Clouded archerfish',12,'Middle','Science · the permanent substitute','aim',0.83,2.12,0.117,2,'Leaves the lab for a careful upward sighting, then coasts back to the equipment.'],
+  ['Ms. Marigold','Pearl gourami',10.8,'Far left','History · the incurable optimist','lecture',0.72,1.92,0.095,-48,'Keeps a gentle orbit inside the old plane. Greets passers-by with a dip of the head.'],
+  ['Mr. Standish','Clouded archerfish',12,'West lab','Science · the permanent substitute','aim',0.83,2.12,0.117,-20,'Leaves the lab for a careful upward sighting, then coasts back to the equipment.'],
   ['Coach Pike','Freshwater angelfish',10.2,'Far right','Survival · the exhausted drill coach','drill',0.82,2.25,0.093,46,'Inspects the eastern grounds in precise passes punctuated by sharp about-turns.'],
-  ['Principal Stillwater','Female betta',6,'Office and patrol','The feared, quietly fair principal','inspect',1.44,2.87,0.125,-20,'Glides past the office, stops for a long look, then doubles back when least expected.'],
+  ['Principal Stillwater','Female betta',6,'Office and patrol','The feared, quietly fair principal','inspect',1.44,2.87,0.125,-24.72,'Glides past the office, stops for a long look, then doubles back when least expected.'],
 ] as const
 
 export const fishTypes=register.map(([name,species,cm,zone,role,style,pace,frequency,bend,home,habit],index)=>({
