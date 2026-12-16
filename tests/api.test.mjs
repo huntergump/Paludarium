@@ -150,6 +150,10 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
       crickets:Array.from({length:6},(_,i)=>({id:i+1,site:{edge:1,t:.5},plant:3,
         alertness:94,returnDay:i===3?5:0,hunger:24,meals:2}))}
     const events=Array.from({length:100},(_,i)=>[i<40?2:3,i,['headStart',i+1]])
+    events[92]=[3,92,['runway',7,94]]
+    events[93]=[3,93,['loss',{shrimp:35},'octa',null]]
+    events[94]=[3,94,['promotion',{dragonfly:9},'vlad',2]]
+    events[95]=[3,95,['interview',3,{shrimp:17}]]
     events[96]=[3,96,['salad',{dragonfly:55}]]
     events[97]=[3,100,['boop',true]]
     events[98]=[3,100,['shell',2,19]]
@@ -158,6 +162,8 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     const full={...restored,fashion,journal,garden}
     for(const bad of [[...events,events[0]],[[0,0,['found']]],[[3,1440,['vladTag']]],
       [[3,2,['shell',5,9]]],[[3,2,['headStart',0]]],[[3,2,['rumour','A'.repeat(91)]]],
+      [[3,2,['runway',32,98]]],[[3,2,['promotion',{dragonfly:9},'vlad',4]]],
+      [[3,2,['hire',{cricket:4},'vlad','recon']]],[[3,2,['rivalry',0,0]]],
       [[3,2,['result',5,4,false]]],[[3,2,['invented']]],[[3,2,['part',12]]]]){
       assert.equal((await put(cookie,6,{...full,journal:{...journal,events:bad}})).status,400)
     }

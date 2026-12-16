@@ -51,7 +51,7 @@ import { Drain } from './world/drain'
 import { refuges } from './world/refuges'
 import { drainModel } from './world/drainModel'
 import { drainView } from './drainView'
-import { Journal } from './world/journal'
+import { Journal, lastFlyId } from './world/journal'
 import { gatherings } from './world/gatherings'
 import { journalView } from './journalView'
 import { activityLog } from './activity'
@@ -114,7 +114,7 @@ async function start() {
   }
   const space=new SwimSpace(layout,[...banks.roots,pipe])
   const shore=new Shore(layout,space,surfaces)
-  const population=new FlyPopulation(layout,surfaces,Math.random,shore.banks)
+  const population=new FlyPopulation(layout,surfaces,Math.random,shore.banks,lastFlyId(session?.state?.journal?.events))
   const insects=flyModel(population.flies,uniforms)
   const bake = sunlight(land,uniforms,renderer)
   const reflect = reflections(renderer,land,uniforms)
@@ -321,7 +321,7 @@ async function start() {
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
   },new AmbientDirector(gandalf,fashion,family))
-  family.report=(...fact)=>journal.log(clock.minutes,fact)
+  journal.connect(family,clock)
   activityLog(family,ui,view.followEvent)
   const seek=hideAndSeek(octa,ui,view)
   const placement=jarPlacement(octa,ui,view.camera,canvas)

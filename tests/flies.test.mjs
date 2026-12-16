@@ -10,6 +10,7 @@ import { SwimSpace } from '../src/world/swim.ts'
 import { garden } from '../src/world/plants.ts'
 import { hardscape } from '../src/world/terrain.ts'
 import { FlightSurfaces } from '../src/world/perches.ts'
+import { lastFlyId } from '../src/world/journal.ts'
 import { FlyPopulation } from '../src/world/flies.ts'
 import { flyModel } from '../src/world/flyModel.ts'
 import { ListenerView } from '../src/world/acoustics.ts'
@@ -502,7 +503,8 @@ test('the softer meal grumble waits for the swallow to finish',()=>{
 
 test('a miss gives only the escaping fly a delayed reply, then both lines expire',()=>{
   const {frog,pop,fly}=ambush()
-  const events=[]
+  const events=[],history=[]
+  frog.report=(...fact)=>history.push([1,50,fact])
   for(let i=0;i<155;i++){
     fly.speech.update(.05)
     frog.update(.05,1,false)
@@ -513,6 +515,9 @@ test('a miss gives only the escaping fly a delayed reply, then both lines expire
     assert.ok(pop.flies.slice(1).every(f=>!f.speech.text))
   }
   assert.deepEqual(events,['Uggh...','Fast food!'])
+  assert.deepEqual(history,[[1,50,['dodge',fly.id,'gus']]])
+  const fresh=new FlyPopulation(layout,surfaces,randomSource(364),shore.banks,lastFlyId(history))
+  assert.ok(fresh.flies.every(f=>f.id>fly.id))
   assert.ok(!frog.speech.text && !fly.speech.text)
   assert.ok(fly.alive)
 })

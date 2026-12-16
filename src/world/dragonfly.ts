@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import type { Report, Snapshot } from '../save.ts'
-import { Speech } from './speech.ts'
+import { Speech, type Line } from './speech.ts'
 import { banks } from './gatherings.ts'
 import type { ShellGame, Sergeant } from './shellGame.ts'
 import type { Sight } from './sight.ts'
@@ -23,6 +23,8 @@ const greetings=[
   ['Excellent timing.','Down to the second.'],
   ['Sharp eyes, colleague.','Good perch. Great view.'],
   ['You saw nothing.','Off the record.'],
+  ['Clean sweep.','Billable hours.'],
+  ['Same airspace tomorrow?','Already booked.'],
 ]
 
 export class Dragonfly {
@@ -59,7 +61,7 @@ export class Dragonfly {
   get status(){return this.perch?'Holding position':orders[this.order]}
   get risk(){return this.team<0?1-this.fear/100:.39+.004*this.loyalty+.065*this.level}
   get vision(){return 6.2+this.level*1.25}
-  say(text:string,important=false,delay=0){this.speech.say(text,{duration:1.8,important,delay,tone:'reply'})}
+  say(text:Line,important=false,delay=0){this.speech.say(text,{duration:1.8,important,delay,tone:'reply'})}
   snapshot():Row{
     const {seed,team,role,tasks,meals,rescues,hunger,fear,loyalty,position:p}=this
     return {seed,team,role,tasks,meals,rescues,hunger,fear,loyalty,cool:this.cool,spot:[p.x,p.y,p.z],intel:{...this.intel}}
@@ -134,19 +136,25 @@ export class AirCrew {
     if(!role)return
     d.team=team;d.role=role;d.loyalty=14
     d.wait=1.2;d.path=[];d.order='patrol'
+    this.game.report('hire',{dragonfly:d.seed},this.game.pair[team].major,role)
     this.game.pair[team].say(d.name+', you’re hired.',0,true)
     d.say(role==='recon'?'Scope confirmed.':'Perimeter covered.',true,.72)
   }
   private award(d:Dragonfly,c:Sergeant,job:'rescue'|'report'|'swoop'){
     const before=d.level
     d.tasks++
-    if(job==='rescue')d.rescues++
+    if(job==='rescue'){
+      d.rescues++
+      this.game.report('extract',{dragonfly:d.seed},c.major)
+    }
+    if(d.level>before)this.game.report('promotion',{dragonfly:d.seed},c.major,d.level)
     d.loyalty=Math.min(100,d.loyalty+11)
     c.signal=1.2
     const milestone=d.level>before || job!=='report'
     if(milestone || d.tasks%3===0){
       c.say(d.level>before?d.rank+' '+d.name+'.':job==='rescue'?'First-rate extraction.':'Textbook work.',0,milestone)
-      const line=job==='swoop'?'One pass. Done.':job==='report'?briefs[(d.index+d.tasks)%briefs.length]:'Case closed.'
+      const line:Line=job==='swoop'?['One pass. Done.','On time. On target.','Airspace clear.']:
+        job==='report'?briefs[(d.index+d.tasks)%briefs.length]:['Case closed.','Package released.','No loose ends.']
       d.say(line,milestone,.74)
     }
     // A precise pass takes time to set up again. Leave a gap for a counter-raid.
@@ -197,7 +205,7 @@ export class AirCrew {
     }
     if(d.order==='report' || Object.keys(d.intel).length && d.patrol>11){
       if(!owner.underwater && this.visible(d,owner.position,2.7)){
-        this.game.brief(d.team,d.intel)
+        this.game.brief(d.team,d.intel,{dragonfly:d.seed})
         this.award(d,owner,'report')
         d.intel={}
       }else this.go(d,'report',above(owner.position,Math.max(1,1.1-owner.position.y)))
@@ -215,7 +223,7 @@ export class AirCrew {
        foe.away && !foe.dive && !foe.underwater && !foe.hiding &&
        foe.job!=='retreat' && this.visible(d,tip,d.vision*(.58+.23*d.risk)*(d.order==='swoop'?1:foe.detectionScale))){
       if(d.order==='swoop' && this.visible(d,tip,.27)){
-        if(this.game.defend(d.team,true))this.award(d,c,'swoop')
+        if(this.game.defend(d.team,true,{dragonfly:d.seed}))this.award(d,c,'swoop')
       }else this.go(d,'swoop',tip)
       return
     }
@@ -240,6 +248,7 @@ export class AirCrew {
       const foe=this.game.pair[1-d.team]
       if(!foe.underwater && !foe.dive && !foe.detained && d.order!=='swoop' && this.visible(d,foe.position,.44)){
         if(this.random()>.42+.12*d.level){
+          this.game.report('loss',{dragonfly:d.seed},foe.major,this.game.pair[d.team].major)
           d.alive=false
           foe.meals++
           foe.say('Grounded.',0,true)

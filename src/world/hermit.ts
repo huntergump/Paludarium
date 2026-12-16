@@ -93,7 +93,7 @@ export class Hermit extends Walker {
     const behind=this.lead>=0 && !matches(shell,this.lead)
     this.adjust(yes?13:behind?-14:-6)
     this.last=who.name+' · '+line
-    this.speech.say(intros[this.index],{duration:1.55})
+    this.speech.say([intros[this.index],'Too much shimmer?','Your verdict?'],{duration:1.55})
     who.speech?.say(line,{tone:'reply',delay:.72,duration:2})
     this.social=8
     this.wait=Math.max(this.wait,2.55)
@@ -105,15 +105,17 @@ export class Hermit extends Walker {
   strut(other:Hermit,covet:boolean){
     this.partner=other.position
     other.partner=this.position
+    const line=this.speech.choose(covet?[digs[this.index],'Bold choice. Very brave.','May I suggest a change?']:
+      [boasts[this.index],'Custom spiral.','No autographs today.'])
     if(covet){
       this.wants=other.shell
       other.adjust(-17)
       other.think=0
-      other.last=this.name+' · '+digs[this.index]
+      other.last=this.name+' · '+line
       this.last='Hoping '+other.name+' changes shells'
     }
-    this.speech.say(covet?digs[this.index]:boasts[this.index],{duration:2})
-    other.speech.say(replies[other.index],{delay:.85,tone:'reply',duration:1.9})
+    this.speech.say(line,{duration:2})
+    other.speech.say([replies[other.index],'You keep staring.','Already sold out.'],{delay:.85,tone:'reply',duration:1.9})
     this.flourish=other.flourish=2.5
     this.wait=Math.max(this.wait,2.75)
     other.wait=Math.max(other.wait,2.75)

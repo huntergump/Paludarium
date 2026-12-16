@@ -1,5 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
-import type { Snapshot } from '../save.ts'
+import type { Reporter, Snapshot } from '../save.ts'
 import type { Bullfrog } from './bullfrog.ts'
 import type { Chameleon } from './chameleon.ts'
 import type { Shrimp } from './shrimp.ts'
@@ -7,7 +7,7 @@ import { bed, fall } from './habitat.ts'
 import { Hunger } from './hunger.ts'
 import type { pebbles } from './pebbles.ts'
 import { den, doorstep, facing, nursery, type Mussels, type Reef, type Step, type Trip } from './reef.ts'
-import { Speech } from './speech.ts'
+import { Speech, type Line } from './speech.ts'
 import { frogScale } from './shore.ts'
 import { FoodJar } from './foodJar.ts'
 import { clearOfJar, JarHunt, planJar, type JarSite } from './jarHunt.ts'
@@ -46,6 +46,7 @@ export function noticed(gus:Bullfrog,p:Vector3,reef:Reef){
 }
 
 export class Octopus {
+  report:Reporter=()=>{}
   readonly position=nursery.clone()
   readonly velocity=new Vector3()
   readonly hunger=new Hunger(465,34)
@@ -213,7 +214,7 @@ export class Octopus {
     this.fun=Math.min(100,this.fun+amount)
     this.gleeful=this.time+4
   }
-  private quip(line:string,delay=0,important=false){
+  private quip(line:Line,delay=0,important=false){
     this.speech.say(line,{tone:'reply',delay,duration:1.7,important})
   }
   waveBack(){
@@ -316,7 +317,7 @@ export class Octopus {
     if(hunt.found){
       this.jar!.spot()
       this.hunt=undefined
-      this.quip('Found it!',0,true)
+      this.quip(['Found it!','Aha! Now the lid…','My compliments to the chef.'],0,true)
     }else if(hunt.looking && !this.speech.text)this.quip('Hmm...')
   }
 
@@ -344,11 +345,12 @@ export class Octopus {
     this.wait=7
     this.age=0
     if(found===null)return
+    this.report('seek',found)
     this.games++
     if(!found)this.wins++
     this.enjoy(found?18:26)
     this.waveUntil=this.time+2.1
-    this.quip(found?'Busted!':'Ta-da!',0,true)
+    this.quip(found?['Busted!','It was the eyes, huh?','One arm too many.']:['Ta-da!','Who, this rock?','Eight arms. Zero clues.'],0,true)
   }
 
   private go(act:Act,path:Vector3[],walk:Step[]=[]){
@@ -676,11 +678,12 @@ export class Octopus {
       // just because he saw Octa swimming past on some other errand.
       this.suspicion=this.time>=this.distraction && g.seesOcta()?this.suspicion+dt:0
       if(this.suspicion>.19){
+        this.report('foiled','gandalf',this.streak)
         this.streak=0
         this.spotted++
         this.embarrassed=this.time+5
-        g.speech.say('Behind me?')
-        this.quip('How?!',.35)
+        g.speech.say(['Behind me?','I have two eyes…','Oh. Sneaky.'])
+        this.quip(['How?!','Those eyes!','Blink once, please.'],.35)
         this.scoot()
       }
       return
@@ -697,10 +700,11 @@ export class Octopus {
     else this.suspicion=0
     if(this.suspicion>.26){
       this.embarrassed=this.time+5
+      this.report('foiled','gus',this.streak)
       this.streak=0
       this.spotted++
-      gus.speech.say('Ahem.')
-      this.quip('Who, me?',.44)
+      gus.speech.say(['Ahem.','I see that arm.','Try next Tuesday.'])
+      this.quip(['Who, me?','Just dusting!','This arm has alibis.'],.44)
       this.scoot()
     }
   }
@@ -718,11 +722,12 @@ export class Octopus {
       this.pokes++
       this.best=Math.max(this.best,++this.streak)
       this.enjoy(36)
-      this.quip('Boop!',.12)
+      this.quip(['Boop!','Signed, arm seven.','Special delivery!','Gotcha.'],.12)
     }else if(this.act==='bat'){
       const dir=facing(this.random()*Math.PI*2)
       if(this.stones.push(this.stone,dir,3.1)){
         this.throws++
+        this.report('strike')
         this.enjoy(15)
         this.quip('Strike!')
       }
@@ -753,7 +758,7 @@ export class Octopus {
         if(this.act==='snack' && this.carrying){
           this.hunger.feed(39)
           this.meals++
-          this.quip('Shuck!')
+          this.quip(['Shuck!','Shell service!','Compliments to the clam.'])
           for(const x of this.position.x<0?[-15,12.4]:[12.4,-15]){
             const dump=new Vector3(x,-4.75,5.73+this.random()*.93)
             const floor=dump.clone().setY(bed(x,dump.z)+.1)

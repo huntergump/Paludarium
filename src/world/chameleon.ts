@@ -1,5 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
-import type { Snapshot } from '../save.ts'
+import type { Reporter, Snapshot } from '../save.ts'
 import { Grip } from './bough.ts'
 import { Climber, perches, refuge, type Foothold, type LandMap } from './land.ts'
 import type { Bullfrog } from './bullfrog.ts'
@@ -7,7 +7,7 @@ import type { Fly, FlyPopulation } from './flies.ts'
 import { Hunger } from './hunger.ts'
 import { V } from './mesh.ts'
 import type { Octopus } from './octopus.ts'
-import { Speech } from './speech.ts'
+import { Speech, type Line } from './speech.ts'
 
 const {clamp,smoothstep:smooth,damp,lerp}=MathUtils
 const up=V(0,1,0),back=V(0,0,1),forward=V(1,0,0)
@@ -18,6 +18,7 @@ const hungry=55
 type Save=NonNullable<Snapshot['gandalf']>
 
 export class Chameleon {
+  report:Reporter=()=>{}
   readonly branch:Climber
   readonly hunger=new Hunger(720,33)
   readonly speech=new Speech()
@@ -179,11 +180,11 @@ export class Chameleon {
     this.gus.rivalScore=0
   }
 
-  private say(text:string,delay=0,important=false){
+  private say(text:Line,delay=0,important=false){
     this.speech.say(text,{tone:'reply',duration:1.7,delay,important})
   }
   private relief(amount:number){this.embarrassment=Math.max(0,this.embarrassment-amount)}
-  private blushFor(amount:number,line:string){
+  private blushFor(amount:number,line:Line){
     if(this.leaf)return
     this.embarrassment=Math.min(100,this.embarrassment+amount)
     this.blushUntil=this.time+2.45
@@ -195,7 +196,8 @@ export class Chameleon {
         this.prey=undefined
         this.strike=Infinity
       }
-      this.say('Just a leaf.')
+      this.report('leaf')
+      this.say(['Just a leaf.','Nothing but foliage.','Leaves can blush.'])
       if(this.challenge>=0)this.finish(false)
     }
   }
@@ -222,6 +224,7 @@ export class Chameleon {
     return true
   }
   private finish(success:boolean){
+    this.report('crossing',success)
     this.attempts++
     this.challenge=-1
     this.frozen=false
@@ -232,7 +235,7 @@ export class Chameleon {
       this.clears++
       this.relief(22)
       this.outcome='Made it unseen!'
-      this.say('Still a twig.',0,true)
+      this.say(['Still a twig.','Nobody saw? Oh, good.','Quiet feet worked.'],0,true)
     }else this.outcome='Spotted on the way'
   }
   cancel(){
@@ -304,11 +307,12 @@ export class Chameleon {
       this.attention[i]=Math.max(0,this.attention[i]+step*(intensity>.35?intensity-.26:-.93))
       if(this.attention[i]<.85)continue
       this.attention.fill(0)
+      if(this.unseen>=60)this.report('spotted',i?'octa':'gus',Math.floor(this.unseen))
       this.unseen=0
       this.milestone=30
       this.grace=this.time+16
       if(this.challenge>=0)this.finish(false)
-      this.blushFor(16,'You saw me?')
+      this.blushFor(16,['You saw me?','Was it the tail?','Oh. Hello.'])
       if(!this.feeding){
         this.branch.stop()
         this.nextWalk=this.time+6
@@ -562,11 +566,12 @@ export class Chameleon {
         this.blushUntil=this.time+1.27
         if(this.today===this.gus.today+1 && this.time-this.lastGloat>48 && !this.gus.speech.text){
           this.lastGloat=this.time
-          this.gus.speech.say('Not counting.',{delay:1.27,important:true})
+          this.gus.speech.say(['Not counting.','Lost track at one.','Pure coincidence.'],{delay:1.27,important:true})
         }
       }else{
-        this.blushFor(10,'Oh, crumbs.')
-        if(f.alive && !f.speech.text)f.speech.say('Missed!',{tone:'reply',delay:.84})
+        if(f.alive && f.id===this.preyId)this.report('dodge',f.id,'gandalf')
+        this.blushFor(10,['Oh, crumbs.','Too many eyes.','Wrong twig.'])
+        if(f.alive && !f.speech.text)f.speech.say(['Missed!','Still buzzing!','Close shave!'],{tone:'reply',delay:.84})
       }
     }
     this.tongue.copy(this.mouth).addScaledVector(d,this.extension)
@@ -598,7 +603,7 @@ export class Chameleon {
       this.restUntil=this.time+36
       this.nextRefuge=this.time+260
       this.nextWalk=this.time
-      this.speech.say('My little secret.',{delay:.8,important:true})
+      this.speech.say(['My little secret.','Just trying it on.','Ahem. Wizard business.'],{delay:.8,important:true})
     }
     const resting=home && this.time<this.restUntil && this.hunger.value<hungry
     this.hat=clamp(this.hat+dt*(resting?.84:-1.18),0,1)
@@ -608,7 +613,10 @@ export class Chameleon {
       this.relief(dt*4.3)
       if(!this.leaf){this.say('All clear?');this.grace=this.time+5}
     }else{
+      // Celebrate full minutes of a record run, not every frame at a new best.
       this.unseen+=dt
+      if(this.unseen>=this.milestone && this.milestone%60===0 && this.best<this.milestone)
+        this.report('unseen',this.milestone)
       this.best=Math.max(this.best,this.unseen)
       if(this.unseen>=this.milestone){
         this.milestone+=30
@@ -616,7 +624,7 @@ export class Chameleon {
       }
       if(this.time>=this.nextSlip && !this.hunting && !home){
         this.nextSlip=this.time+47+this.random()*53
-        if(!this.famished && this.time>=this.blushUntil)this.blushFor(7,'Ooops...')
+        if(!this.famished && this.time>=this.blushUntil)this.blushFor(7,['Ooops...','Wrong shade…','Did I just glow?'])
       }
       if(resting){
         this.relief(dt*1.45)

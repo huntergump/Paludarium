@@ -71,9 +71,75 @@ function witness(name:string):Subject[]{
   return hermit<0?[]:[{hermit}]
 }
 
+const rival=(major:'vlad'|'carmilla')=>major==='vlad'?'carmilla':'vlad'
+const ranks=['Recruit','Private','Sergeant','Officer']
+
 export function story(fact:EventFact,seed:number):Report{
-  const [kind,id,detail,rescued]=fact
+  const [kind,id,detail,extra]=fact
   switch(kind){
+    case 'prod':return ['gus','Gus takes a poke personally. So much for peace and quiet.','gus']
+    case 'sulk':return ['gus','Gus retreats into the mud. Visiting hours are over.','gus']
+    case 'dodge':return ['fly','Shore fly '+id+' dodges '+residents[detail]+' by a whisker.',{fly:id},detail]
+    case 'race':{
+      const score=id+'–'+detail
+      if(id===detail)return ['fly','Gus and Gandalf tie '+score+'. Neither was keeping score.','gus','gandalf']
+      return id>detail?['gus','Gus wins the fly race '+score+'. “What race?”','gus','gandalf']:
+        ['gandalf','Gandalf wins the fly race '+detail+'–'+id+'. A very quiet cheer.','gandalf','gus']
+    }
+    case 'unseen':return ['gandalf','Gandalf sets a personal best. '+id+' seconds without being spotted.','gandalf']
+    case 'leaf':return ['gandalf','Gandalf is mortified. He’ll be a leaf for a while.','gandalf']
+    case 'spotted':return ['gandalf',residents[id]+' spots Gandalf after '+detail+' seconds undercover.','gandalf',id]
+    case 'crossing':return ['gandalf',id?'Gandalf finishes the crossing unseen!':'Gandalf’s stealth challenge ends in a blush.','gandalf']
+    case 'strike':return ['octa','Octa sends a pebble bowling across the seabed. “Strike!”','octa']
+    case 'seek':return ['octa',id?'You found Octa! All eight arms surrender.':'Octa wins hide-and-seek. The rock takes a bow.','octa']
+    case 'foiled':return ['octa',residents[id]+' catches Octa sneaking up.'+(detail?' Poke streak ends at '+detail+'.':''),'octa',id]
+    case 'firstPoke':return ['shrimp',shrimpName(id)+' lands the first poke. Gus suspects a conspiracy.',{shrimp:id},'gus']
+    case 'deadline':return ['shrimp',shrimpName(id)+' missed Octa’s deadline. Back on the menu.',{shrimp:id},'octa']
+    case 'raids':{
+      if(id===detail)return ['crab','Vlad and Carmilla tie at '+id+' captures each. Both claim victory.','vlad','carmilla']
+      const winner=id>detail?'vlad':'carmilla'
+      return ['crab',residents[winner]+' wins today’s shell raids '+Math.max(id,detail)+'–'+Math.min(id,detail)+'.',winner,rival(winner)]
+    }
+    case 'trap':{
+      const other=rival(id),trap={leaf:'snap leaf',spark:'shock trap',cage:'cage'}[detail]
+      return ['crab',residents[other]+' springs '+residents[id]+'’s '+trap+'!',other,id]
+    }
+    case 'moveHQ':return ['crab',residents[id]+' moves HQ. No forwarding address.',id]
+    case 'hire':return ['shrimp' in id?'shrimp':'dragonfly',residents[detail]+' hires '+visitorName(id)+' for '+extra+'.',id,detail]
+    case 'promotion':return ['shrimp' in id?'shrimp':'dragonfly',residents[detail]+' promotes '+visitorName(id)+' to '+ranks[extra]+'.',id,detail]
+    case 'extract':return ['shrimp' in id?'shrimp':'dragonfly',visitorName(id)+' gets '+residents[detail]+' out of the cage!',id,detail]
+    case 'discovery':return ['shrimp' in id?'shrimp':'dragonfly',visitorName(id)+' brings '+residents[rival(detail)]+'’s HQ location back to '+residents[detail]+'.',id,detail]
+    case 'guard':return ['shrimp' in id?'shrimp':'dragonfly',visitorName(id)+' tags '+residents[rival(detail)]+' defending '+residents[detail]+'’s turf.',id,detail,rival(detail)]
+    case 'loss':return [detail==='octa'?'octa':'crab',residents[detail]+' makes a meal of '+visitorName(id)+'.'+
+      (extra?' '+residents[extra]+' salutes.':''),detail,id,...(extra?[extra]:[])]
+    case 'runway':{
+      const winners=designers.flatMap((_,i)=>id&(1<<i)?[{hermit:i}]:[])
+      const labels=winners.map(subjectLabel)
+      const group=labels.length===1?labels[0]:labels.slice(0,-1).join(', ')+' and '+labels.at(-1)
+      const line=group+(winners.length===1?' wins':' tie for')+' best dressed at '+detail+'% confidence.'
+      return ['shell',line,winners[0],...winners.slice(1)]
+    }
+    case 'critique':return ['shell',residents[detail]+(extra?' loves ':' has doubts about ')+designers[id]+'’s shell.'+
+      (extra?' Confidence up!':' Confidence takes a hit.'),{hermit:id},detail]
+    case 'rivalry':return ['shell',designers[id]+' snipes at '+designers[detail]+'’s shell. Secretly wants it.',{hermit:id},{hermit:detail}]
+    case 'lunch':return ['shell',designers[id]+' makes lunch of Snail '+detail+'. One more shell on the market.',{hermit:id},{snail:detail}]
+    case 'graze':return ['snail','Snail '+id+' finds a quiet algae patch at the edge.',{snail:id}]
+    case 'rustle':return ['pumpkin',cricketName(id)+' hears a rustle. Pumpkin appears to be inspecting a leaf.','pumpkin',{cricket:id}]
+    case 'newcomer':return ['cricket',cricketName(id)+' joins the chorus. Nobody’s explained the whispering.',{cricket:id}]
+    case 'interview':{
+      const name=typeof detail==='string'?detail:visitorName(detail)
+      const guests=typeof detail==='string'?witness(detail):[detail]
+      return ['cricket',cricketName(id)+' questions '+name+' about the disappearance.',{cricket:id},...guests]
+    }
+    case 'dad':return ['mouse',id+' calls Splint “Dad.” Splint starts counting turtles.',id,'Splint']
+    case 'peak':return ['baby','Milo sets a new high on '+trees[id]+' at '+(detail/10)+' cm!','Milo']
+    case 'breakdown':return ['radio','Ditto loses the signal. Science is cancelled.','Ditto']
+    case 'diversion':return ['baby','Leto distracts '+residents[id]+' to cover Octa’s approach.','Leto','octa',id]
+    case 'free':return ['baby','Leto springs '+residents[id]+' from the cage.','Leto',id]
+    case 'escort':return ['baby','Leto signs on as '+residents[id]+'’s escort.','Leto',id]
+    case 'assist':return ['radio','Leto lends Ditto a hand with the radio.','Leto','Ditto']
+    case 'clue':return ['cricket','Leto finds a tiny footprint for the cricket detectives.','Leto','crickets']
+    case 'audience':return ['baby','Riff has '+id+' listeners for “'+detail+'”','Riff']
     case 'gandalf':return ['gandalf','Gandalf took the fly lead. Quietly, he hopes.','gandalf']
     case 'gus':return ['fly','Gus pulled ahead in the race he “doesn’t care about.”','gus']
     case 'vlad':return ['crab','Vlad brought a shell home. “Textbook operation.”','vlad']
@@ -115,7 +181,7 @@ export function story(fact:EventFact,seed:number):Report{
     case 'lava':return ['radio','Ditto sounds the lava alarm. Get off the ground!','Ditto']
     case 'result':{
       const score=id+' of '+detail+' safe.'
-      return rescued?['radio',score+' Leto saved Splint!','Leto','Splint']:['radio',score+' False alarm again.','Ditto']
+      return extra?['radio',score+' Leto saved Splint!','Leto','Splint']:['radio',score+' False alarm again.','Ditto']
     }
   }
 }

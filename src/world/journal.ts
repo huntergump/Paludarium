@@ -1,9 +1,18 @@
-import { eventLimit, highlightLimit, type EventFact, type Highlight, type LogEntry, type Snapshot, type Visitor } from '../save.ts'
+import { eventLimit, highlightLimit, type EventFact, type Reporter, type Highlight, type LogEntry, type Snapshot, type Visitor } from '../save.ts'
 import type { Chameleon } from './chameleon.ts'
+import type { Drain } from './drain.ts'
 import type { Fashion } from './fashion.ts'
 
 type Save=NonNullable<Snapshot['journal']>
 export type Results=NonNullable<Save['last']>
+
+// Flies are regenerated on load. Never give a fresh fly an identity
+// still referenced by a saved escape.
+export function lastFlyId(events:readonly LogEntry[]=[]){
+  let id=0
+  for(const [,,fact] of events)if(fact[0]==='dodge')id=Math.max(id,fact[1])
+  return id
+}
 
 export function highlightFact([,kind,id]:Highlight,witness:string|Visitor=''):EventFact{
   switch(kind){
@@ -12,6 +21,14 @@ export function highlightFact([,kind,id]:Highlight,witness:string|Visitor=''):Ev
     case 'missing':case 'deal':case 'immune':return [kind,id]
     default:return [kind]
   }
+}
+
+// In habitat minutes. Player challenges, records and quest outcomes are
+// always reported, even if they happen back to back.
+const spacing:Partial<Record<EventFact[0],number>>={
+  prod:20,dodge:100,foiled:90,interview:210,graze:320,rivalry:180,
+  dad:160,audience:360,escort:180,breakdown:320,clue:240,assist:180,
+  lunch:270,part:120,climb:145,stash:155,rustle:360,critique:240,strike:300,
 }
 
 // Read the same scores that decide each competition. The shell war and
@@ -28,6 +45,8 @@ export class Journal {
   onEvent?:(entry:LogEntry)=>void
   private changes:number[]=[]
   private tags:number[]=[]
+  private sprung:number[]=[]
+  private moves:number[]=[]
   private meals=0
   private flies=0
   private buried=0
@@ -57,6 +76,14 @@ export class Journal {
       fashion.lagoon.octa.buriedToday=save.buried
     }
     this.observe()
+  }
+  // Connect after restore so that rebuilding a scene can't replay its news.
+  connect(family:Drain,clock:{readonly minutes:number}){
+    const {lagoon,garden}=this.fashion
+    const report:Reporter=(...fact)=>this.log(clock.minutes,fact)
+    family.report=this.gandalf.report=this.fashion.report=report
+    lagoon.octa.report=lagoon.octa.gus.report=lagoon.game.report=report
+    if(garden)garden.report=report
   }
   private captures():Save['start']{
     const [vlad,carmilla]=this.fashion.lagoon.game.pair
@@ -106,9 +133,17 @@ export class Journal {
       this.changes[h.index]=h.changes
     }
     for(let i=0;i<2;i++){
-      const tags=this.fashion.lagoon.game.pair[i].tags
-      if(minute!==undefined && tags>this.tags[i])this.log(minute,[i?'carmillaTag':'vladTag'])
-      this.tags[i]=tags
+      const {tags,sprung,moves,trapKind,tagger}=this.fashion.lagoon.game.pair[i]
+      const major=i?'carmilla':'vlad'
+      if(minute!==undefined){
+        if(moves>this.moves[i])this.log(minute,['moveHQ',major])
+        if(tags>this.tags[i]){
+          if(tagger)this.log(minute,['guard',tagger,major])
+          else if(sprung>this.sprung[i])this.log(minute,['trap',major,trapKind])
+          else this.log(minute,[i?'carmillaTag':'vladTag'])
+        }
+      }
+      this.tags[i]=tags;this.sprung[i]=sprung;this.moves[i]=moves
     }
     prev.vlad=v.captures;prev.carmilla=c.captures;prev.lead=lead
     prev.pokes=octa.pokes;prev.jar=jar;prev.alibi=alibi;prev.missing=missing?.id??0
@@ -124,6 +159,16 @@ export class Journal {
   }
   get history():readonly LogEntry[]{return this.events}
   log(minute:number,fact:EventFact){
+    // Limit repeated bits of local colour. A save/reload keeps the same
+    // cooldowns, without timers or another per-frame scan.
+    const gap=spacing[fact[0]]
+    if(gap){
+      for(let i=this.events.length-1;i>=0;i--){
+        const [day,at,previous]=this.events[i]
+        if((this.day-day)*1440+minute-at>=gap)break
+        if(previous[0]===fact[0])return
+      }
+    }
     const entry:LogEntry=[this.day,minute,fact]
     if(this.events.length===eventLimit)this.events.shift()
     this.events.push(entry)
@@ -148,6 +193,12 @@ export class Journal {
   newDay(day:number){
     if(day<=this.day)return
     this.last=this.today()
+    const {gus,gandalf,confidence,captures:[vlad,carmilla]}=this.last
+    if(gus || gandalf)this.log(1439,['race',gus,gandalf])
+    if(vlad || carmilla)this.log(1439,['raids',vlad,carmilla])
+    const top=Math.max(...confidence)
+    const winners=confidence.reduce((bits,score,i)=>score===top?bits|(1<<i):bits,0)
+    if(winners)this.log(1439,['runway',winners,top])
     this.day=day
     this.highlights=[]
     this.start=this.captures()

@@ -29,6 +29,7 @@ export class MudPrank {
     deal.state=won?'immune':'failed'
     deal.rest=0
     s.fear=won?0:100
+    if(!won)this.octa.report('deadline',s.seed)
     this.octa.settleDeal(s,won)
     s.say(won?'Permanent contract!':'I’m on the menu…',.62,true)
     s.path=[]
@@ -122,6 +123,7 @@ export class MudPrank {
         if(this.nav.space.clear(s.target,kick,this.nav.radius))s.origin.copy(kick)
         gus.disturb('shrimp')
         d.pokes++
+        if(d.pokes===1)this.octa.report('firstPoke',s.seed)
         s.say(d.pokes===1?'Boop!':d.pokes%2?'Nothing personal.':'Sorry, Gus.',.16)
         // Only the poke that actually trips the threshold buys immunity.
         // The deadline stops on that poke, then we wait for the real burial.

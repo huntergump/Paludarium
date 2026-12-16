@@ -10,6 +10,7 @@ import { ShellGame } from '../src/world/shellGame.ts'
 import { Lagoon } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
+import { Speech } from '../src/world/speech.ts'
 import { Journal } from '../src/world/journal.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
 import { Drain, porch } from '../src/world/drain.ts'
@@ -214,8 +215,77 @@ test('the creature filter includes both participants and ignores names in rumour
   assert.deepEqual(participants('salad',{dragonfly:15}),['pumpkin','dragonfly-15'])
   assert.deepEqual(participants('missing',15),['crickets','cricket-15'])
   assert.deepEqual(participants('shell',3,87),['hermit-3'])
+  assert.deepEqual(participants('trap','carmilla','spark'),['vlad','carmilla'])
+  assert.deepEqual(participants('guard',{dragonfly:46},'vlad'),['dragonfly-46','vlad','carmilla'])
+  assert.deepEqual(participants('loss',{shrimp:67},'octa','carmilla'),['octa','shrimp-67','carmilla'])
+  assert.deepEqual(participants('loss',{shrimp:16},'octa',null),['octa','shrimp-16'])
+  assert.deepEqual(participants('diversion','gus'),['Leto','octa','gus'])
+  assert.deepEqual(participants('dad','Riff'),['Riff','Splint'])
+  assert.deepEqual(participants('race',3,5),['gandalf','gus'])
+  assert.deepEqual(participants('raids',2,1),['vlad','carmilla'])
+  assert.deepEqual(participants('runway',21,90),['hermit-0','hermit-2','hermit-4'])
+  assert.deepEqual(participants('interview',7,{shrimp:16}),['cricket-7','shrimp-16'])
+  assert.deepEqual(participants('dodge',45,'gus'),['fly-45','gus'])
   assert.equal(subjectLabel({shrimp:2}),subjectLabel({shrimp:34}))
   assert.notEqual(subjectKey({shrimp:2}),subjectKey({shrimp:34}))
+})
+
+test('personal events use live outcomes and share one history across all participants',()=>{
+  const {d,f,g,save}=family()
+  const clock={minutes:50},book=d.book,{octa,game}=f.lagoon
+  const notices=[]
+  book.connect(d,clock)
+  book.onEvent=entry=>notices.push(entry)
+  octa.gus.disturb('tap')
+  g.embarrassment=99
+  g.blushFor(2,'Oh dear.')
+  octa.act='hide'
+  octa.reveal(null)
+  octa.act='hide'
+  octa.reveal(false)
+  const [v,c]=game.pair
+  const scout=f.lagoon.shrimp.find(s=>s.alive && s.team===-1)
+  f.lagoon.hire(scout,0)
+  v.known=-1
+  const visitor={shrimp:scout.seed}
+  game.brief(0,{base:c.base},visitor)
+  game.brief(0,{base:c.base},visitor)
+  f.lagoon.award(scout)
+  clock.minutes=70
+  v.trapKind='spark'
+  game.tag(v,c,true)
+  book.observe(70)
+  book.observe(70)
+  assert.deepEqual(notices.map(e=>e[2]),[
+    ['prod'],['leaf'],['seek',false],['hire',visitor,'vlad','recon'],
+    ['discovery',visitor,'vlad'],['promotion',visitor,'vlad',1],['trap','vlad','spark'],
+  ])
+  assert.deepEqual(notices.at(-1),[1,70,['trap','vlad','spark']])
+  assert.deepEqual(book.history,notices)
+  for(const [,,fact] of notices)assert.doesNotMatch(story(fact,f.seed)[1],/undefined|NaN/)
+  save()
+  const restored=new Journal(f,g,1,book.snapshot())
+  restored.observe(71)
+  assert.deepEqual(restored.history,notices)
+})
+
+test('bubble variants rotate by speaker and cue without changing timing or priority',()=>{
+  const a=new Speech(),b=new Speech(),cue=['Boop!','Signed, arm seven.','Gotcha.']
+  a.say(cue)
+  assert.equal(a.text,'Boop!')
+  a.say(['Unrelated','Reply'])
+  a.clear()
+  a.say([...cue],{delay:.5,tone:'startled',duration:2})
+  assert.equal(a.text,cue[1])
+  assert.ok(!a.visible && a.important)
+  a.update(.6)
+  assert.ok(a.show(true,1))
+  b.say(cue)
+  assert.equal(b.text,cue[0])
+  a.update(2)
+  assert.equal(a.visible,false)
+  assert.equal(a.choose(cue),cue[2])
+  assert.equal(a.choose(cue),cue[0])
 })
 
 test('each inspection opens history for the exact resident under the camera',()=>{

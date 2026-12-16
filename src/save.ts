@@ -97,24 +97,51 @@ const captures=z.tuple([count,count])
 // Store the facts used to draw each row, including the shell ID at the time
 // of a change. Rebuild captions and participant lists on read.
 const minute=z.int().check(z.gte(0),z.lt(1440))
-const visitor=z.union([
-  z.strictObject({cricket:positive}),z.strictObject({shrimp:count}),z.strictObject({dragonfly:count}),
-])
+const recruit=z.union([z.strictObject({shrimp:count}),z.strictObject({dragonfly:count})])
+export type Recruit=z.infer<typeof recruit>
+const visitor=z.union([z.strictObject({cricket:positive}),recruit])
+const major=z.enum(['vlad','carmilla'])
+const hunter=z.enum(['gus','gandalf'])
+const designer=z.int().check(z.gte(0),z.lt(designers.length))
+const treeIndex=z.int().check(z.gte(0),z.lt(trees.length))
 export type Visitor=z.infer<typeof visitor>
 const eventFact=z.union([
   z.tuple([z.enum(['gus','gandalf','vlad','carmilla','hat','jar','gusFly','gandalfFly','stash',
-    'vladTag','carmillaTag','search','crumbs','found','lost','flip','help','signal','static','ice','lava'])]),
+    'vladTag','carmillaTag','search','crumbs','found','lost','flip','help','signal','static','ice','lava',
+    'prod','sulk','leaf','breakdown','assist','clue','strike'])]),
+  z.tuple([z.enum(['seek','crossing']),z.boolean()]),
+  z.tuple([z.literal('dodge'),positive,hunter]),
+  z.tuple([z.literal('foiled'),hunter,count]),
+  z.tuple([z.literal('spotted'),z.enum(['gus','octa']),positive]),
+  z.tuple([z.enum(['race','raids']),count,count]),
+  z.tuple([z.literal('runway'),z.int().check(z.gte(1),z.lt(1<<designers.length)),z.int().check(z.gte(0),z.lte(100))]),
+  z.tuple([z.literal('trap'),major,z.enum(['leaf','spark','cage'])]),
+  z.tuple([z.enum(['moveHQ','escort','free']),major]),
+  z.tuple([z.literal('hire'),recruit,major,z.enum(['recon','defence'])]),
+  z.tuple([z.literal('promotion'),recruit,major,z.int().check(z.gte(1),z.lte(3))]),
+  z.tuple([z.enum(['extract','guard','discovery']),recruit,major]),
+  z.tuple([z.literal('loss'),recruit,z.enum(['vlad','carmilla','octa']),z.nullable(major)]),
+  z.tuple([z.literal('critique'),designer,z.enum(['gus','gandalf','octa']),z.boolean()]),
+  z.tuple([z.literal('rivalry'),designer,designer]).check(z.refine(([,a,b])=>a!==b)),
+  z.tuple([z.literal('lunch'),designer,positive]),
+  z.tuple([z.literal('interview'),positive,z.union([z.string().check(z.maxLength(36)),visitor])]),
+  z.tuple([z.enum(['newcomer','graze','rustle','unseen']),positive]),
+  z.tuple([z.literal('dad'),z.enum(['Milo','Ditto','Leto','Riff'])]),
+  z.tuple([z.literal('diversion'),hunter]),
+  z.tuple([z.literal('peak'),treeIndex,positive]),
   z.tuple([z.literal('boop'),z.boolean()]),
-  z.tuple([z.enum(['deal','immune']),count]),
+  z.tuple([z.enum(['deal','immune','deadline','firstPoke']),count]),
   z.tuple([z.enum(['missing','warning','headStart','snailWin']),positive]),
   z.tuple([z.literal('salad'),z.union([z.string().check(z.maxLength(36)),visitor])]),
+  z.tuple([z.literal('audience'),positive,z.string().check(z.maxLength(90))]),
   z.tuple([z.literal('rumour'),z.string().check(z.maxLength(90))]),
-  z.tuple([z.enum(['climb','splash','fall']),z.int().check(z.gte(0),z.lt(trees.length))]),
+  z.tuple([z.enum(['climb','splash','fall']),treeIndex]),
   z.tuple([z.literal('part'),z.int().check(z.gte(0),z.lt(parts.length))]),
-  z.tuple([z.literal('shell'),z.int().check(z.gte(0),z.lt(designers.length)),positive]),
+  z.tuple([z.literal('shell'),designer,positive]),
   z.tuple([z.literal('result'),count,count,z.boolean()]).check(z.refine(([,won,total])=>won<=total)),
 ])
 export type EventFact=z.infer<typeof eventFact>
+export type Reporter=(...fact:EventFact)=>void
 export const eventLimit=100
 const logEntry=z.tuple([positive,minute,eventFact])
 export type LogEntry=z.infer<typeof logEntry>

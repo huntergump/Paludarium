@@ -67,7 +67,7 @@ function run(seed){
   const comment=sidelines(game,sight,gus,g)
   const p=garden.pumpkin
   const drain=new Drain(fashion,g,book,1,randomSource(seed+452))
-  drain.report=(...fact)=>book.log(clock.minutes,fact)
+  book.connect(drain,clock)
   const review=ambientReview(g,fashion,drain)
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
@@ -82,6 +82,8 @@ function run(seed){
   let last=records(),sinceCapture=0,captures=0
   for(let cycle=1;cycle<=days;cycle++){
     const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
+    const eventCounts={}
+    book.onEvent=([,,[kind]])=>{eventCounts[kind]=(eventCounts[kind]??0)+1}
     const start=drain.crew.map(c=>c.total)
     const count=(key,x=1)=>totals[key]=(totals[key]??0)+Number(x)
     let biggestGap=0,maxCage=0,peakBubbles=0,waterTags=0,airTags=0,frogAttempts=0,climberAttempts=0
@@ -177,7 +179,7 @@ function run(seed){
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
-      events:book.history.length,meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
+      events:book.history.length,eventCounts,meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
       meanSpeech:+(totals.talk/n).toFixed(2),quiet:+(totals.important/n).toFixed(2),peakBubbles,...percentages}))
   }
 }

@@ -1,5 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
-import type { Snapshot, Visitor } from '../save.ts'
+import type { Reporter, Snapshot, Visitor } from '../save.ts'
 import type { CrabPaths, Leg, Station } from './crabPaths.ts'
 import type { Fashion } from './fashion.ts'
 import type { Chameleon } from './chameleon.ts'
@@ -168,11 +168,12 @@ export class Pumpkin extends Walker {
   get inside(){return this.mode==='home'}
   get sneaking(){return ['prowl','stalk','pounce','retreat'].includes(this.mode)}
   get status(){return this.bluff?'Checking the produce':actions[this.mode]}
-  tap(){this.speech.say(this.sneaking?'Sleepwalking.':'Strictly vegetarian.',{important:true})}
+  tap(){this.speech.say(this.sneaking?['Sleepwalking.','Late salad run.','Checking the kale.']:['Strictly vegetarian.','Ask anyone. Greens.','Eight legs. One salad.'],{important:true})}
 }
 
 type Neighbour={name:string,position:Vector3,speech:Speech}
 export class NightGarden {
+  report:Reporter=()=>{}
   readonly pumpkin:Pumpkin
   readonly crickets:Cricket[]
   readonly plots:Vector3[]
@@ -270,6 +271,13 @@ export class NightGarden {
     for(const c of this.crickets)if(c.alive && !c.hidden)a.push(c)
     return a
   }
+  private visitor(who:Neighbour):Visitor|undefined{
+    if(who instanceof Cricket)return {cricket:who.id}
+    const shrimp=this.fashion.lagoon.shrimp.find(s=>s===who)
+    if(shrimp)return {shrimp:shrimp.seed}
+    const wing=this.fashion.air?.members.find(d=>d===who)
+    if(wing)return {dragonfly:wing.seed}
+  }
   private sees(a:Vector3,b:Vector3,range:number){
     return a.distanceToSquared(b)<range**2 && !this.sight.blocked(a,b)
   }
@@ -321,10 +329,7 @@ export class NightGarden {
     p.alibi=this.day
     p.witness=witness.name
     // Capture the identity now, before this visitor's slot can be reused.
-    const shrimp=this.fashion.lagoon.shrimp.find(s=>s===witness)
-    const wing=this.fashion.air?.members.find(d=>d===witness)
-    p.visitor=witness instanceof Cricket?{cricket:witness.id}:shrimp?{shrimp:shrimp.seed}:
-      wing?{dragonfly:wing.seed}:undefined
+    p.visitor=this.visitor(witness)
     this.bites[p.choice]=66
     this.change('chew')
     p.speech.say(['Only greens. Always.','See? A vegetarian.','Salad. As usual.'][this.day%3],{important:true,duration:2.35})
@@ -357,11 +362,12 @@ export class NightGarden {
     this.story=0
     this.gossip=1.4
     this.back()
-    p.speech.say('Must have been the wind.',{tone:'quiet',important:true,delay:.45})
+    p.speech.say(['Must have been the wind.','Quiet night.','That leaf was crunchy.'],{tone:'quiet',important:true,delay:.45})
   }
   private pretend(c:Cricket){
     const p=this.pumpkin
     if(p.bluff || !c.alive || c.hidden)return
+    this.report('rustle',c.id)
     this.rustleNight=p.night
     p.speed=0
     p.bluff=2.8
@@ -369,7 +375,7 @@ export class NightGarden {
       {important:true,duration:2.2})
     c.alertness=Math.min(100,c.alertness+9)
     c.wait=Math.min(c.wait,3)
-    if(!c.speech.text)c.speech.say('Did that leaf move?',{delay:1.18,tone:'reply'})
+    if(!c.speech.text)c.speech.say(['Did that leaf move?','That fern has feet.','You heard that, right?'],{delay:1.18,tone:'reply'})
     this.gossip=Math.min(5,this.gossip)
   }
   private hunt(){
@@ -430,7 +436,7 @@ export class NightGarden {
         p.tour=this.day
         p.witness=''
         this.change('cross',farEnd)
-        p.speech.say('Off to the market.',{important:true})
+        p.speech.say(['Off to the market.','Where’s the freshest leaf?','Lunch needs an audience.'],{important:true})
       }
     }else if(p.mode==='cross' && !p.walking)this.lunch()
     else if(p.mode==='chew' && p.time>5)this.back()
@@ -464,7 +470,8 @@ export class NightGarden {
       Object.assign(c,newcomer,{speech:c.speech})
       c.alertness=17
       c.wait=6
-      c.speech.say('Why is everyone whispering?',{important:true})
+      this.report('newcomer',c.id)
+      c.speech.say(['Why is everyone whispering?','Is the choir always this small?','Where do I sign in?'],{important:true})
     }
     c.hunger=Math.min(100,c.hunger+dt*(this.night?.44:.097))
     c.alertness=Math.max(8,c.alertness-dt*.056)
@@ -503,7 +510,9 @@ export class NightGarden {
     const name=m?cricketName(m.id):''
     const fresh=m && this.day<=m.day+2
     if(source && (!second || this.random()<.36)){
-      first.speech.say(fresh?'Seen '+name+'?':'Any leads?',{duration:2})
+      if(fresh)this.report('interview',first.id,this.visitor(source)??source.name)
+      first.speech.say(fresh?['Seen '+name+'?',name+' ring a bell?','When did you last see '+name+'?']:
+        ['Any leads?','Hear anything last night?','Any unusual rustling?'],{duration:2})
       const reply=source.name===this.pumpkin.witness?'I saw Pumpkin eat greens.':
         source.name==='Gus'?'I heard nothing.':source.name==='Gandalf'?'I wasn’t here.':
         source.name==='Octa'?'Check under the car.':source.name==='Vlad' || source.name==='Carmilla'?'Classified.':'Try the next branch.'
@@ -514,6 +523,9 @@ export class NightGarden {
         ['Last seen near '+patches[m.plant].name.toLowerCase()+'.','Look for crumbs.'],
         ['What about Pumpkin?',this.pumpkin.witness?'A known vegetarian!':'She only eats greens.'],
         ['Who took '+name+'?','The frog has no alibi.'],
+        ['Check the bite marks.','Those are ours.'],
+        ['Count the voices again.','Still one short.'],
+        ['The moss knows.','The moss won’t talk.'],
         ['One less voice tonight.','I miss '+name+'.'],
       ]:idle
       const [line,reply]=lines[this.story++%lines.length]

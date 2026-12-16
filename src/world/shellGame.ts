@@ -2,8 +2,8 @@ import { MathUtils, Quaternion, Vector3 } from 'three'
 import { CrabPaths, type Lane, type Leg, type Station } from './crabPaths.ts'
 import { baseNodes, sites } from './crabSites.ts'
 import type { Sight } from './sight.ts'
-import { Speech } from './speech.ts'
-import type { Report, Snapshot } from '../save.ts'
+import { Speech, type Line } from './speech.ts'
+import type { Recruit, Report, Reporter, Snapshot } from '../save.ts'
 
 const {clamp,damp,smoothstep}=MathUtils
 const plans=['High wire','Low profile','Silent running','Double bluff','Look alive','Fresh supply'] as const
@@ -52,6 +52,8 @@ export class Sergeant {
   shells=1
   captures=0
   tags=0
+  tagger?:Recruit
+  get major(){return this.side<0?'vlad' as const:'carmilla' as const}
   sprung=0
   trap?:Station
   trapKind:NonNullable<Save['trapKind']>='leaf'
@@ -145,7 +147,7 @@ export class Sergeant {
     return {root:'Roots',tree:'Trees',bank:'Shore',sand:'Seabed'}[this.paths.edges[this.site.edge].lane]
   }
 
-  say(text:string,delay=0,important=false){this.speech.say(text,{duration:1.9,tone:this.side<0?'plain':'reply',delay,important})}
+  say(text:Line,delay=0,important=false){this.speech.say(text,{duration:1.9,tone:this.side<0?'plain':'reply',delay,important})}
   release(message:string){
     if(!this.caged)return
     this.caged=0
@@ -320,6 +322,7 @@ export class Sergeant {
 
 const turn=new Quaternion().setFromAxisAngle(up,Math.PI)
 export class ShellGame {
+  report:Reporter=()=>{}
   readonly pair:[Sergeant,Sergeant]
   readonly paths:CrabPaths
   private random:()=>number
@@ -346,18 +349,19 @@ export class ShellGame {
     return c.balance>16?'sand':r<(c.balance<0?0:.14)?'sand':r<.57?'tree':'bank'
   }
   // The same territorial rules and shell recovery apply to a sentry's tag.
-  defend(team:number,air=false){
+  defend(team:number,air=false,tagger?:Recruit){
     const owner=this.pair[team],rival=this.pair[1-team]
     if(owner.caged || !rival.away || rival.underwater===air || rival.dive || rival.job==='retreat')return false
-    this.tag(owner,rival,false)
+    this.tag(owner,rival,false,tagger)
     return true
   }
-  brief(team:number,intel:Report){
+  brief(team:number,intel:Report,scout?:Recruit){
     const c=this.pair[team],foe=this.pair[1-team]
     const previous=c.known,avoid=c.lastTrap
     c.remember(intel)
     c.reports++
     if(intel.base!==undefined){
+      if(scout && intel.base!==previous && intel.base===foe.base)this.report('discovery',scout,c.major)
       c.known=intel.base
       c.checked=0
     }
@@ -494,7 +498,7 @@ export class ShellGame {
       case 'move':
         c.base=c.destination
         c.moves++
-        c.say(c.side<0?'Home. Classified home.':'Try the old address.')
+        c.say(c.side<0?['Home. Classified home.','Even the map’s on leave.']:['Try the old address.','Forward my victories.'])
         c.homeward('brief')
         c.wait=2.4
         break
@@ -509,7 +513,8 @@ export class ShellGame {
         c.go('guard',this.paths.station(4*row+(c.side>0?2:1)))
         c.wait=1.15
         c.signal=1.1
-        c.say(c.trapKind==='cage'?'Room for one.':c.trapKind==='spark'?'A shocking idea.':c.side<0?'Your move, Major.':'After you, Vlad.')
+        c.say(c.trapKind==='cage'?['Room for one.','Deluxe accommodation.']:c.trapKind==='spark'?['A shocking idea.','Wired for success.']:
+          c.side<0?['Your move, Major.','Beauty of a trap.']:['After you, Vlad.','Do mind the leaf.'])
         break
       }
       case 'guard':
@@ -594,8 +599,9 @@ export class ShellGame {
     c.go('intercept',foe.site)
     c.chase=.34
   }
-  private tag(defender:Sergeant,raider:Sergeant,trapped:boolean){
+  private tag(defender:Sergeant,raider:Sergeant,trapped:boolean,tagger?:Recruit){
     defender.tags++
+    defender.tagger=tagger
     raider.failures++
     raider.failedLane=raider.lane
     if(trapped){
@@ -617,8 +623,8 @@ export class ShellGame {
     if(trapped && defender.trapKind==='cage')raider.caged=.001
     if(trapped && defender.trapKind==='spark')raider.shock=1.6
     defender.signal=.67
-    raider.say(raider.caged?'Extraction. Now.':raider.shock?'BZZZT!':trapped?'I saw that.':'A technicality.',.42,trapped)
-    defender.say(trapped?'Works every time.':defender.side<0?'Dismissed.':'Back in line!')
+    raider.say(raider.caged?['Extraction. Now.','Send the cavalry.']:raider.shock?['BZZZT!','My medals!']:trapped?['I saw that.','Planned detour.']:['A technicality.','Under protest!'],.42,trapped)
+    defender.say(trapped?['Works every time.','Excellent field test.']:defender.side<0?['Dismissed.','Back to basic training.']:['Back in line!','Better luck next raid.'])
     if(defender.loot==='none' && defender.job!=='retreat' && !defender.dive && !defender.moving){
       if(defender.drop)defender.go('recover',defender.drop)
       else if(raider.caged)this.raid(defender,raider)

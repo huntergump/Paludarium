@@ -3,7 +3,7 @@ import { frogScale, leap, type Rest, type Shore } from './shore.ts'
 import { Hunger } from './hunger.ts'
 import { Speech } from './speech.ts'
 import type { Fly, FlyPopulation } from './flies.ts'
-import type { Snapshot } from '../save.ts'
+import type { Reporter, Snapshot } from '../save.ts'
 
 const up=new Vector3(0,1,0)
 const smooth=MathUtils.smoothstep
@@ -21,6 +21,7 @@ export function bellow(t:number){
 }
 
 export class Bullfrog {
+  report:Reporter=()=>{}
   readonly position=new Vector3()
   readonly mouth=new Vector3()
   readonly tongue=new Vector3()
@@ -234,7 +235,8 @@ export class Bullfrog {
     if((this.site==='mud' && !this.motion) || this.crankiness>=100)return
     const shrimp=reason==='shrimp'
     const protest=this.crankiness>=75?'That’s it. Mud.':this.crankiness>30?'You again?!':'Who sent you?'
-    this.speech.say(shrimp?protest:'Arggh..',{duration:1.38,tone:'startled'})
+    if(reason==='tap')this.report('prod')
+    this.speech.say(shrimp?protest:['Arggh..','I was resting.','Do I LOOK like a button?','My good side!'],{duration:1.38,tone:'startled'})
     this.nextMusing=0
     const before=this.crankiness
     this.crankiness=Math.min(100,this.crankiness+(shrimp?25:40))
@@ -461,6 +463,7 @@ export class Bullfrog {
     if(kind==='dive' || kind==='emerge')this.swimFrom(to)
     if(this.motion)return
     this.rest=this.destination
+    if(kind==='bury')this.report('sulk')
     this.nextMove=this.time+(this.site==='shelf'?(evening?39:64)+this.random()*48:24+this.random()*39)
     if(this.startled || (this.crankiness>=100 && this.site!=='mud'))this.depart()
   }
@@ -559,7 +562,7 @@ export class Bullfrog {
       this.tongue.copy(this.mouth).add(to)
       if(!this.shore.surfaces.cast(this.mouth,this.tongue,t) && this.flies.consume(this.preyId,this.tongue,.142)){
         this.caught=this.flies.flies.find(f=>f.id===this.preyId)
-        this.speech.say('Yup...',{delay:.53})
+        this.speech.say(['Yup...','Mine.','Just a snack.','Never doubted it.'],{delay:.53})
         this.meals++
         this.today++
         this.hunger.feed(40)
@@ -568,9 +571,10 @@ export class Bullfrog {
         this.moodChanged(before)
       }else{
         this.missed=this.target.clone()
-        this.speech.say('Uggh...',{duration:1.42,delay:.13})
+        this.speech.say(['Uggh...','Bad light.','Wind changed.','Practice swing.'],{duration:1.42,delay:.13})
         const escaped=this.flies.flies.find(f=>f.id===this.preyId && f.alive)
-        escaped?.speech.say('Fast food!',{delay:.88,tone:'reply'})
+        if(escaped)this.report('dodge',escaped.id,'gus')
+        escaped?.speech.say(['Fast food!','Too slow!','To go, please!'],{delay:.88,tone:'reply'})
       }
       if(float)this.ripple(this.position,.063)
     }

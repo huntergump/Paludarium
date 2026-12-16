@@ -7,7 +7,7 @@ import type { Octopus } from './octopus.ts'
 import type { Bullfrog } from './bullfrog.ts'
 import type { Chameleon } from './chameleon.ts'
 import type { Sergeant, ShellGame } from './shellGame.ts'
-import { Speech } from './speech.ts'
+import { Speech, type Line } from './speech.ts'
 import type { Sight } from './sight.ts'
 import type { SwimSpace } from './swim.ts'
 import { banks, gardens } from './gatherings.ts'
@@ -50,7 +50,8 @@ const schoolSize=7
 // interrupts a meal or changes its plans on account of the shell game.
 export function sidelines(game:ShellGame,sight:Sight,gus:Bullfrog,gandalf:Chameleon){
   const listeners=[gus,gandalf]
-  const lines=[['Silly games…','Not getting involved…'],['I’m not here…','Good luck.']]
+  const lines=[['Silly games…','Not getting involved…','Take the long way round.','My lily pad is neutral.'],
+    ['I’m not here…','Good luck.','Your secret’s safe.','Please forget this twig.']]
   const near=[false,false],next=[0,0],turn=[0,0]
   let time=0,scan=0
   return (dt:number)=>{
@@ -64,7 +65,7 @@ export function sidelines(game:ShellGame,sight:Sight,gus:Bullfrog,gandalf:Chamel
       if(!close){near[i]=false;return}
       if(near[i] || time<next[i] || r.speech.text || r.hunting ||
           (i===0?gus.site==='mud':!!gandalf.leaf))return
-      r.speech.say(lines[i][turn[i]++%2],{tone:'quiet',duration:2})
+      r.speech.say(lines[i][turn[i]++%lines[i].length],{tone:'quiet',duration:2})
       next[i]=time+14
       near[i]=true
     })
@@ -135,7 +136,7 @@ export class Shrimp {
   get hidden(){return this.hiding>.68}
   get risk(){return this.team<0 || this.deal?.state==='failed'?1-this.fear/100:.36+.005*this.loyalty+.045*this.level}
   get carrying(){return Object.keys(this.intel).length>0}
-  say(line:string,delay=0,important=false){this.speech.say(line,{delay,tone:'reply',duration:1.85,important})}
+  say(line:Line,delay=0,important=false){this.speech.say(line,{delay,tone:'reply',duration:1.85,important})}
   snapshot():Save{
     const {seed,role,team,fear,hunger,loyalty,meals,tasks,returning}=this
     const p=this.shot || this.jab?this.origin:this.order==='enter'?exit:this.position
@@ -294,6 +295,7 @@ export class Lagoon {
     s.patrol=0
     const c=this.game.pair[team]
     c.signal=1.2
+    this.game.report('hire',{shrimp:s.seed},c.major,role)
     c.say(s.name+', '+(role==='recon'?'find their HQ.':'hold the line.'))
     s.say(role==='recon'?'Do I get a desk?':'Is this overtime?',.76)
   }
@@ -302,13 +304,18 @@ export class Lagoon {
     s.tasks++
     s.loyalty=Math.min(100,s.loyalty+9)
     c.signal=1.1
+    if(rescue)this.game.report('extract',{shrimp:s.seed},c.major)
+    if(old!==s.level)this.game.report('promotion',{shrimp:s.seed},c.major,s.level)
     c.say(old!==s.level?'Promoted. '+s.rank+' '+s.name+'!':rescue?'Good save, '+s.name+'.':s.role==='recon'?
       'Fine report, '+s.name+'.':'Perfect tag, '+s.name+'.',0,rescue || old!==s.level)
-    s.say(rescue?'Overtime approved?':old!==s.level?'Algae on me!':s.role==='recon'?'Filed under shells.':'Off reef duty.',.78)
+    s.say(rescue?'Overtime approved?':old!==s.level?['Algae on me!','Corner reef at last!','Updating my nameplate.']:
+      s.role==='recon'?['Filed under shells.','See attached kelp.','Copied the whole reef.']:['Off reef duty.','Perimeter swept.'],.78)
   }
   private eaten(s:Shrimp,enemy?:Sergeant){
     if(!s.alive)return
     if(this.octa.accomplice===s)this.octa.accomplice=undefined
+    const owner=s.team===-1?null:this.game.pair[s.team].major
+    this.game.report('loss',{shrimp:s.seed},enemy?.major??'octa',owner)
     s.alive=false
     s.greeting=0
     s.retired=enemy?0:.5
@@ -357,7 +364,7 @@ export class Lagoon {
         (s.patrol>5+6*s.risk && Object.keys(s.intel).length>1)))s.returning=true
     if(s.returning){
       if(this.visible(s.position,c.position,3.65) && !c.dive && !c.moving){
-        this.game.brief(s.team,s.intel)
+        this.game.brief(s.team,s.intel,{shrimp:s.seed})
         this.award(s)
         s.intel={}
         s.returning=false
@@ -411,7 +418,7 @@ export class Lagoon {
       s.order='watch'
       if(foe.position.distanceTo(s.position)<.49 && !this.sight.blocked(foe.position,s.position)){
         if(this.random()<.26-.14*s.risk-.025*s.level)this.eaten(s,foe)
-        else if(this.game.defend(s.team))this.award(s)
+        else if(this.game.defend(s.team,false,{shrimp:s.seed}))this.award(s)
       }
     }
     if(t===1){s.shot=0;s.cool=1.8;s.flip=.25}
@@ -628,6 +635,9 @@ export class Lagoon {
       if(!b)continue
       const line=[
         ['Great reef report.','Loved your kelp charts.'],
+        ['Big pitch at the pipe?','Just a quick debrief.'],
+        ['Tide tables look great.','All in the current draft.'],
+        ['Taking a bubble break?','Right after low tide.'],
         ['Sharp fins today.','Big meeting at the pipe.'],
         ['Congrats on the promotion!','Thanks! Algae later?'],
         ['Nice tail flip in there.','You saved my shell.'],

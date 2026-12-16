@@ -1,5 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
-import type { Snapshot } from '../save.ts'
+import type { Reporter, Snapshot } from '../save.ts'
 import type { CrabPaths, Station } from './crabPaths.ts'
 import type { Sight } from './sight.ts'
 import type { Lagoon } from './shrimp.ts'
@@ -28,6 +28,7 @@ const choose=<T>(items:readonly T[],rng:()=>number)=>items[Math.floor(rng()*item
 const copy=({edge,t}:Station)=>({edge,t})
 
 export class Fashion {
+  report:Reporter=()=>{}
   readonly paths:CrabPaths
   readonly lagoon:Lagoon
   air?:AirCrew
@@ -179,6 +180,7 @@ export class Fashion {
     if(patch && !patch.regrow && s.position.distanceTo(patch.position)<.5){
       patch.regrow=34+this.rng()*40
       s.meals++
+      if(s.meals===1 && Math.abs(s.position.x)>=30)this.report('graze',s.shell)
       s.hunger=Math.max(0,s.hunger-48)
       s.wait=s.grazing=5.4
       if(!s.walking)s.goal=-1
@@ -224,13 +226,19 @@ export class Fashion {
       // even if the wearer is already in a conversation.
       if(coveted)h.wants=other.shell
       if(h.taunt || other.taunt || other.social || other.speech.text || other.eating)continue
-      if(coveted)h.strut(other,true)
-      else if(other.value(shell)>other.value(theirs))other.strut(h,true)
-      else h.strut(other,false)
+      if(coveted || other.value(shell)>other.value(theirs)){
+        const [critic,wearer]=coveted?[h,other]:[other,h]
+        critic.strut(wearer,true)
+        this.report('rivalry',critic.index,wearer.index)
+      }else h.strut(other,false)
       return
     }
     const ask=(p:Vector3,who:Opinion,lift=0)=>{
+      const before=h.confidence
       if(h.heard.includes(who.id) || !this.sees(h,p,2.9,lift) || !h.ask(who,this.seed,this.day,shell))return false
+      if((who.kind==='gus' || who.kind==='gandalf' || who.kind==='octa') && h.confidence!==before){
+        this.report('critique',h.index,who.kind,h.confidence>before)
+      }
       h.partner=p
       return true
     }
@@ -374,16 +382,18 @@ export class Fashion {
         (h.value(shell)===h.value(wearing) && matches(shell,this.likes(h.key)))
       const dish=this.drop(snail.shell,snail.site)
       dish.meal={crab:h,from:snail.position.clone()}
+      // A fitting gets its own entry when the shell actually changes hands.
+      if(!take)this.report('lunch',h.index,snail.shell)
       snail.shell=0
       h.hunger=Math.max(0,h.hunger-59)
       h.meals++
       h.wait=h.eating=1.85
-      h.speech.say(take?'Dinner AND a look!':'Lunch first.')
+      h.speech.say(take?['Dinner AND a look!','A tasting and a fitting!']:['Lunch first.','Wrong colour. Good lunch.'])
       if(take)this.send(h,'change',snail.site,shell.id)
       else {h.target=undefined;h.job='parade'}
     }else{
       h.fitting=.001
-      h.speech.say(item?.buried?'Buried treasure!':'My size?')
+      h.speech.say(item?.buried?['Buried treasure!','Vintage! Under sand!']:['My size?','Let’s see the lining.','Room for a claw?'])
     }
   }
   update(dt:number,day:number){

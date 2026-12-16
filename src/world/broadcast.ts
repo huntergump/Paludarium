@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import type { Drain, Player, Save } from './drain.ts'
 import { at, buttons, radio, speakers, type Game } from './drainData.ts'
-import { Speech } from './speech.ts'
+import { Speech, type Line } from './speech.ts'
 import type { Snail } from './tideline.ts'
 import { beaches, exits } from './fashionData.ts'
 import { Run } from './evacuation.ts'
@@ -10,11 +10,27 @@ import { refuges, type Landing } from './refuges.ts'
 type Board=Save['radio']
 export type Score=Board['scores'][number]
 export const duration=22
-const lines={
-  lava:['Hot lap, dudes!','Definitely said lava.','Dad! Stay there!','Called it. Molten moss.','Is this my kitchen?',
-    'There goes my nap.','Eight hot feet!','The branch is fine.','My salad!','Evacuate the fort!','Tactical bath!'],
-  ice:['Ice surfing!','I heard three syllables!','Everyone accounted for?','Did I say snow or ice?','Where did I park?',
-    'I hate winter.','Save the jars!','I shall stay here.','Cold salad?','Abandon ship!','High ground. Now!'],
+// Match the permanent cast IDs. Visitors use the line for their role.
+const lines:Record<Game,Line[]>={
+  lava:[
+    ['Hot lap, dudes!','Epic splash incoming!'],['Definitely said lava.','I checked the dial twice!'],
+    ['Dad! Stay there!','I’m coming, Dad!'],['Called it. Molten moss.','You heard it here first!'],
+    ['Is this my kitchen?','Who lit the stove?'],['There goes my nap.','Just cooled that rock.'],
+    ['Eight hot feet!','Last one in gets poked!'],['The branch is fine.','Can leaves ride logs?'],
+    ['My salad!','Nobody grill the greens!'],['Evacuate the fort!','Operation Wet Boots!'],
+    ['Tactical bath!','Flank the fire!'],
+  ],
+  ice:[
+    ['Ice surfing!','Found my half-pipe!'],['I heard three syllables!','Trust the instrument!'],
+    ['Everyone accounted for?','I’ll check the shallows!'],['Did I say snow or ice?','Snails! This way!'],
+    ['Where did I park?','Did I order ice?'],['I hate winter.','Wake me in spring.'],
+    ['Save the jars!','Who froze my car?'], 'I shall stay here.','Cold salad?',
+    ['Abandon ship!','Retreat to the high bank!'],['High ground. Now!','Shells above the ice!'],
+  ],
+}
+const visitors:Partial<Record<Player['role'],Line>>={
+  cricket:['Question the witnesses!','Buddy system!'],hermit:['Save the outfit!','Mind the finish!'],
+  shrimp:['Remote work!','Meet at the pipe!'],dragonfly:['Landing clearance?','Diverting to log.'],
 }
 
 export function eligible(role:Player['role'],game:Game){
@@ -158,7 +174,7 @@ export class Broadcast {
       s.wait=s.grazing=s.retreat=0;s.goal=-1;s.warned=true
       s.go(goal)
       this.tipped.add(s.shell)
-      r.say('Psst! Wait by the waterline!',true)
+      r.say(['Psst! Wait by the waterline!','Snails! Both ways ready!','Stay close to shore, pals!'],true)
       d.report(this.tipped.size===1?'warning':'headStart',s.shell)
       if(this.tipped.size>=3)break
     }
@@ -200,7 +216,7 @@ export class Broadcast {
     for(const r of this.runners){
       const p=r.player
       if(p.speech && (p.id<=11 || this.random()<.23)){
-        const text=lines[kind][p.id-1]??({cricket:'Question the ice!',hermit:'Save the outfit!',shrimp:'Remote work!',dragonfly:'Landing clearance?'} as Record<string,string>)[p.role]
+        const text=lines[kind][p.id-1]??visitors[p.role]
         p.speech.say(text??'Run!',{delay:this.random()*5,important:p.id<=5,duration:2.1})
       }
     }
@@ -324,7 +340,7 @@ export class Broadcast {
     }else if(this.stage==='listen' && this.age>=4){
       this.stage='button';this.age=0
       t.move('button',buttons[this.pending!])
-      t.say(this.pending==='ice'?'Ice! Or rice?':'Lava! Or llama?',true)
+      t.say(this.pending==='ice'?['Ice! Or rice?','Freeze? Or… cheese?']:['Lava! Or llama?','Hot floor? Or encore?'],true)
     }else if(this.stage==='button' && t.resting && this.age>=14.5 && d.milo.beat!=='fall'){
       t.gesture=.9
       this.alarm()

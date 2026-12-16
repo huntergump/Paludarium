@@ -7,7 +7,7 @@ import type { CrabPaths, Station } from './crabPaths.ts'
 import { exits, ground } from './fashionData.ts'
 import { Walker } from './tideline.ts'
 import { cricketName, patches } from './patches.ts'
-import { Speech } from './speech.ts'
+import { Speech, type Line } from './speech.ts'
 import { at, box, crumbs, names, objects, parts, radio, sewer, trees, type Game } from './drainData.ts'
 import { TurtleRoutes, launch, stroke, type Voyage } from './turtleRoutes.ts'
 import { Broadcast } from './broadcast.ts'
@@ -56,7 +56,7 @@ export class Neighbour extends Walker {
     this.locate(0)
   }
   count(){this.total++;this.today++}
-  say(line:string,important=false,delay=0){
+  say(line:Line,important=false,delay=0){
     this.speech.say(line,{duration:2.25,important,delay,tone:delay?'reply':'plain'})
   }
   move(beat:Beat,goal=this.site,wait=0,via?:Vector3){
@@ -188,6 +188,7 @@ export class Drain {
   recovered=false
   heights=[0,0,0,0]
   tree=3
+  private previousHeight=0
   part=2
   attempts=0
   cargo=false
@@ -249,6 +250,7 @@ export class Drain {
     Object.assign(this,state)
     crew.forEach((r,i)=>this.crew[i].load(r))
     if(this.milo.beat==='fall')this.beginFall()
+    this.previousHeight=this.heights[this.tree]
     this.radio.restore(air)
   }
   private pick(n:number){return Math.floor(this.random()*n)}
@@ -279,17 +281,17 @@ export class Drain {
     if(!m.resting)return
     if(m.beat==='search'){
       if(this.peg && !same(m.site,this.peg)){
-        m.say('I know I left it somewhere.')
+        m.say(['I know I left it somewhere.','Where be me port paw?','Follow the three footprints…'])
         m.move('search',this.peg,5)
       }else{
         this.peg=undefined;this.aware=false;this.recovered=true;m.count()
         this.report('found')
-        m.say('There you arrr, Lefty!',true)
+        m.say(['There you arrr, Lefty!','All legs on deck!','Ye’ve been ashore long enough.'],true)
         m.move('food',crumbs[this.pick(crumbs.length)],4)
       }
     }else if(m.beat==='food'){
       m.hunger=5;m.gesture=2
-      m.say('One for the road…')
+      m.say(['One for the road…','Aye, buried breakfast!','A crumb for the crew.'])
       if(!this.recovered){
         this.peg={...m.site}
         this.report('lost')
@@ -330,21 +332,26 @@ export class Drain {
         if(this.wet){
           this.sound('splash',m.position)
           m.roll=0;m.move('idle',this.paths.station(this.tree))
-          m.say('Sick dismount!',true)
-        }else{m.move('back');m.say('Little help, dudes?',true)}
+          m.say(['Sick dismount!','Nailed the wet bit!','Surf’s up, dudes!'],true)
+        }else{m.move('back');m.say(['Little help, dudes?','Uh… sky’s upside down.','Anybody good at flips?'],true)}
       }
       return
     }
     if(m.beat==='back'){
       m.speech.update(dt);m.age+=dt
-      if(m.age%14<dt)m.say('I meant to do that. Flip me?')
+      if(m.age%14<dt)m.say(['I meant to do that. Flip me?','Dudes? Still here.','Could use a little spin.'])
       return
     }
     m.step(dt,m.swimming?2.45:m.beat==='climb'?.54:.91)
     if(m.beat==='climb'){
       const height=Math.max(0,m.position.y-this.paths.nodes[this.tree].y-.15)
       this.heights[this.tree]=Math.max(this.heights[this.tree],Math.round(height*100)/100)
-      if(m.resting){m.say('Whoa—',true);this.beginFall()}
+      if(m.resting){
+        const best=this.heights[this.tree]
+        if(best>this.previousHeight)this.report('peak',this.tree,Math.round(best*100))
+        m.say(['Whoa—','Wait, the bark—','Totally under contr—'],true)
+        this.beginFall()
+      }
       return
     }
     m.meter=clamp(m.meter-dt*.99)
@@ -352,8 +359,9 @@ export class Drain {
     if(!m.resting)return
     if(m.beat==='scout'){
       m.move('climb',at(9+this.tree,.34+.64*this.random()))
+      this.previousHeight=this.heights[this.tree]
       this.report('climb',this.tree)
-      m.say('Going vertical!',true)
+      m.say(['Going vertical!','Peak shell incoming!','Watch the footwork, dude.'],true)
     }else{
       this.tree=(this.tree+1+this.pick(3))%4
       m.move('scout',this.paths.station(this.tree),12+this.random()*13)
@@ -365,7 +373,8 @@ export class Drain {
     d.step(dt,d.swimming?2.55:1.04)
     if(!d.resting)return
     if(d.beat==='static'){
-      d.meter=4;d.say('Science is over.',true)
+      this.report('breakdown')
+      d.meter=4;d.say(['Science is over.','I resign from electricity.','The wire betrayed me.'],true)
       d.move('idle',d.site,7)
     }else if(d.beat==='repair'){
       this.cargo=false
@@ -374,11 +383,11 @@ export class Drain {
       if(++this.attempts>=3 || this.random()<.37){
         this.attempts=0
         this.report('signal')
-        d.meter=100;d.count();d.say('A SIGNAL! I knew it!',true)
+        d.meter=100;d.count();d.say(['A SIGNAL! I knew it!','IT LIVES! Take notes!','Genius! Pure genius!'],true)
         this.sound('static',d.position)
         d.move('static',d.site,3)
       }else{
-        d.meter=10;d.say('Wrong polarity. Again.')
+        d.meter=10;d.say(['Wrong polarity. Again.','I blame the washer.','Well, that disproves everything.'])
         d.move('idle',d.site,5)
       }
     }else if(d.beat==='salvage' || this.cargo){
@@ -394,7 +403,7 @@ export class Drain {
   helped(){
     this.leto.count()
     this.leto.meter=100
-    this.leto.say('I’ve got you!',true)
+    this.leto.say(['I’ve got you!','Right here, pal!','Nobody gets left behind.'],true)
     this.leto.gesture=1.4
   }
   private hero(dt:number){
@@ -415,7 +424,8 @@ export class Drain {
       if(l.position.distanceToSquared(mark.position)<25 && o.position.distanceToSquared(mark.position)<36 &&
         !o.reef.sight.blocked(l.position,mark.position) && o.coverFromLeto()){
         this.helped()
-        l.say('Look! Over here!',true)
+        this.report('diversion',o.teasing?'gandalf':'gus')
+        l.say(['Look! Over here!','Is that a fly?','Quick! Look at me!'],true)
         mark.speech.say(o.teasing?'Where?':'What now?',{delay:.72,tone:'reply'})
         this.errand=-1;l.move('idle',l.site,3)
         return
@@ -424,16 +434,19 @@ export class Drain {
     if(l.beat==='help' && this.errand>=1){
       const i=this.errand-1,c=game.pair[i]
       if(c && l.position.distanceTo(c.position)<1.6){
+        this.report(c.caged?'free':'escort',c.major)
         if(c.caged)c.release('I owe you, kid.')
         else{c.wait=0;c.say('Escort accepted.')}
         this.helped()
       }else if(i===2 && l.resting && this.cargo){
         this.ditto.wait=0;this.attempts=2
-        this.ditto.say('An assistant!');this.helped()
+        this.report('assist')
+        this.ditto.say(['An assistant!','Steady… hold that wire!']);this.helped()
       }else if(i===3 && l.resting){
         const n=this.fashion.garden!
         for(const a of n.crickets)if(a.alive)a.alertness=clamp(a.alertness+7)
-        l.say('Found a tiny footprint!')
+        this.report('clue')
+        l.say(['Found a tiny footprint!','Tiny tracks! Over here!'])
         this.helped()
       }else if(!l.resting)return
       this.errand=-1;l.move('idle',l.site,l.meter<40?1:7);return
@@ -464,6 +477,10 @@ export class Drain {
       'Ditto heard tomorrow on the radio.',
       'The pipe goes to a much bigger pond.',
       'Last night the moss moved three inches.',
+      'Splint buried treasure in the cereal.',
+      'The crickets have a witness. It’s a leaf.',
+      'Gus practises smiling after midnight.',
+      'There’s a spare moon in the drain.',
       'Octa’s buried '+o.buriedToday+' shells. Building a hotel?',
       'Yesterday’s '+(this.book.last?.gus??0)+' flies were stunt doubles.',
     ]
@@ -477,7 +494,7 @@ export class Drain {
     if(line===r.line)line=stories.find(t=>t!==line)!
     r.line=line;r.serial++;r.heard=[];r.quiet=r.age=0
     this.riff.meter=24
-    if(!topic)this.report('rumour',line)
+    this.report('rumour',line)
     this.riff.say(line)
   }
   bulletin(kind:Game){this.news(kind)}
@@ -495,8 +512,10 @@ export class Drain {
       const child=this.crew.slice(0,4).find(t=>t.position.distanceTo(m.position)<5 && !sight.blocked(t.position,m.position))
       if(child){
         this.dad=this.time+29
+        const name=names[child.index]
+        if(name!=='Splint')this.report('dad',name)
         child.say(['Dad???','Father???','Dad! You okay?','Papa?!'][child.index],true)
-        m.say(['Did I lay eggs?','Which one am I?','I thought I had three…'][this.pick(3)],true,1.1)
+        m.say(['Did I lay eggs?','Which one am I?','I thought I had three…','Do I owe ye allowance?','Where’s your mother’s tail?'][this.pick(5)],true,1.1)
         return
       }
     }
@@ -511,6 +530,7 @@ export class Drain {
       sender.speech!.say(sender===a?r.line:'Psst… '+r.line,{duration:2.9})
       target.speech!.say(['Seriously?','Who told you?','I heard that too.','Off the record.'][this.pick(4)],{tone:'reply',delay:1.4})
       r.heard.push(target.id)
+      if(r.heard.length===8)this.report('audience',r.heard.length,r.line)
       r.quiet=0;r.best=Math.max(r.best,r.heard.length)
       a.meter=clamp(a.meter+23);a.count()
       break

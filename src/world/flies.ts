@@ -60,7 +60,8 @@ export class FlyPopulation {
   private next=new Vector3()
   private aim=new Quaternion()
 
-  constructor(layout:Habitat,surfaces:FlightSurfaces,random=Math.random,banks:Rest[]=[]){
+  constructor(layout:Habitat,surfaces:FlightSurfaces,random=Math.random,banks:Rest[]=[],lastId=0){
+    this.serial=lastId
     this.banks=banks
     this.surfaces=surfaces
     this.random=random
