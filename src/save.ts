@@ -1,8 +1,9 @@
 import * as z from 'zod/mini'
+import { beats, parts } from './world/drainData.ts'
 import { trailIds } from './world/trails.ts'
 import { landEdges, cricketCount, cricketName, patches } from './world/patches.ts'
 import { edgeCount, sites } from './world/crabSites.ts'
-import { algaeCount, beaches, designers, floor, ground, looseLimit, sand, snailLimit } from './world/fashionData.ts'
+import { algaeCount, designers, exits, floor, ground, looseLimit, sand, snailLimit } from './world/fashionData.ts'
 
 const range=(from:number,to:number)=>z.number().check(z.gte(from),z.lte(to))
 const component=range(-1.001,1.001)
@@ -120,7 +121,8 @@ const hermit=z.strictObject({
     z.refine(keys=>new Set(keys).size===keys.length)),
 })
 const snail=z.strictObject({
-  site:footing(floor),shell:positive,hunger:range(0,100),meals:count,entry:range(0,1),
+  // A tip from Riff can send grazers up a bank before the ice alarm.
+  site:footing([...floor,...exits]),shell:positive,hunger:range(0,100),meals:count,entry:range(0,1),
 })
 const fashion=z.strictObject({
   day:positive,seed:count,serial:positive,arrival:range(0,60),
@@ -128,7 +130,7 @@ const fashion=z.strictObject({
   hermits:z.array(hermit).check(z.length(designers.length)),
   snails:z.array(snail).check(z.maxLength(snailLimit)),
   loose:z.array(z.strictObject({
-    site:footing([...floor,...beaches]),shell:positive,buried:z.optional(z.literal(true)),
+    site:footing(ground),shell:positive,buried:z.optional(z.literal(true)),
   }).check(z.refine(s=>!s.buried || sand.includes(s.site.edge)))).check(z.maxLength(looseLimit)),
   algae:z.array(range(0,120)).check(z.length(algaeCount)),
 }).check(z.refine(f=>{
@@ -151,6 +153,29 @@ const sergeant=z.strictObject({
 const climb=z.union([z.enum(trailIds),z.custom<`slate-${string}`>(s=>
   typeof s==='string' && /^slate-[a-z0-9-]{3,64}$/.test(s))])
 
+const identity=z.int().check(z.gte(1),z.lte(6e9))
+const game=z.enum(['ice','lava'])
+const address=z.strictObject({edge:z.int().check(z.gte(0),z.lt(edgeCount+2)),t:range(0,1)})
+const row=z.tuple([identity,z.string().check(z.maxLength(24)),count,count,count,count])
+  .check(z.refine(a=>a[3]<=a[2] && a[5]<=a[4]))
+const drain=z.strictObject({
+  day:positive,night:z.int().check(z.gte(-1),z.lte(1e9)),peg:z.optional(address),aware:z.boolean(),
+  crew:z.array(z.strictObject({
+    site:address,goal:address,beat:z.enum(beats),wait:range(0,180),age:range(0,1e9),
+    meter:range(0,100),hunger:range(0,100),today:count,total:count,
+  })).check(z.length(5)),
+  recovered:z.boolean(),heights:z.array(range(0,12)).check(z.length(4)),tree:z.int().check(z.gte(0),z.lt(4)),
+  part:z.int().check(z.gte(0),z.lt(parts.length)),attempts:count,cargo:z.boolean(),errand:z.int().check(z.gte(-1),z.lte(9)),
+  rumour:z.strictObject({line:z.string().check(z.maxLength(90)),age:range(0,1e9),quiet:range(0,1e9),
+    heard:z.array(identity).check(z.maxLength(64)),best:count,longest:range(0,1e9),serial:count}),
+  radio:z.strictObject({
+    scores:z.array(row).check(z.maxLength(96),z.refine(rows=>new Set(rows.map(r=>r[0])).size===rows.length)),
+    rounds:z.tuple([count,count]),pending:z.optional(game),
+    last:z.optional(z.strictObject({kind:game,winners:z.array(identity).check(z.maxLength(64)),
+      entrants:z.array(identity).check(z.maxLength(64)),rescued:z.boolean()})),
+  }),
+})
+
 // Shared by the browser and Node. Only durable habitat state crosses the wire.
 export const snapshot=z.strictObject({
   format:z.literal(1),
@@ -170,6 +195,7 @@ export const snapshot=z.strictObject({
   shrimp:z.optional(shoal),
   dragonflies:z.optional(wing),
   garden:z.optional(garden),
+  drain:z.optional(drain),
   fashion:z.optional(fashion),
   journal:z.optional(journal),
   gandalf:z.optional(z.strictObject({

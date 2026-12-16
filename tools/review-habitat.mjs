@@ -11,6 +11,7 @@ import { Lagoon, sidelines } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
+import { Drain } from '../src/world/drain.ts'
 import { AmbientDirector } from '../src/world/ambient.ts'
 import { viewpoint } from '../src/world/view.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
@@ -26,10 +27,10 @@ const dt=1/hz
 
 // Project the same events through both the free tour and the live director.
 // Only test framing here. A resident in frame may still be behind a leaf.
-function ambientReview(g,fashion){
+function ambientReview(g,fashion,drain){
   const field={toggleAttribute(){}}
   globalThis.document={querySelector:()=>field}
-  const views=[undefined,new AmbientDirector(g,fashion)].map(director=>{
+  const views=[undefined,new AmbientDirector(g,fashion,drain)].map(director=>{
     const ui={camera:'ambient',revision:1,crab:-1,paused:false}
     const view=viewpoint({addEventListener(){}},ui,()=>{}, {},()=>{},director)
     view.resize(1440,900)
@@ -65,7 +66,8 @@ function run(seed){
   const book=new Journal(fashion,g,1)
   const comment=sidelines(game,sight,gus,g)
   const p=garden.pumpkin
-  const review=ambientReview(g,fashion)
+  const drain=new Drain(fashion,g,book,1,randomSource(seed+452))
+  const review=ambientReview(g,fashion,drain)
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
   const records=()=>[gus.meals,g.meals,o.meals,o.pokes,...game.pair.map(c=>c.captures),...game.pair.map(c=>c.tags),
@@ -74,17 +76,19 @@ function run(seed){
     format:1,settings:{motion:true,paused:false,bubbles:true,waterfall:100,wildlife:100,quietTalk:false},
     camera:{mode:'habitat',x:0,y:6,turn:0,zoom:1,tour:0},stones:stones.snapshot(),clock:clock.snapshot(),
     gus:gus.snapshot(),gandalf:g.snapshot(),octa:o.snapshot(),crabs:game.snapshot(),shrimp:lagoon.snapshot(),
-    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),
+    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),
   })
   let last=records(),sinceCapture=0,captures=0
   for(let cycle=1;cycle<=days;cycle++){
     const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
+    const start=drain.crew.map(c=>c.total)
     const count=(key,x=1)=>totals[key]=(totals[key]??0)+Number(x)
     let biggestGap=0,maxCage=0,peakBubbles=0,waterTags=0,airTags=0,frogAttempts=0,climberAttempts=0
     for(let i=0;i<hz*n;i++){
       clock.update(dt)
       const {day,hour,isNight}=clock
       book.newDay(day)
+      drain.update(dt,day,hour)
       const beforeV=vlad.captures,beforeC=carmilla.captures,pranks=o.pokes,alibi=p.alibi
       const bluff=p.bluff,hat=g.hat,contract=o.accomplice?.deal,phase=contract?.state
       game.update(dt)
@@ -126,7 +130,7 @@ function run(seed){
       const night=garden.night
       if(p.alibi===cycle)witnesses.add(p.witness)
       const bugs=garden.crickets.filter(c=>c.alive)
-      const animals=[p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...active,...insects,...flies.flies.filter(f=>f.alive)]
+      const animals=[p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...drain.crew,...active,...insects,...flies.flies.filter(f=>f.alive)]
       const visible=animals.filter(a=>a.speech.visible)
       count('talk',visible.length)
       count('important',visible.filter(a=>a.speech.important).length)
@@ -170,6 +174,7 @@ function run(seed){
     const lastScore=book.last && [book.last.gus,book.last.gandalf]
     console.log(JSON.stringify({seed,cycle,hz,frog,climber,frogAttempts,climberAttempts,lastScore,
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),
+      drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
       meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
       meanSpeech:+(totals.talk/n).toFixed(2),quiet:+(totals.important/n).toFixed(2),peakBubbles,...percentages}))

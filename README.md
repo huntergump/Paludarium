@@ -90,6 +90,27 @@ At 1×, the home view spans 2.66 m vertically at the central plane. It shows 1.7
 
 The canvas fills the browser viewport. The camera and pointer controls use the same measured canvas size, while rendering is capped at four million pixels. When testing window sizes with Playwright, use a temporary page for fixed viewports and close it afterward. Leave the main preview on the native window size so it follows the window between monitors.
 
+## Splint and the drain
+
+Press **T** to cycle through Milo, Ditto, Leto and Riff or **S** for Splint. The radio panel also has direct follow buttons. Following preserves your zoom. Their cards show current goals, personality meters and records.
+
+- Milo scouts four trees, keeps a height record for each, and always falls. Tap him to help if he’s on his back, or see how long it takes Leto to arrive.
+- Ditto salvages parts for a broken radio. He counts bursts of static as breakthroughs until the signal cuts out.
+- Leto flips Milo, helps with repairs, assists the crabs, looks for clues and sometimes distracts a target for Octa.
+- Riff spreads stories through nearby listeners. He tracks unique listeners and the time from the first scoop to its last retelling. A fresh disappearance displaces the current story.
+- The turtles sleep in the drain on the eastern bluff. Splint sleeps in the cereal carton and keeps losing his wooden leg, Lefty. His next outing is a search followed by supper. Crossing midnight does not give him a second outing.
+
+## Radio games
+
+Press **R** or choose the radio at the top right. Select a warning and **Send warning**. Ambient follows Ditto to the receiver, through the static and on to the button. The 22-second countdown begins when he presses it. Click the live countdown to see the standings.
+
+- **The Floor Is Lava** sends swimmers and shore walkers into water. Gandalf, Pumpkin, crickets and dragonflies must reach a raft. Leto and Splint only win together if Leto can reach him and carry him to safety.
+- **The Water Is Frozen** sends amphibious residents ashore and shrimp to the pipe. If Riff has an audience, a leak can get two snails moving before the alarm. Splint always misses this one.
+
+Residents already safe sit out. Wins are counted separately for each game. A sole leader wears the crown until tied or overtaken. The habitat keeps up to 96 individual records, prioritizing current residents and the highest scores. Each replacement recruit has its own record.
+
+During the scramble, the ordinary routines pause while the habitat clock continues. Everyone retraces their route after the all-clear. A reload before scoring restarts the transmission. A completed round stays scored. The alarms never harm residents or change terrain.
+
 ## Vlad and Carmilla
 
 Sergeant Major Vlad wears purple and orange on the west bank. Sergeant Major Carmilla wears scarlet and black on the east bank. Their outstretched legs span about 6 cm. They start with one shell each.

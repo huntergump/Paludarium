@@ -1,3 +1,4 @@
+import type { Drain } from './drain.ts'
 import { Vector3 } from 'three'
 import type { Chameleon } from './chameleon.ts'
 import type { Fashion } from './fashion.ts'
@@ -14,7 +15,9 @@ export class AmbientDirector {
   private started=0
   private until=0
   private cooldown=new Map<string,number>()
-  constructor(gandalf:Chameleon,fashion:Fashion){
+  private drain?:Drain
+  constructor(gandalf:Chameleon,fashion:Fashion,drain?:Drain){
+    this.drain=drain
     this.gandalf=gandalf
     this.fashion=fashion
   }
@@ -53,6 +56,13 @@ export class AmbientDirector {
       const home=game.paths.nodes[c.home]
       if(c.position.distanceToSquared(home)<24**2 && this.frame(c.name,home,24))return
     }
+    const d=this.drain
+    if(d){
+      if(d.milo.beat==='climb' && this.frame('summit',d.milo.position,16))return
+      if(d.mouse.beat==='search' && this.frame('lefty',d.mouse.position,13))return
+      if(d.ditto.beat==='repair' && d.ditto.position.distanceToSquared(d.radio.antenna)<20 &&
+        this.frame('receiver',d.ditto.position,10))return
+    }
     if(o.jar?.found && !o.jar.eaten && this.frame('jar',o.jar.base,16))return
     if(g.branch.trail===refuge.trail && Math.abs(g.distance-refuge.at)<5 &&
       g.hat<1 && this.frame('blanket',g.position,16))return
@@ -69,6 +79,6 @@ export class AmbientDirector {
       if(this.time>this.until)this.key=''
       this.choose()
     }
-    return this.key?this.point:undefined
+    return this.drain?.radio.focus??(this.key?this.point:undefined)
   }
 }

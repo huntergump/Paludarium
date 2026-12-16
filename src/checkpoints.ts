@@ -12,6 +12,7 @@ export function milestones(state:Snapshot){
     shrimp?.filter(s=>s.deal).map(s=>[s.seed,s.deal!.state,s.deal!.pokes]),
     journal?.contract?.deal.state,journal?.highlights?.at(-1),
     octa?.jar && [octa.jar.x,octa.jar.z,octa.jar.told],
+    state.drain?.radio.rounds,state.drain?.radio.pending,state.drain?.peg,
   ])
 }
 

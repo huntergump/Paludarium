@@ -47,6 +47,9 @@ import { shrimpView } from './shrimpView'
 import { Fashion } from './world/fashion'
 import { fashionModels } from './world/fashionModel'
 import { fashionView } from './fashionView'
+import { Drain } from './world/drain'
+import { drainModel } from './world/drainModel'
+import { drainView } from './drainView'
 import { Journal } from './world/journal'
 import { gatherings } from './world/gatherings'
 import { journalView } from './journalView'
@@ -164,6 +167,14 @@ async function start() {
   land.add(nocturnal.beds)
   scene.add(nocturnal.group)
   const journal=new Journal(fashion,gandalf,savedDay,session?.state?.journal)
+  const family=new Drain(fashion,gandalf,journal,savedDay)
+  if(session?.state?.drain)family.restore(session.state.drain)
+  const {radio}=family
+  family.sound=(cue,p)=>cue==='splash'?ui.mix.splash(p,true):ui.mix.radio(cue,radio.pending)
+  const brood=drainModel(family,uniforms,material)
+  land.add(brood.props)
+  scene.add(brood.group)
+  const crew=drainView(family,ui)
   const standings=journalView(journal,fashion,gandalf)
   ui.showToday=standings.showToday
   const wardrobe=fashionModels(fashion,uniforms)
@@ -176,6 +187,10 @@ async function start() {
   scene.add(wings.group,shoal.group,wardrobe.group)
   land.add(frog.group,octopus.group,chameleon.group,crabs.group)
   const lines=dialogue(sight)
+  for(const a of family.crew)lines.add(a.name,a.speech,p=>p.copy(a.position).setY(a.position.y+.44),
+    ()=>ui.camera==='family' && ui.family===a.index)
+  for(const s of radio.speakers)lines.add('PA',s.speech,p=>p.copy(s.position).setY(s.position.y+.23))
+  lines.add('Radio',radio.transmission,p=>p.copy(radio.antenna).setY(radio.antenna.y+1))
   lines.add('Pumpkin',garden.pumpkin.speech,p=>p.copy(garden.pumpkin.position).setY(garden.pumpkin.position.y+.22),()=>ui.camera==='pumpkin')
   garden.crickets.forEach(c=>lines.add(()=>c.name,c.speech,p=>p.copy(c.position).setY(c.position.y+.16),
     ()=>ui.camera==='cricket' && ui.cricket===c.index))
@@ -201,7 +216,7 @@ async function start() {
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
+  const view = viewpoint(canvas,ui,i=>i===10?crew.focus:i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
@@ -215,7 +230,15 @@ async function start() {
           crab=i?'carmilla':'vlad'
         }
       })
-      let tiny:{kind:'fly'|'cricket'|'dragonfly'|'shrimp'|'hermit'|'snail',index:number}|undefined
+      let tiny:{kind:'family'|'fly'|'cricket'|'dragonfly'|'shrimp'|'hermit'|'snail',index:number}|undefined
+      for(const a of family.crew){
+        const contact=smallHit(ray,a.position,.44)
+        if(contact && contact.distance<closest && ((ui.camera==='family' && ui.family===a.index) ||
+          !sight.blocked(ray.ray.origin,contact.point))){
+          closest=contact.distance
+          tiny={kind:'family',index:a.index}
+        }
+      }
       for(const kind of ['hermit','snail'] as const){
         const group=kind==='hermit'?fashion.hermits:fashion.snails
         for(const [index,r] of group.entries()){
@@ -256,6 +279,7 @@ async function start() {
         seek.tryFind(ray,!!hit && !sight.blocked(ray.ray.origin,hit.point))
         return true
       }
+      if(radio.holding)return true
       const who=this.inspect(ray)
       if(!who){
         const moved=stones.interact(ray)
@@ -263,7 +287,10 @@ async function start() {
         return moved
       }
       if(typeof who==='object'){
-        if(who.kind==='hermit'){
+        if(who.kind==='family'){
+          crew.tap(who.index)
+          edited?.()
+        }else if(who.kind==='hermit'){
           const h=fashion.hermits[who.index]
           if(!h.speech.text && !h.fitting){h.flourish=h.wait=2;h.speech.say('My good side.',{important:true})}
         }else if(who.kind==='cricket'){
@@ -290,7 +317,7 @@ async function start() {
     if (p.y<0 && ui.bubbles) spray.emit(p)
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
-  },new AmbientDirector(gandalf,fashion))
+  },new AmbientDirector(gandalf,fashion,family))
   const seek=hideAndSeek(octa,ui,view)
   const placement=jarPlacement(octa,ui,view.camera,canvas)
   const art=printing(renderer,view.camera,uniforms,land)
@@ -316,12 +343,12 @@ async function start() {
   if(welcome || !session?.state)ui.select('ambient')
   else view.restore(session.state.camera)
   if(welcome)ui.showGuide()
-  const edited=session && autosave(session,()=>({
+  const edited=session && autosave(session,()=>radio.atRest(()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
     dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),
-    journal:journal.snapshot(),
-  }))
+    journal:journal.snapshot(),drain:family.snapshot(),
+  })))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
   canvas.addEventListener('webglcontextrestored',()=>{ratio=0; sunlightChanged(true); size()})
@@ -341,13 +368,18 @@ async function start() {
     seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
-    heist.update(elapsed)
-    lagoon.update(elapsed)
-    air.update(elapsed)
-    garden.update(elapsed,clock.day,clock.hour)
-    fashion.update(elapsed,clock.day)
+    family.update(elapsed,clock.day,clock.hour)
+    ui.broadcast=radio.busy
+    if(!radio.holding){
+      heist.update(elapsed)
+      lagoon.update(elapsed)
+      air.update(elapsed)
+      garden.update(elapsed,clock.day,clock.hour)
+      fashion.update(elapsed,clock.day)
+    }
+    const crewZoom=crew.update()
     const smallZoom=little.update(width/height)
-    const close=style.update(width/height)??nightWatch.update()??smallZoom??watch.update(width/height)
+    const close=style.update(width/height)??crewZoom??nightWatch.update()??smallZoom??watch.update(width/height)
     const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),close)
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
@@ -382,18 +414,21 @@ async function start() {
     lastBubbles = ui.bubbles
     stones.update(elapsed)
     climate.update(clock.seconds)
-    population.update(elapsed,uniforms.rain.value,clock.isNight)
-    gandalf.newDay(clock.day)
-    gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
-    octa.update(elapsed,clock.phase==='night'||clock.phase==='dusk')
-    gandalf.update(elapsed,clock.day,clock.isNight)
+    if(!radio.holding){
+      population.update(elapsed,uniforms.rain.value,clock.isNight)
+      gandalf.newDay(clock.day)
+      gus.update(elapsed,clock.day,clock.isNight || clock.phase==='dusk')
+      octa.update(elapsed,clock.phase==='night'||clock.phase==='dusk')
+      gandalf.update(elapsed,clock.day,clock.isNight)
+      comment(elapsed)
+    }
     journal.observe(clock.minutes)
     standings()
-    comment(elapsed)
+    brood.update()
     shoal.update()
     wings.update()
     nocturnal.update()
-    crabs.update(elapsed)
+    crabs.update(radio.holding?0:elapsed)
     const g=gandalf.position
     uniforms.climber.value.set(g.x,g.y,g.z,0)
     water.visible=lens.setFromProjectionMatrix(projection).intersectsBox(water.geometry.boundingBox!)
@@ -417,7 +452,7 @@ async function start() {
     if(water.visible)reflect.render()
     land.clip(projection)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
-      ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot)
+      ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot)
   })
 }
 

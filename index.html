@@ -87,6 +87,11 @@
             <span>Sign in</span>
           </button>
           <div id="user-button" class="round" hidden></div>
+          <button type="button" class="round" id="radio-games" aria-label="Ditto’s radio games" aria-haspopup="dialog" title="Radio games (R)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g id="receiver-icon">
+              <rect x="3" y="8" width="18" height="13" rx="3"/><path d="m5 8 13-5M6 12h5m-5 3h4m-4 3h4"/><circle cx="16" cy="15" r="3"/>
+            </g></svg>
+          </button>
           <button type="button" class="round" id="info" aria-label="Games and rivalries" aria-haspopup="dialog" aria-controls="habitat-guide" title="Games and rivalries">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9.25"/><path d="M10.75 11H12v5.5m-1.5 0h3"/>
@@ -141,6 +146,8 @@
               <button data-view="snail" title="Follow snails (8)">Snails <kbd>8</kbd></button>
               <button data-view="pumpkin" title="Follow Pumpkin (0)">Pumpkin <kbd>0</kbd></button>
               <button data-view="cricket" title="Follow crickets (C)">Crickets <kbd>C</kbd></button>
+              <button data-view="family" title="Follow turtles (T)">Turtles <kbd>T</kbd></button>
+              <button id="find-splint" title="Follow Splint (S)">Splint <kbd>S</kbd></button>
             </div>
             <label class="row" for="zoom">Zoom <output for="zoom" id="level">1.0×</output></label>
             <input type="range" id="zoom" min="1" max="5" step=".01" value="1" />
@@ -200,6 +207,36 @@
           <label class="row pause">Pause scene<input type="checkbox" role="switch" id="pause" /></label>
         </section>
       </header>
+      <div id="air-glow" hidden></div>
+      <button id="on-air" hidden title="Open radio standings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#receiver-icon"/></svg>
+        <span><strong id="air-title"></strong><span id="air-line"></span></span>
+        <b id="air-clock"></b>
+      </button>
+      <dialog id="station" aria-labelledby="radio-heading">
+        <div class="row">
+          <h2 id="radio-heading">Ditto’s radio</h2>
+          <button id="end-station" aria-label="Close radio"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </div>
+        <p>Send a scrambled warning. Ditto has to hear it, find the right button and sound the alarm. Then everyone gets 22 seconds to scramble.</p>
+        <div id="channels" role="group" aria-label="Choose a challenge">
+          <button id="tune-lava" aria-pressed="true">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29C5 29 1 20 10 10c0 6 4 5 4 5s6-6 2-13c15 10 14 27 0 27ZM13 28q-4-5 4-11 0 4 3 6t-1 5"/></svg>
+            The Floor Is Lava
+          </button>
+          <button id="tune-ice" aria-pressed="false">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2v28M4 9l24 14M4 23 28 9M12 5l4 4 4-4m-8 22 4-4 4 4M5 14l5-2-1-5m14 18-1-5 5-2M5 18l5 2-1 5M23 7l-1 5 5 2"/></svg>
+            The Water Is Frozen
+          </button>
+        </div>
+        <p id="radio-rules"></p>
+        <button id="transmit">Send warning</button>
+        <p id="radio-recap"></p>
+        <div class="row"><h3>All-time standings</h3><span id="rounds"></span></div>
+        <div id="leader-list" tabindex="0"></div>
+        <p class="radio-small">Wins / starts · Already safe? You sit this one out. Only a sole leader wears the crown.</p>
+        <div class="row" id="family-shortcuts"><button>Milo</button><button>Ditto</button><button>Leto</button><button>Riff</button><button>Splint</button></div>
+      </dialog>
       <dialog id="habitat-guide" aria-labelledby="guide-title">
         <div class="guide-heading">
           <h2 id="guide-title">Games &amp; rivalries</h2>
@@ -248,6 +285,16 @@
             <h3>The cricket mystery</h3>
             <p>Pumpkin the tarantula eats greens in public. At night she hunts lone crickets when no one’s watching. The survivors swap theories and stick together.</p>
           </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#b5e481"><use href="#baby-drawing"/></svg>
+            <h3>The drain crew &amp; Splint</h3>
+            <p>Milo climbs, Ditto tinkers, Leto helps and Riff spreads rumours. All four call the old mouse Dad. Splint spends alternate nights looking for his wooden leg.</p>
+          </section>
+          <section>
+            <svg viewBox="0 0 24 24" aria-hidden="true" style="color:#ffc571"><use href="#receiver-icon"/></svg>
+            <h3>Ditto’s radio games</h3>
+            <p>Use the radio at top right to call a lava or ice drill. Race to safety and win a crown. Nothing ever freezes or melts, but try telling Ditto that.</p>
+          </section>
         </div>
         <div class="guide-footer">
           <p>Right-click or long-press <strong>Octa</strong> to play hide &amp; seek or hide a food jar. Choose <strong>Gandalf</strong> to challenge him to reach a perch unseen.</p>
@@ -259,6 +306,11 @@
       </dialog>
       <aside id="inspection" hidden aria-labelledby="resident-name">
         <div class="identity">
+          <svg id="baby-icon" hidden viewBox="0 0 36 30" aria-hidden="true"><g id="baby-drawing">
+            <path d="M3 18q1-13 13-13t12 13Zm3 1q1 11 7 1m7 0q8 10 7-1m0-5q6-8 8-1 1 5-7 5M11 6l-1 7-6 1m16-8 1 7 5 1m-16-1h11l-3 5"/>
+            <circle cx="32" cy="13" r=".6"/>
+          </g></svg>
+          <svg id="mouse-icon" hidden viewBox="0 0 36 30" aria-hidden="true"><path d="M9 21Q3 14 11 8q9-6 16 5l7 7q-13 8-25 1Q1 23 3 14m18-2q-8-11 0-10 7 0 4 9"/><circle cx="26" cy="16" r="1.5"/></svg>
           <svg id="gus-icon" viewBox="0 0 32 28" aria-hidden="true">
                 <path d="M5 13Q2 5 9 5Q12 5 13 8H19Q20 5 23 5Q30 5 27 13C35 20 23 24 16 24S-3 20 5 13Z"/>
                 <path d="M7 10L11 11M25 10L21 11M7 19Q16 15 25 19M14 14h.2M18 14h.2"/>
@@ -319,6 +371,11 @@
             <span id="trait"></span><output></output>
             <div role="meter" aria-labelledby="trait" aria-valuemin="0" aria-valuemax="100"></div>
           </div>
+        </div>
+        <div id="family-card" hidden>
+          <strong id="crew-today"></strong>
+          <p id="crew-note"></p>
+          <div id="night-crew"><button id="crew-next">Next resident</button><button id="crew-radio">Radio games</button></div>
         </div>
         <div id="night-watch" hidden>
           <div id="alibi"></div>

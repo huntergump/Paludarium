@@ -84,6 +84,13 @@ export class Octopus {
   private bed?:Mussels
   private stone=0
   private touched=false
+  private distraction=0
+  coverFromLeto(){
+    if(this.act!=='stalk' || this.time<this.distraction+12)return false
+    this.distraction=this.time+2.5
+    this.suspicion=0
+    return true
+  }
   private nextBlink=4
   private returnNode=nursery.clone()
   act:Act='explore'
@@ -645,7 +652,7 @@ export class Octopus {
       if(g.leaf){this.leave();return}
       // A defensive glance only counts on this committed attempt, never
       // just because he saw Octa swimming past on some other errand.
-      this.suspicion=g.seesOcta()?this.suspicion+dt:0
+      this.suspicion=this.time>=this.distraction && g.seesOcta()?this.suspicion+dt:0
       if(this.suspicion>.19){
         this.streak=0
         this.spotted++
@@ -664,7 +671,7 @@ export class Octopus {
     }
     this.target.copy(gus.position).addScaledVector(facing(gus.yaw),-.41*frogScale)
     this.target.y+=.04
-    if(noticed(gus,this.position,this.reef))this.suspicion+=dt*(1-.7*this.camo)
+    if(this.time>=this.distraction && noticed(gus,this.position,this.reef))this.suspicion+=dt*(1-.7*this.camo)
     else this.suspicion=0
     if(this.suspicion>.26){
       this.embarrassed=this.time+5

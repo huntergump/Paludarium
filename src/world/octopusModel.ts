@@ -195,7 +195,7 @@ export function octopusModel(o:Octopus,uniforms:Uniforms){
   const hit=(ray:Raycaster)=>ray.intersectObject(root,true)[0]
   const speechAnchor=(p:Vector3)=>head.localToWorld(p.set(0,.91,-.13))
   function update(view?:Frustum,reflection?:Frustum){
-    const t=o.time,dt=t-last
+    const t=o.time,dt=Math.max(0,t-last)
     last=t
     const move=MathUtils.smoothstep(o.velocity.length(),.05,2.1)
     const breath=MathUtils.lerp(Math.sin(t*2.5),Math.sin(t*5),move)

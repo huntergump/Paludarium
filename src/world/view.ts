@@ -41,7 +41,7 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
 
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
     follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
-      inspect:(ray:Raycaster)=>boolean|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|{kind:'cricket'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}},
+      inspect:(ray:Raycaster)=>boolean|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|{kind:'family'|'cricket'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}},
     splash: (p: Vector3) => void, director?:AmbientDirector) {
   const camera = new PerspectiveCamera(fov,1,.35,115)
   const pointer = new Vector2(), gaze = new Vector2()
@@ -114,7 +114,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   function manual(){
     if(ui.camera!=='manual')ui.select('manual')
   }
-  function smallResident(){return ui.crab>=0 || ui.camera==='shrimp' || ui.camera==='dragonfly' || ui.camera==='fly' || ui.onFoot || ui.onWatch}
+  function smallResident(){return ui.camera==='family' || ui.crab>=0 || ui.camera==='shrimp' || ui.camera==='dragonfly' || ui.camera==='fly' || ui.onFoot || ui.onWatch}
   function tracking(){return smallResident() || ui.camera==='gus' || ui.camera==='octa' || ui.camera==='gandalf'}
   function closeUp(on:boolean){
     if(ui.closeUp===on)return
@@ -263,7 +263,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       rotate(6*Math.sin(tour*.049))
     }else if(following){
       // Compensate for the target's depth in the shifted perspective lens.
-      const p=follow(ui.onWatch?9:ui.onFoot?8:mode==='shrimp'||mode==='dragonfly'||mode==='fly'?7:crab?5+ui.crab:mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
+      const p=follow(mode==='family'?10:ui.onWatch?9:ui.onFoot?8:mode==='shrimp'||mode==='dragonfly'||mode==='fly'?7:crab?5+ui.crab:mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
       if(resident && mode!=='gandalf')lift=2.94*MathUtils.smoothstep(p.y,-4,-.35)
       // Look over the foreground sand ridge when following Octa home.
       if(mode==='octa')lift+=4.65*(1-MathUtils.smoothstep(p.y,-8.1,-5.1))

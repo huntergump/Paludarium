@@ -49,6 +49,8 @@ export default defineConfig({
         codeSplitting: {
           includeDependenciesRecursively: false,
           groups: [
+            { name: 'save-validation', test: /[\\/]node_modules[\\/]zod[\\/]/ },
+            { name: 'habitat-layout', test: /[\\/]world[\\/](habitat|canopy|trails)\.ts$/ },
             { name: 'three-core', test: /three\.core\.js$/ },
             { name: 'three-renderer', test: /three\.module\.js$/ },
           ],

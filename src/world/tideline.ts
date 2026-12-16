@@ -43,8 +43,8 @@ export class Walker {
   get bank(){return beaches.includes(this.site.edge)}
   get sand(){return floor.includes(this.site.edge)}
   stop(){this.legs=[];this.speed=0}
-  go(target:Station){
-    this.legs=this.paths.route(this.site,target,undefined,-1,true)
+  go(target:Station,groundOnly=true){
+    this.legs=this.paths.route(this.site,target,undefined,-1,groundOnly)
   }
   pose(dt:number){
     footing(this.paths,this.site,this.offset,this.position,surface)

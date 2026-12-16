@@ -236,6 +236,45 @@ export function soundscape(ctx:BaseAudioContext){
     source.onended=()=>{source.disconnect();gain.disconnect();pan.disconnect()}
     source.start()
   }
+  // The receiver cuts in and out. Brief, filtered vowel sounds under
+  // the static make the two calls recognisable even without captions.
+  function radio(cue:'signal'|'static'|'alarm'|'tick',game?:'lava'|'ice'){
+    const now=ctx.currentTime
+    function burst(offset:number,length:number,hz:number,level:number,formant=0){
+      const start=now+offset,gain=ctx.createGain()
+      const voice=hz?ctx.createOscillator():ctx.createBufferSource()
+      if('frequency' in voice){
+        voice.type=formant?'sawtooth':'sine'
+        voice.frequency.setValueAtTime(hz,start)
+        voice.frequency.exponentialRampToValueAtTime(hz*(formant?.82:1.18),start+length)
+      }else{
+        const buffer=ctx.createBuffer(1,Math.ceil(length*ctx.sampleRate),ctx.sampleRate)
+        const noise=buffer.getChannelData(0)
+        for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1
+        voice.buffer=buffer
+      }
+      const band=ctx.createBiquadFilter()
+      band.type='bandpass';band.frequency.value=formant || hz || 2020
+      band.Q.value=formant?4:.74
+      gain.gain.setValueAtTime(0,start)
+      gain.gain.linearRampToValueAtTime(level,start+.013)
+      gain.gain.exponentialRampToValueAtTime(.0001,start+length)
+      voice.connect(band).connect(gain).connect(wildlife)
+      voice.onended=()=>{voice.disconnect();band.disconnect();gain.disconnect()}
+      voice.start(start);voice.stop(start+length)
+    }
+    if(cue==='tick'){burst(0,.1,820,.052);return}
+    if(cue==='alarm'){
+      for(let i=0;i<4;i++)burst(i*.22,.38,(game==='ice'?652:442)*(i%2?1.34:1),.074)
+      return
+    }
+    burst(0,.43,0,.19);burst(.21,.18,0,.12);burst(.39,.26,0,.15)
+    if(cue==='signal'){
+      const vowels=game==='ice'?[460,320,2160]:[570,810,640]
+      vowels.forEach((v,i)=>burst(.12+i*.28,.29,152+i*14,.18,v))
+      burst(.56,.54,0,.18)
+    }
+  }
   const songs=new WeakMap<Cricket,number>()
   let nextCall=ctx.currentTime+2+Math.random()*4, nextMix=-1,nextGust=ctx.currentTime+1
   function update(camera:PerspectiveCamera,sky:Vector4,rain:number,flies:readonly FlyingSource[],frog?:Bullfrog,jar?:FoodJar,crickets:readonly Cricket[]=[]){
@@ -300,7 +339,7 @@ export function soundscape(ctx:BaseAudioContext){
       nextCall=t+(depth>.55?4+Math.random()*7:night?1.4+Math.random()**2*8:4+Math.random()**2*14)
     }
   }
-  return {master,update,splash,levels}
+  return {master,update,splash,levels,radio}
 }
 
 export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
@@ -361,6 +400,9 @@ export function ambience(button: HTMLButtonElement, pause: HTMLInputElement) {
     // Wait for the first scene frame so restored pause and camera settings apply.
     if(!audio)sync()
     if(audio?.state==='running')mixer?.update(camera,sky,rain,flies,frog,jar,crickets)
+  }
+  mix.radio=(cue:Parameters<ReturnType<typeof soundscape>['radio']>[0],game?:'lava'|'ice')=>{
+    if(shouldPlay() && audio?.state==='running')mixer?.radio(cue,game)
   }
   mix.splash=(position:Vector3,small:boolean)=>{
     if(shouldPlay() && audio?.state==='running')mixer?.splash(position,small)

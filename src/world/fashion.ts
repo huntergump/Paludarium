@@ -5,9 +5,10 @@ import type { Sight } from './sight.ts'
 import type { Lagoon } from './shrimp.ts'
 import type { AirCrew } from './dragonfly.ts'
 import type { NightGarden } from './nightGarden.ts'
+import type { Speech } from './speech.ts'
 import type { Chameleon } from './chameleon.ts'
 import { Hermit, fitTime, type Job, type Opinion } from './hermit.ts'
-import { algaeCount, beaches, design, designers, favourite, floor, looseLimit, looseReserve, margins, matches, snailLimit } from './fashionData.ts'
+import { algaeCount, beaches, design, designers, exits, favourite, floor, looseLimit, looseReserve, margins, matches, snailLimit } from './fashionData.ts'
 import { footing, outlet, Snail } from './tideline.ts'
 import { planStash } from './shellStash.ts'
 import { banks, gardens } from './gatherings.ts'
@@ -31,6 +32,7 @@ export class Fashion {
   readonly lagoon:Lagoon
   air?:AirCrew
   garden?:NightGarden
+  neighbours:{position:Vector3,speech:Speech,name:string,index:number,inside:number}[]=[]
   readonly hermits:Hermit[]
   readonly snails:Snail[]
   readonly loose:Loose[]=[]
@@ -161,6 +163,12 @@ export class Fashion {
     s.retreat=MathUtils.damp(s.retreat,alarm?1:0,alarm?7:1.6,dt)
     s.walk(dt,(Math.abs(s.position.x)<18?.31:.235)*(1-.62*s.retreat))
     if(s.wait)return
+    // Alerted grazers use the same root to get back down to the sand.
+    if(exits.includes(s.site.edge) && !s.walking && s.site.t<1){
+      s.go(at(s.site.edge,1))
+      s.wait=12
+      return
+    }
     // Graze en route on long trips, then resume the original journey.
     const hungry=s.hunger>50 && !alarm
     const patch=s.walking?(hungry?this.algae.find(a=>!a.regrow && a.position.distanceToSquared(s.position)<.14):undefined):
@@ -234,6 +242,7 @@ export class Fashion {
       if(s.alive && !s.hidden && !s.onMission && !s.shot && !s.alert &&
         ask(s.position,{id:1000+s.seed,name:s.name,kind:'shrimp',speech:s.speech}))return
     }
+    for(const r of this.neighbours)if(!r.inside && ask(r.position,{id:12+r.index,name:r.name,kind:'neighbour',speech:r.speech}))return
     if(this.garden){
       const p=this.garden.pumpkin
       if(!p.inside && !p.sneaking && ask(p.position,{id:11,name:'Pumpkin',kind:'pumpkin',speech:p.speech}))return

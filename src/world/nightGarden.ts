@@ -230,6 +230,7 @@ export class NightGarden {
     if(o.gus.site!=='mud')a.push({name:'Gus',position:o.gus.position,speech:o.gus.speech})
     if(o.act!=='sleep' && o.act!=='dig' && o.act!=='hide')a.push({name:'Octa',position:o.position,speech:o.speech})
     if(!g.leaf)a.push({name:'Gandalf',position:g.position,speech:g.speech})
+    for(const child of f.neighbours)if(!child.inside)a.push(child)
     for(const c of game.pair)a.push(c)
     for(const h of f.hermits)a.push(h)
     for(const s of shrimp)if(s.alive)a.push(s)

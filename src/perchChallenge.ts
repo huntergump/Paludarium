@@ -99,6 +99,7 @@ export function perchChallenge(c:Chameleon,ui:ReturnType<typeof controls>){
   prev.onclick=()=>cycle(-1)
   next.onclick=()=>cycle(1)
   play.onclick=()=>{
+    if(ui.broadcast)return
     if(ui.paused)return
     if(c.challenge>=0)c.tap()
     else c.start(selected)
@@ -148,7 +149,7 @@ export function perchChallenge(c:Chameleon,ui:ReturnType<typeof controls>){
       prev.hidden=next.hidden=active
       stop.hidden=!active
     }
-    const busy=ui.paused || !!c.leaf || c.hunting || c.beingTeased
+    const busy=ui.broadcast || ui.paused || !!c.leaf || c.hunting || c.beingTeased
     if(play.disabled!==busy)play.disabled=busy
     label(record,c.clears+' of '+c.attempts+' won')
     label(goal,active?(c.alert?'Eyes on you!':'Coast clear'):'Reach a perch unseen')

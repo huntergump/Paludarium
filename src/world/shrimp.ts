@@ -151,7 +151,7 @@ export class Lagoon {
   readonly game:ShellGame
   readonly octa:Octopus
   private sight:Sight
-  private nav:Navigation
+  readonly nav:Navigation
   private prank:MudPrank
   private random:()=>number
   private shelters:Vector3[]=[]
