@@ -140,7 +140,13 @@ export class Octopus {
     this.ripple=ripple
     this.random=random
   }
+  private get pipeBed(){
+    const pipe=this.reef.nav.space.outfall
+    return pipe && this.back.at(-1)?.point===pipe.entrance?pipe:undefined
+  }
   get status(){
+    if(this.pipeBed && this.act==='home')return 'Heading to the warm drain'
+    if(this.pipeBed && this.act==='sleep')return 'Napping in the warm pipe'
     if(this.act==='shrimp' && this.accomplice?.order==='bargain')return 'Making a deal'
     return this.jar?.status??(this.prank?'Sneaking up on Gandalf':names[this.act])
   }
@@ -176,7 +182,9 @@ export class Octopus {
   snapshot():Save{
     const jar=this.vessel
     const exit=this.jar?this.walk:this.back
-    const p=this.act==='hide'?this.returnNode:exit.at(-1)?.point??this.position
+    const end=this.walk.at(-1)?.point
+    const p=this.act==='hide'?this.returnNode:exit.at(-1)?.point??
+      (end && end===this.reef.nav.space.outfall?.entrance?end:this.position)
     return {spot:[p.x,p.y,p.z],hunger:this.hunger.value,fun:this.fun,meals:this.meals,
       streak:this.streak,best:this.best,pokes:this.pokes,spotted:this.spotted,games:this.games,wins:this.wins,
       cooldown:Math.max(0,this.nextPrank-this.time),
@@ -530,14 +538,15 @@ export class Octopus {
       if(this.back.length || this.walk.length)this.leave()
       return true
     }
-    if(this.walk.length && this.back.length)return true
-    const start=this.act==='sleep'||this.act==='dig'?doorstep:this.position
+    const pipe=this.pipeBed
+    if(!pipe && this.walk.length && this.back.length && this.act!=='home')return true
+    const start=this.path.length?this.position:pipe?.entrance??(this.act==='sleep'||this.act==='dig'?doorstep:this.position)
     const banks=this.reef.shore.banks.slice().sort((a,b)=>a.point.distanceToSquared(start)-b.point.distanceToSquared(start))
     for(const bank of banks.slice(0,10)){
       for(const angle of [0,.85,-.85,1.7,-1.7]){
         const trip=this.reef.climb(start,bank,angle,.36)
         if(!trip)continue
-        if(start===doorstep)trip.path.unshift(this.position.clone())
+        if(start!==this.position)trip.path.unshift(this.position.clone())
         return this.go('shore',trip.path,trip.walk)
       }
     }
@@ -601,6 +610,12 @@ export class Octopus {
   }
 
   private choose(evening:boolean){
+    const pipe=this.reef.nav.space.outfall
+    if(evening && pipe && this.random()<.45 && this.travel('home',pipe.entrance)){
+      this.back=[{point:pipe.entrance,normal:up}]
+      this.walk=[{point:pipe.pillow,normal:up}]
+      return
+    }
     if(evening && this.travel('home',doorstep)){
       this.back=[{point:doorstep,normal:up}]
       this.walk=[{point:den.clone().setY(den.y+.32),normal:up}]
@@ -783,6 +798,11 @@ export class Octopus {
         if(t>this.wait || evening)this.leave()
         break
       case 'home':
+        if(this.pipeBed){
+          this.act='sleep'
+          this.quip(['Heated seats.','Eight arms. One hot tub.','My secret spa.'])
+          break
+        }
         this.act='dig'
         this.age=0
         break
@@ -792,7 +812,7 @@ export class Octopus {
         if(t>2.9)this.act='sleep'
         break
       case 'sleep':
-        this.cleared=this.time
+        if(!this.pipeBed)this.cleared=this.time
         if(!evening)this.leave()
         break
       default:

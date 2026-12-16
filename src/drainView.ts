@@ -12,7 +12,7 @@ const actions={
 }
 const rules={
   lava:'Get wet or reach a floating platform. Leto has to pick up Splint and get them both to a raft.',
-  ice:'Make for dry land. Shrimp can shelter at the pipe. Snails will need a very good head start.',
+  ice:'Fish race into the warm hole in the far-right drain. Shrimp have their own pipe. Everyone else heads for dry land.',
 }
 const label=(e:Element,s:string)=>{if(e.textContent!==s)e.textContent=s}
 const get=(id:string)=>document.getElementById(id)!

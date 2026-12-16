@@ -231,8 +231,8 @@ const drain=z.strictObject({
     scores:z.array(row).check(z.maxLength(96),z.refine(rows=>new Set(rows.map(r=>r[0])).size===rows.length)),
     rounds:z.tuple([count,count]),pending:z.optional(game),
     snailWins:z.optional(count),assists:z.optional(count),
-    last:z.optional(z.strictObject({kind:game,winners:z.array(identity).check(z.maxLength(64)),
-      entrants:z.array(identity).check(z.maxLength(64)),rescued:z.boolean()})),
+    last:z.optional(z.strictObject({kind:game,winners:z.array(identity).check(z.maxLength(96)),
+      entrants:z.array(identity).check(z.maxLength(96)),rescued:z.boolean()})),
   }),
 })
 

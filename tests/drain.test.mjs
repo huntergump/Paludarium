@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Texture } from 'three'
-import { crabPaths, layout, make, sight, water } from './residents.mjs'
+import { cameraBounds, frameCamera } from '../src/world/view.ts'
+import { PerspectiveCamera, Texture } from 'three'
+import { banks, crabPaths, layout, make, sight, water } from './residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
 import { Chameleon } from '../src/world/chameleon.ts'
 import { LandMap } from '../src/world/land.ts'
@@ -13,7 +14,12 @@ import { Fashion } from '../src/world/fashion.ts'
 import { Speech } from '../src/world/speech.ts'
 import { Journal } from '../src/world/journal.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
-import { Drain, porch } from '../src/world/drain.ts'
+import { FishSchool, schoolWater } from '../src/world/fish.ts'
+import { Academy } from '../src/world/academy.ts'
+import { SwimSpace } from '../src/world/swim.ts'
+import { Outfall } from '../src/world/outfall.ts'
+import { pipe } from '../src/world/shrimp.ts'
+import { Drain, arch, porch } from '../src/world/drain.ts'
 import { inspectedSubject, resolveSubject, story, subjectKey, subjectLabel } from '../src/world/events.ts'
 import { at, box, radio, sewer } from '../src/world/drainData.ts'
 import { drainModel } from '../src/world/drainModel.ts'
@@ -431,4 +437,83 @@ test('distance decides whether Leto can save Splint and win lava',()=>{
     assert.equal(r.last.rescued,r.last.winners.includes(3))
   }
   assert.deepEqual(outcomes,[true,false])
+})
+
+test('following a fish into the drain keeps the broken panel on screen at high zoom',()=>{
+  const {lip}=new Outfall(arch(crabPaths))
+  const camera=new PerspectiveCamera()
+  for(const [w,h] of [[390,844],[1280,800],[3440,1440],[5120,1440]])for(const zoom of [5,8,12]){
+    const {right}=cameraBounds(w/h,zoom,0)
+    frameCamera(camera,w,h,Math.min(right,lip.x),lip.y,0,zoom)
+    const p=lip.clone().project(camera)
+    assert.ok(Math.abs(p.x)<.86 && Math.abs(p.y)<.86)
+  }
+})
+
+test('only the ice alarm calls all 28 fish, through the warm opening and back out',()=>{
+  const {d,r,save}=family()
+  const vent=new Outfall(arch(crabPaths)),w=schoolWater(layout,banks,pipe,vent)
+  const school=d.school=new FishSchool(w)
+  const academy=new Academy(school,d.book,sight,75)
+  academy.enrol(1,12)
+  assert.equal(eligible('fish','lava'),false)
+  assert.ok(eligible('fish','ice'))
+  assert.ok(w.obstacle(vent.pillow,.3))
+  r.start('ice')
+  advance(d,()=>r.stage==='race')
+  const fish=r.runners.filter(run=>run.player.role==='fish')
+  assert.equal(fish.length,28)
+  assert.ok(fish.every(run=>!run.arrived))
+  const previous=school.fish.map(f=>f.position.clone()),crossed=new Set()
+  for(let tick=0;tick<15*42;tick++){
+    academy.update(1/15,1,12+tick/450)
+    d.update(1/15,1,12+tick/450)
+    for(const [i,f] of school.fish.entries()){
+      assert.ok(previous[i].distanceTo(f.position)<.53)
+      if(f.pipeExit && previous[i].z>=vent.lip.z && f.position.z<vent.lip.z){
+        assert.ok(f.position.distanceTo(vent.lip)<.32)
+        crossed.add(30+i)
+      }
+      if(!f.pipeExit && !f.outing)assert.equal(w.obstacle(f.position,f.radius),null,f.type.name+' at '+tick)
+      previous[i].copy(f.position)
+    }
+    if(tick===280){
+      const state=school.snapshot()
+      academy.update(0,1,12.62)
+      assert.deepEqual(school.snapshot(),state)
+      snapshot.shape.fish.parse(state)
+      assert.ok(state.every(([x,y,z],i)=>!w.obstacle(vent.lip.clone().set(x,y,z),school.fish[i].radius)))
+    }
+  }
+  const {radio}=save(),ids=fish.map(r=>r.player.id)
+  assert.ok(!school.drill.active && school.fish.every(f=>!f.evacuating && !f.pipeExit))
+  assert.ok(ids.every(id=>radio.last.entrants.includes(id)))
+  assert.ok(crossed.size>=18)
+  assert.ok(radio.last.winners.filter(id=>ids.includes(id)).every(id=>crossed.has(id)))
+  assert.equal(radio.scores.filter(row=>ids.includes(row[0]) && row[4]===1).length,28)
+  assert.ok(radio.scores.filter(row=>ids.includes(row[0]) && row[5]===1).length>=18)
+})
+
+test('Octa can sleep in the heated bend, swim back out at dawn and escape an ice drill',()=>{
+  const vent=new Outfall(arch(crabPaths))
+  const volume=new SwimSpace(layout,[...banks.roots,pipe],vent)
+  for(const escape of [false,true]){
+    const {o}=make(1,volume)
+    for(let n=0;n<1800 && o.act!=='sleep';n++)o.update(.05,true)
+    assert.equal(o.act,'sleep')
+    assert.ok(o.position.distanceTo(vent.pillow)<.01)
+    assert.deepEqual(o.snapshot().spot,vent.entrance.toArray())
+    assert.match(o.status,/pipe/)
+    if(escape)assert.ok(o.escape(true))
+    let crossed=false
+    for(let i=0;i<400;i++){
+      const from=o.position.clone()
+      o.update(.05,false,escape)
+      if(o.position.distanceTo(vent.lip)<.3)crossed=true
+      assert.ok(o.position.distanceTo(from)<.31)
+    }
+    assert.ok(crossed)
+    if(escape)assert.ok(o.position.y>.07)
+    assert.notEqual(o.act,'sleep')
+  }
 })

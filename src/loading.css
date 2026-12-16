@@ -25,7 +25,8 @@
 #arrival::after {
   background: url('./pool-edge.svg') center / 100% 100% no-repeat;
 }
-#arrival .gus {
+#arrival .illustration {
+  visibility: hidden;
   display: block;
   width: min(100vw, 83vh, 744px);
   height: auto;
@@ -65,5 +66,5 @@
 }
 @media (max-aspect-ratio: 4/5) {
   #arrival::after { background-size: 122% 100% }
-  #arrival .gus { width: 108vw }
+  #arrival .illustration { width: 108vw }
 }

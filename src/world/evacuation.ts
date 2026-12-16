@@ -4,6 +4,7 @@ import type { Landing } from './refuges.ts'
 import type { Station } from './crabPaths.ts'
 import type { Cricket, Pumpkin } from './nightGarden.ts'
 import type { Snail } from './tideline.ts'
+import type { Fish } from './fish.ts'
 import type { Hermit } from './hermit.ts'
 import type { Shrimp } from './shrimp.ts'
 import type { Dragonfly } from './dragonfly.ts'
@@ -42,6 +43,7 @@ export class Run {
 
   get arrived(){
     const {role,position}=this.player
+    if(role==='fish')return !!this.d.school?.drill?.safe(this.player.body as Fish)
     if(role==='mouse')return false
     if(role==='shrimp')return position.distanceTo(refuge)<.46
     if(['dragonfly','climber','spider','cricket'].includes(role) || this.player.id===3 && !this.ice)return this.landed

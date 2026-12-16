@@ -1,4 +1,5 @@
-import { CatmullRomCurve3, BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type Material, type Vector3 } from 'three'
+import { rows, sides, ring, panel } from './outfall.ts'
+import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type Material, type Vector3 } from 'three'
 import { bead, enamel } from './crabModel.ts'
 import { MeshData, sweep, V } from './mesh.ts'
 import type { Uniforms } from './space.ts'
@@ -355,15 +356,8 @@ function brand(group:Group){
 // Rolled iron sheet around a curved outfall. Missing quads leave actual
 // jagged openings with a second, much darker inner wall visible through them.
 function drain(){
-  const g=new MeshData(),path=new CatmullRomCurve3([
-    V(0,.37,.05),V(.03,.38,-1.5),V(1,.31,-2.97),V(3.58,.03,-3.45),
-    V(5.63,-1.2,-3.74),V(6.73,-4.76,-3.9),V(8.62,-6.1,-3.7),V(12.2,-6.3,-3.72)])
-  const n=64,m=48,frames=path.computeFrenetFrames(n,false),random=randomSource(292)
-  const ring=(i:number,j:number,r:number)=>{
-    const a=tau*j/m
-    return path.getPointAt(i/n).addScaledVector(frames.normals[i],r*cos(a)).addScaledVector(frames.binormals[i],r*sin(a))
-  }
-  const holes=[[12,10,3,4],[20,36,4,3],[25,13,2,4],[33,9,3,4],[44,37,3,5],[37,17,2,3],[16,7,2,2]]
+  const g=new MeshData(),n=rows,m=sides,random=randomSource(292)
+  const holes=[[12,10,3,4],[20,36,4,3],[25,13,2,4],[33,9,3,4],panel,[37,17,2,3],[16,7,2,2]]
   for(const inner of [false,true]){
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
       const edge=holes.reduce((v,[x,y,a,b])=>Math.min(v,((i-x)/a)**2+((j-y)/b)**2),10)
@@ -611,7 +605,7 @@ export function drainModel(d:Drain,u:Uniforms,stone?:Material){
     if(serial!==revision || (serial && d.time>=refresh)){
       refresh=d.time+.5
       revision=serial
-      const all=d.cast()
+      const all=d.cast(true)
       holders=(['lava','ice'] as const).map(kind=>{
         const id=leader(r.scores,kind)
         return all.find(a=>a.id===id)!

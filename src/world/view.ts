@@ -31,12 +31,16 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
   function reach(deg:number) {
     const a=MathUtils.degToRad(deg), c=Math.cos(a), s=Math.sin(a)
     if (c<=w*s) return Infinity
-    return Math.max(5, (radius*w-6*(s+w*c))/(c-w*s))
+    return (radius*w-6*(s+w*c))/(c-w*s)
   }
   let maxTurn=48
   while(maxTurn>0 && reach(maxTurn)>52)maxTurn--
   const bounded=clamp(angle,-maxTurn,maxTurn)
-  return {maxTurn,left:Math.min(0,-57+reach(bounded)),right:Math.max(0,57-reach(-bounded))}
+  // Keep the east drain in reach when following a fish into the bend.
+  // Use the projected bank edge instead of reserving five units at every zoom.
+  const east=MathUtils.smoothstep(zoom,1.5,4)
+  return {maxTurn,left:Math.min(0,-57+Math.max(5,reach(bounded))),
+    right:Math.max(0,57+.85*east-Math.max(5-4.35*east,reach(-bounded)))}
 }
 
 export type Resident='gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|

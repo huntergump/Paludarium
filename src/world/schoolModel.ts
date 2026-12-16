@@ -89,7 +89,7 @@ export function schoolModel(a:Academy,u:Uniforms){
   function update(){
     for(const [i,obj] of finds.entries()){
       obj.visible=false
-      if(!a.exhibit)continue
+      if(a.school.drill?.active || !a.exhibit)continue
       const id=a.groups[a.exhibit[1]][i]
       if(a.hasSpring(id)){
         const f=a.fish[id]
@@ -103,7 +103,7 @@ export function schoolModel(a:Academy,u:Uniforms){
         obj.position.y-=.34
       }
     }
-    const live=a.lab.active
+    const live=a.lab.active && !a.school.drill?.active
     for(let i=0;i<2;i++){
       const progress=Math.min(1,a.progress(i))
       bubbles[i].visible=live && a.trial===0

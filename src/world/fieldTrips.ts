@@ -169,7 +169,7 @@ export class FieldTrips {
   update(a:Academy,dt:number){
     this.scan-=dt;this.lift-=dt;this.next-=dt;this.chase-=dt
     if(this.jump)this.leap(a,dt,this.jump)
-    else if(a.free && this.next<=0 && !a.seen[0] && a.visitor!==0)this.launch(a)
+    else if(!this.broadcast && a.free && this.next<=0 && !a.seen[0] && a.visitor!==0)this.launch(a)
     else if(this.runway){a.release(0);this.runway=undefined}
     this.elevator(a,dt)
     if(a.free && a.habitat && this.chase<=0 && !a.seen[10] && a.visitor!==10){

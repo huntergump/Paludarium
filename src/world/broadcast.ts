@@ -28,6 +28,11 @@ const lines:Record<Game,Line[]>={
     ['Abandon ship!','Retreat to the high bank!'],['High ground. Now!','Shells above the ice!'],
   ],
 }
+const fishLines:Record<number,string>={
+  0:'Is the pipe a slide?',3:'I know a shortcut!',7:'There goes my quiet spot.',
+  12:'Going down!',13:'I heard it’s a spa.',14:'Last fin in!',20:'Brrring!',
+  24:'A field trip!',25:'Heat rises. Go right!',26:'Buddy up!',27:'Single file, please.',
+}
 const visitors:Partial<Record<Player['role'],Line>>={
   cricket:['Question the witnesses!','Buddy system!'],hermit:['Save the outfit!','Mind the finish!'],
   shrimp:['Remote work!','Meet at the pipe!'],dragonfly:['Landing clearance?','Diverting to log.'],
@@ -35,7 +40,7 @@ const visitors:Partial<Record<Player['role'],Line>>={
 
 export function eligible(role:Player['role'],game:Game){
   if(role==='mouse')return true
-  if(role==='shrimp')return game==='ice'
+  if(role==='fish'||role==='shrimp')return game==='ice'
   if(['spider','climber','cricket','mouse','dragonfly'].includes(role))return game==='lava'
   return true
 }
@@ -198,7 +203,8 @@ export class Broadcast {
       s.warned=false
       if(!ice)s.stop()
     }
-    this.runners=d.cast().filter(p=>{
+    if(ice)d.school?.drill?.start(d.random)
+    this.runners=d.cast(ice).filter(p=>{
       if(!eligible(p.role,kind))return false
       // A snail already on the bottom shouldn't win every lava game.
       // Raft and pipe users must reach a particular refuge regardless of height.
@@ -212,12 +218,13 @@ export class Broadcast {
     this.leto=this.runners.find(r=>!ice && r.player.id===3)
     this.splint=this.runners.find(r=>r.player.id===5)
     const entered=new Set(this.runners.map(r=>r.player.body))
-    for(const p of d.cast())if(!entered.has(p.body))p.speech?.clear()
+    for(const p of d.cast(ice))if(!entered.has(p.body))p.speech?.clear()
     for(const r of this.runners){
       const p=r.player
-      if(p.speech && (p.id<=11 || this.random()<.23)){
-        const text=lines[kind][p.id-1]??visitors[p.role]
-        p.speech.say(text??'Run!',{delay:this.random()*5,important:p.id<=5,duration:2.1})
+      if(p.speech && (p.id<=11 || (p.role==='fish' && p.id>=54) || this.random()<.23)){
+        const text=p.role==='fish'?fishLines[p.id-30]:lines[kind][p.id-1]??visitors[p.role]
+        if(!text)continue
+        p.speech.say(text,{delay:this.random()*5,important:p.id<=5,duration:2.1})
       }
     }
     this.announce(ice?'ICE! Probably.':'LAVA! Apparently.')
@@ -249,11 +256,12 @@ export class Broadcast {
         id===2?'Curious. Nothing happened.':won?'Safe!':'That counted?',{delay:this.random()*2})
     }
     if(this.rescued && this.leto?.arrived)this.d.helped()
+    if(kind==='ice')this.d.school?.drill?.release()
     this.last={kind,winners,entrants,rescued:winners.includes(5)}
     // Bound departed recruits without ever evicting a current player
     // or either game's highest score.
     if(this.scores.length>96){
-      const current=new Set(this.d.cast().map(p=>p.id))
+      const current=new Set(this.d.cast(true).map(p=>p.id))
       const top=new Set([...ranking(this.scores,'lava').slice(0,12),...ranking(this.scores,'ice').slice(0,12)].map(r=>r[0]))
       const keep=(row:Score)=>Number(current.has(row[0]) || top.has(row[0]))
       this.scores.sort((a,b)=>keep(b)-keep(a) || b[3]+b[5]-a[3]-a[5])
@@ -267,9 +275,10 @@ export class Broadcast {
   private move(dt:number){
     const returning=this.stage==='return'
     if(returning){
-      for(const r of this.runners)r.player.speech?.update(dt)
+      for(const r of this.runners)if(r.player.role!=='fish')r.player.speech?.update(dt)
       if(this.age>.94)this.pendingRelease=this.pendingRelease.filter(r=>!r.release(dt))
     }else for(const r of this.runners){
+      if(r.player.role==='fish')continue
       if(r===this.splint && this.leto?.carrying)r.player.speech?.update(dt)
       else r.step(dt)
     }

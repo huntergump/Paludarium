@@ -3,6 +3,8 @@ import type { Snapshot } from '../save.ts'
 import { bed, randomSource, type Habitat, type Limb, type Stone } from './habitat.ts'
 import { fishTypes, type FishType } from './fishData.ts'
 import { Navigation } from './navigation.ts'
+import { IceDrill } from './iceDrill.ts'
+import type { Outfall } from './outfall.ts'
 import { Speech } from './speech.ts'
 import { SwimSpace } from './swim.ts'
 
@@ -19,8 +21,8 @@ const backUp=new Set(['hover','dig','probe'])
 
 // The crab banks have underwater footings as well as walkable roots.
 // Keep this extra clearance separate from the paths used to enter the forts.
-export function schoolWater(layout:Habitat,banks:{roots:Limb[],rocks:Stone[]},pipe:Limb){
-  return new SwimSpace({...layout,rocks:layout.rocks.concat(banks.rocks)},[...banks.roots,pipe])
+export function schoolWater(layout:Habitat,banks:{roots:Limb[],rocks:Stone[]},pipe:Limb,outfall?:Outfall){
+  return new SwimSpace({...layout,rocks:layout.rocks.concat(banks.rocks)},[...banks.roots,pipe],outfall)
 }
 
 // Independent locomotion. Positions are in the same volume as Octa and the
@@ -30,6 +32,8 @@ export class Fish {
   readonly speech=new Speech()
   course?:{path:Vector3[],goal:Vector3,pace:number,face:number,ready:boolean}
   activity=''
+  evacuating=false
+  pipeExit?:Vector3
   outing?:Vector3
   readonly radius:number
   readonly position=new Vector3()
@@ -128,7 +132,7 @@ export class Fish {
   }
 
   startle(){
-    if(this.startled>0 || this.outing)return
+    if(this.startled>0 || this.outing || this.evacuating)return
     this.course=undefined
     this.startled=.85
     this.rest=this.sleep=0
@@ -284,7 +288,7 @@ export class Fish {
       const cruise=c.pace*(1+.055*sin(this.time*3+index))
       this.speed=damp(Math.max(this.speed,0),Math.min(cruise,last?distance*4:cruise)*ahead,9,dt)
       const step=Math.min(distance,this.speed*dt)
-      if((this.sense-=dt)<=0){
+      if(!this.pipeExit && (this.sense-=dt)<=0){
         this.sense=.085+index%5*.009
         this.avoid.setScalar(0)
         for(const f of others){
@@ -303,7 +307,7 @@ export class Fish {
       if(this.avoid.lengthSq() && (!space.clear(p,probe,this.radius) ||
           !space.clear(probe,target,this.radius)))forward.copy(delta)
       probe.copy(p).addScaledVector(forward,step)
-      if(space.clear(p,probe,this.radius)){
+      if(this.pipeExit || space.clear(p,probe,this.radius)){
         p.copy(probe)
         this.velocity.copy(forward).multiplyScalar(this.speed)
       }else{
@@ -457,12 +461,14 @@ export const gaps=[-31,31,-37,37,-41,41,-27,27].flatMap(x=>[-1.02,-3.15,-4,-4.62
   [1.61,3.7,5.6,6.36,7].map(z=>new Vector3(x,y,z))))
 
 export class FishSchool {
+  readonly drill?:IceDrill
   readonly fish:Fish[]
   readonly water:SwimSpace
   private students:Navigation
   private staff:Navigation
   constructor(water:SwimSpace,save?:Save,seed=729,airborne:readonly Airborne[]=[]){
     this.water=water
+    if(water.outfall)this.drill=new IceDrill(this,water.outfall)
     this.students=new Navigation(water,.53,[],gaps)
     this.staff=new Navigation(water,.7,[],gaps)
     this.fish=fishTypes.map(t=>new Fish(t,water,randomSource(seed+7919*t.index),save?.[t.index],airborne))
@@ -495,6 +501,7 @@ export class FishSchool {
 
   update(dt:number,night:boolean,hour=0){
     if(dt<=0)return
+    this.drill?.update(dt)
     const steps=Math.ceil(dt*30)
     for(let i=0;i<steps;i++)for(const f of this.fish){
       const late=f.type.adult && hour>=18 && hour<(f.type.style==='inspect'?22:21)
@@ -502,8 +509,8 @@ export class FishSchool {
     }
   }
   snapshot():Save{
-    return this.fish.map(({position,outing,yaw,pitch})=>{
-      const p=outing??position
+    return this.fish.map(({position,outing,pipeExit,yaw,pitch})=>{
+      const p=outing??pipeExit??position
       return [p.x,p.y,p.z,outing?0:yaw,outing?0:pitch]
     })
   }

@@ -37,7 +37,8 @@ export function fishView(academy:Academy,ui:ReturnType<typeof controls>){
       label.textContent=t.species+' · '+t.cm+' cm'
     }
     const goal=t.index===0 && academy.flights?'Catch another dragonfly ride':profiles[ui.fish][1]
-    const text=academy.summary(ui.fish)
+    const drill=academy.school.drill
+    const text=drill?.active?(drill.returning?'All clear · Back to school':'Water is Frozen · Far-right drain'):academy.summary(ui.fish)
     if(bell.textContent!==text)bell.textContent=text
     const [mood,hunger,wins]=academy.scores[ui.fish]
     ui.readMeters(hunger,profiles[ui.fish][0],mood)

@@ -3,10 +3,10 @@ import { atmosphere, type Uniforms } from './space'
 import { bed, fall, lips, randomSource } from './habitat'
 
 // Each point has a world diameter, a material ID, an age and a unique phase.
-const BUBBLE = 0, AIR = 1, SILT = 2, SPRAY = 3, FOAM = 4
+const BUBBLE = 0, AIR = 1, SILT = 2, SPRAY = 3, FOAM = 4, WARM = 5
 const capacity = 2000
 
-export function particles(uniforms: Uniforms) {
+export function particles(uniforms: Uniforms,vent:Vector3) {
   const pos = new BufferAttribute(new Float32Array(capacity*3),3)
   const meta = new BufferAttribute(new Float32Array(capacity*4),4)
   const geo = new BufferGeometry().setAttribute('position',pos).setAttribute('meta',meta)
@@ -32,12 +32,18 @@ export function particles(uniforms: Uniforms) {
         float age = info.z;
         float a = smoothstep(0.,.09,age)*(1.-smoothstep(.8,1.,age));
         vec3 c = vec3(.87,.99,1.);
-        if (info.y<.5) {
+        if (info.y<.5 || info.y>4.5) {
           float rim = smoothstep(.5,.84,r) * (1.-smoothstep(.84,1.,r));
           float shine = 1.-smoothstep(.06,.36,distance(p,vec2(.23,-.57)));
           c = mix(vec3(.28,.55,.58),vec3(.91,1.,1.),rim);
           c += shine+.23*max(p.y,0.);
           a *= .15+rim*.56+shine;
+          if(info.y>4.5){
+            // A little reflected amber keeps the warm spring visible at night.
+            c=mix(vec3(.61,.46,.23),vec3(1.,.94,.7),rim)+shine;
+            gl_FragColor=vec4(c,a*.74);
+            return;
+          }
         } else if (info.y<1.5) {
           float glow = dot(sky,vec4(.43,.23,.89,1.))*(1.-rain*.64);
           c = vec3(1.25,1.09,.59);
@@ -117,6 +123,14 @@ export function particles(uniforms: Uniforms) {
       add(fall.x+x*(.8+age)+Math.sin(age*24+phase*14)*.066,y,z+fall.z-.2,size,FOAM,age)
     }
     if (bubbles) {
+      // A few irregular, short-lived puffs just above the broken panel.
+      for(let i=0;i<12;i++){
+        const age=(t*.37+i*.247+i*i*.037)%1
+        const x=vent.x+.25*Math.cos(9*i)+.085*Math.sin(9*age+i)
+        const y=vent.y-.21+(1.42+.13*Math.cos(i))*age
+        const z=vent.z+.13+.23*Math.sin(4*age)+.08*Math.sin(7*i)
+        add(x,y,z,(.046+.033*(i%4))*(.8+.51*age),WARM,age)
+      }
       for (const {p,phase,size,side,speed} of streams) {
         const age = (phase+t*speed)%1
         const drift = Math.sin(phase*48+t*2.5)*.05 + Math.sin(age*9)*.08

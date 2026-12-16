@@ -10,6 +10,35 @@ type DevelopmentStore={db:PGlite,users:number}
 const runtime=globalThis as typeof globalThis & {paludariumStore?:DevelopmentStore}
 let store:DevelopmentStore|undefined
 
+const greetings=[
+  ['gus','Grandpa Gus','Hold your horses...'],
+  ['octa','Octa','You saw nothing...'],
+  ['gandalf','Gandalf',"I'm not here..."],
+  ['ditto','Ditto','Just one wire...'],
+]
+
+// Hand-lettered balloons. Fit each line to the same patch of paper.
+function lettering(line:string){
+  let width=0
+  const shapes=Array.from(line.toUpperCase(),letter=>{
+    const x=width
+    width+=letter===' '?10:".'I".includes(letter)?10:'WM'.includes(letter)?30:'LJES'.includes(letter)?20:22
+    if(letter===' ')return ''
+    const glyph=letter==='.'?'dot':letter==="'"?'apostrophe':letter
+    return `<use href="#${glyph}" x="${x}"/>`
+  })
+  const scale=Math.min(1.18,335/width)
+  return `<g fill="#142526" stroke="none" transform="translate(${326-width*scale/2} 55) skewX(-9) scale(${scale} 1)">${shapes.join('')}</g>`
+}
+
+function opening(){
+  const svg=(name:string)=>readFileSync(new URL('./src/'+name+'.svg',import.meta.url),'utf8')
+  const scenes=greetings.map(([id])=>`<g data-pal="${id}">${svg(id+'-loading')}</g>`)
+  const lines=greetings.map(([id,name,line])=>
+    `<g data-pal="${id}" data-line="${name} says “${line}”">${lettering(line)}</g>`)
+  return svg('loading-frame').replace('<!-- players -->',scenes.join('')).replace('<!-- lines -->',lines.join(''))
+}
+
 // Keep the engine cached when the habitat and its shaders change.
 export default defineConfig({
   define:{__HABITAT_ROUTES__:JSON.stringify(survey(habitat()))},
@@ -18,12 +47,10 @@ export default defineConfig({
     watch:{ignored:['**/tmp/**']},
   },
   plugins:[{
-    // The first paint needs no script or image request. Inline SVG also
-    // shares the document's reduced-motion setting in every browser.
+    // Inline art shares the document's reduced-motion setting.
     name:'loading-illustration',
     transformIndexHtml(html){
-      return html.replace('<!-- loading illustration -->',
-        readFileSync(new URL('./src/gus-loading.svg',import.meta.url),'utf8'))
+      return html.replace('<!-- loading illustration -->',opening())
     },
   },{
     name:'habitat-development-api',

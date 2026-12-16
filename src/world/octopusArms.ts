@@ -76,6 +76,8 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
     const land=o.grip
     const swim=smooth(speed,.07,2)*(1-land)
     const rest=o.act==='sleep'?1:o.act==='hide'?.95:o.camo*.38
+    const pipe=o.reef.nav.space.outfall
+    const tucked=pipe?1-smooth(o.position.distanceTo(pipe.pillow),.23,1.73):0
     trail.copy(o.velocity).applyQuaternion(o.inverseTilt).normalize().negate()
     let index=0,instance=0
     for(let i=0;i<arms;i++){
@@ -124,7 +126,12 @@ export function armsModel(root:Group,material:ShaderMaterial,o:Octopus){
           const bend=.5+1.74*smooth(u,.04,.56)+.54*sin(t*9-4*u)
           dir.lerp(radial.set(cos(bend),sin(bend),.24).applyAxisAngle(up,o.yaw),wave)
         }
-        const p=arm[k].copy(free).addScaledVector(dir.normalize(),length/segments)
+        // Roll the tips back underneath her as she slips past the jagged rim.
+        if(tucked){
+          const bend=-.98+1.21*smooth(u,0,.41)+smooth(u,.36,1)*(4.4+.28*sin(t+phase))
+          dir.lerp(radial.set(x*cos(bend),sin(bend),z*cos(bend)),tucked)
+        }
+        const p=arm[k].copy(free).addScaledVector(dir.normalize(),length*(1-.29*tucked)/segments)
         free.copy(p)
         if(reach){
           // The final ring lands on the exact world target, regardless of

@@ -49,6 +49,7 @@ Consider letting several people care for the same habitat from separate accounts
 
 ## Explore
 
+- Gus, Octa, Gandalf and Ditto take turns greeting you while the habitat loads. Each page load draws a random scene, skipping the previous greeter in the same tab. Reduced motion keeps the illustration still.
 - A fresh tab opens **Games & rivalries** over the **Ambient** tour at 1×. Reloading the same tab resumes the saved camera without reopening the guide. A saved pause or reduced-motion setting still applies.
 - **Ambient** drifts toward live scenes such as a shell delivery or Octa sneaking up on Gus. It holds for the reaction and rejoins the tour at 1×. Drag or zoom to take control. Press **3** to resume.
 - Open the clock and choose **Highlights** to read up to 24 recent events in habitat time for today or the last day played. Previous saves start collecting highlights on the next visit.
@@ -116,7 +117,7 @@ Press **T** to cycle through Milo, Ditto, Leto and Riff or **S** for Splint. The
 Press **R** or choose the radio at the top right. Select a warning and **Send warning**. Ambient follows Ditto to the receiver, through the static and on to the button. The 22-second countdown begins when he presses it. Click the live countdown to see the standings.
 
 - **The Floor Is Lava** sends swimmers and shore walkers into water. Gandalf, Pumpkin, crickets and dragonflies must reach a raft. Leto and Splint only win together if Leto can reach him and carry him to safety.
-- **The Water Is Frozen** sends amphibious residents ashore and shrimp to the pipe. Splint always misses this one.
+- **The Water Is Frozen** sends amphibious residents ashore and shrimp to their pipe. All 28 fish [race to the broken panel](docs/ice-drill.jpg) in the far-right drain. A fish must get its body through the opening before time runs out to score. Splint always misses this one.
 - On either transmission Riff dives to warn up to three snails he can reach. They climb toward the waterline and stay submerged until the alarm reveals the game. Riff’s card and the radio standings show total snail wins and how many came with his help.
 
 Residents already safe sit out. Wins are counted separately for each game. A sole leader wears the crown until tied or overtaken. The habitat keeps up to 96 individual records, prioritizing current residents and the highest scores. Each replacement recruit has its own record.
@@ -204,7 +205,7 @@ Three wild shrimp forage for floating algae and tuck themselves into pockets bes
 
 ## Octa
 
-- Look for the [weathered yellow toy Beetle](docs/beetle.jpg) behind the sandy clearing. Octa turns yellow to match the car as she settles through the open roof at dusk. The missing door lets you peek inside as she sleeps.
+- Look for the [weathered yellow toy Beetle](docs/beetle.jpg) behind the sandy clearing. Octa turns yellow to match the car as she settles through the open roof at dusk. The missing door lets you peek inside as she sleeps. Some evenings she [curls up in the turtles’ drain](docs/warm-drain.jpg) instead. Follow the warm bubbles rising from the hole in the underwater bend on the far right.
 
 - Eight individually posed arms share one dynamic mesh with a web at the base and two rows of instanced suckers. The arms trail during a swim, brace on the shoreline, curl and reach for world-space targets. The mantle pumps and grows branching tufts. Pigment shifts by mood and can blend with rock, moss or bark.
 - On climbs the body tilts away from the rock. The arm solver plants staggered grips on the rendered triangles, turns the sucker rows toward the surface and separates the tapered arms beyond their shared web. Soft foliage can still brush through them.

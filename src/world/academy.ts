@@ -584,6 +584,13 @@ export class Academy {
     }
   }
   update(dt:number,day:number,hour:number){
+    // The alarm can span a bell. Resolve the current class from the clock
+    // once everyone is back outside, without replaying missed lessons.
+    if(this.school.drill?.active){
+      for(const f of this.fish)f.speech.update(dt)
+      this.school.update(dt,false)
+      return
+    }
     const period=periodAt(hour)
     if(day!==this.day||period!==this.period)this.bellChange(day,period)
     if(dt<=0)return

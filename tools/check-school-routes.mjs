@@ -8,7 +8,12 @@ import { Navigation } from '../src/world/navigation.ts'
 import { pipe } from '../src/world/shrimp.ts'
 import { CrabPaths, crabTerrain } from '../src/world/crabPaths.ts'
 
-const water = schoolWater(habitat(), crabTerrain(new CrabPaths()), pipe)
+import { arch } from '../src/world/drain.ts'
+import { Outfall } from '../src/world/outfall.ts'
+
+const paths=new CrabPaths()
+const warm=new Outfall(arch(paths))
+const water = schoolWater(habitat(), crabTerrain(paths), pipe,warm)
 const small = new Navigation(water, .53, [], gaps)
 const adult = new Navigation(water, .7, [], gaps)
 const [history, science, survival] = [0,1,2].map(lectern)
@@ -57,3 +62,7 @@ report('Class changes', crossings)
 report('Office trips', referrals)
 report('Staff patrols', patrols)
 report('Lunch meet-up', lunches)
+report('Warm pipe', [
+  ...desks.flat().map(p=>distance(p,warm.entrance,small)),
+  ...stations.map(p=>distance(p,warm.entrance,adult)),
+])

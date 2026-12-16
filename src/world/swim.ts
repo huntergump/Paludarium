@@ -1,3 +1,4 @@
+import type { Outfall } from './outfall.ts'
 import { Box3, CatmullRomCurve3, Line3, Vector3 } from 'three'
 import { bed, bounds, burrow, type Habitat, type Limb, type XYZ } from './habitat.ts'
 
@@ -12,7 +13,10 @@ export class SwimSpace {
   private grid = new Map<number,Solid[]>()
   private closest = new Vector3()
 
-  constructor(layout:Habitat,extra:Limb[]=[]){
+  readonly outfall?:Outfall
+  constructor(layout:Habitat,extra:Limb[]=[],outfall?:Outfall){
+    this.outfall=outfall
+    if(outfall)extra=extra.concat(outfall.wall)
     // Keep through traffic off the toy car. Octa switches from swimming
     // to a deliberate descent through the open roof at her doorstep.
     const [x,z]=burrow,y=bed(x,z)+.3

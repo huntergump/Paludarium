@@ -1,6 +1,6 @@
 // Run with node --experimental-strip-types tools/review-habitat.mjs [days] [ticks/second] [seeds ...]
 // The real residents and collision geometry, with no user input, GPU or database.
-import { banks, crabPaths, layout, make, sight, water } from '../tests/residents.mjs'
+import { banks, crabPaths, layout, make, sight } from '../tests/residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
 import { HabitatClock } from '../src/world/clock.ts'
 import { Chameleon } from '../src/world/chameleon.ts'
@@ -13,7 +13,9 @@ import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
 import { Academy } from '../src/world/academy.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
-import { Drain } from '../src/world/drain.ts'
+import { SwimSpace } from '../src/world/swim.ts'
+import { Outfall } from '../src/world/outfall.ts'
+import { arch, Drain } from '../src/world/drain.ts'
 import { AmbientDirector } from '../src/world/ambient.ts'
 import { viewpoint } from '../src/world/view.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
@@ -54,11 +56,13 @@ function ambientReview(g,fashion,drain){
   }
 }
 function run(seed){
-  const {flies,gus,o,stones}=make(seed)
+  const vent=new Outfall(arch(crabPaths))
+  const space=new SwimSpace(layout,[...banks.roots,pipe],vent)
+  const {flies,gus,o,stones}=make(seed,space)
   const g=new Chameleon(land,flies,gus,o,randomSource(seed+777))
   const game=new ShellGame(crabPaths,sight,()=>{},randomSource(seed))
-  const school=new FishSchool(schoolWater(layout,banks,pipe),undefined,seed,flies.flies)
-  const lagoon=new Lagoon(water,sight,game,o,randomSource(seed+235))
+  const school=new FishSchool(schoolWater(layout,banks,pipe,vent),undefined,seed,flies.flies)
+  const lagoon=new Lagoon(space,sight,game,o,randomSource(seed+235))
   const air=new AirCrew(game,sight,flies,randomSource(seed+112))
   const fashion=new Fashion(lagoon,g,sight,1,randomSource(seed+653))
   const garden=new NightGarden(fashion,g,sight,1,randomSource(seed+359))
@@ -70,6 +74,7 @@ function run(seed){
   const comment=sidelines(game,sight,gus,g)
   const p=garden.pumpkin
   const drain=new Drain(fashion,g,book,1,randomSource(seed+452))
+  drain.school=school
   book.connect(drain,clock)
   const academy=new Academy(school,book,sight,fashion.seed,undefined,fashion)
   const review=ambientReview(g,fashion,drain)

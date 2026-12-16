@@ -11,6 +11,7 @@ import { Speech, type Line } from './speech.ts'
 import { at, box, crumbs, names, objects, parts, radio, sewer, trees, type Game } from './drainData.ts'
 import { TurtleRoutes, launch, stroke, type Voyage } from './turtleRoutes.ts'
 import { Broadcast } from './broadcast.ts'
+import type { FishSchool } from './fish.ts'
 
 export type Save=NonNullable<Snapshot['drain']>
 type Beat=Save['crew'][number]['beat']
@@ -164,7 +165,7 @@ export class Neighbour extends Walker {
   }
 }
 
-export type Role='turtle'|'mouse'|'frog'|'octopus'|'climber'|'spy'|'hermit'|'snail'|'shrimp'|'spider'|'cricket'|'dragonfly'
+export type Role='fish'|'turtle'|'mouse'|'frog'|'octopus'|'climber'|'spy'|'hermit'|'snail'|'shrimp'|'spider'|'cricket'|'dragonfly'
 export type Player={id:number,name:string,role:Role,position:Vector3,speech?:Speech,site?:Station,height:number,body:object}
 
 // Stable identities travel with recruits and replacement crickets. A new
@@ -175,6 +176,7 @@ export class Drain {
   readonly fashion:Fashion
   readonly gandalf:Chameleon
   readonly book:Journal
+  school?:FishSchool
   readonly radio:Broadcast
   readonly water:TurtleRoutes
   readonly random:()=>number
@@ -221,7 +223,7 @@ export class Drain {
   get riff(){return this.crew[3]}
   get mouse(){return this.crew[4]}
   get deliveries(){const [a,b]=this.fashion.lagoon.game.pair;return a.captures+b.captures}
-  cast():Player[]{
+  cast(includeFish=false):Player[]{
     const f=this.fashion,o=f.lagoon.octa,n=f.garden!
     const list:Player[]=[]
     function add(body:{position:Vector3,speech?:Speech,site?:Station|string},role:Role,id:number,name:string,height:number){
@@ -238,6 +240,9 @@ export class Drain {
     for(const s of f.lagoon.shrimp)if(s.alive)add(s,'shrimp',1.1e9+s.seed,s.name,.16)
     for(const d of f.air?.members??[])if(d.alive)add(d,'dragonfly',2.2e9+d.seed,d.name,.15)
     for(const s of f.snails)if(s.alive)add(s,'snail',3.3e9+s.shell,'Snail '+s.shell,.42)
+    if(includeFish && this.school?.drill){
+      for(const fish of this.school.fish)add(fish,'fish',30+fish.type.index,fish.type.name,fish.radius+.08)
+    }
     return list
   }
   snapshot():Save{

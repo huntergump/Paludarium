@@ -217,7 +217,7 @@ Once every few days, one teacher asks one group to bring something to their next
 | Ticker and the fly race | Surface watcher calls a catch actually seen. Gus mutters “That was a practice fly.” | No extra prey, stolen points or knowledge of unseen strikes. History can reconcile the scoreboard later. |
 | Docket and the crickets | Compare public accounts, press Riff for a source, get distracted by a very convincing salad. | No hidden hunt data or new omniscient witnesses. A sleeping fish never witnesses a disappearance. Keep the killer out of captions and filters. |
 | Plumb, Milo and Leto | Measure a visible climb. If Skiff needs a push, Leto checks the nearest safe approach. | Leto’s existing emergency duties take priority. A completed rescue counts once. No double-booking a helper. |
-| The radio sounds | Students practise underwater shelter. Teachers count heads, then resume from the current bell. | No fish in the first version of the alarm leaderboard. Keep Splint’s rescue and Riff’s snail warnings intact. A later version could add an underwater drill category. |
+| The ice alarm sounds | All 24 pupils, their teachers and the principal race to the warm drain. Lessons resume at the current bell after the all-clear. | Each fish earns a win by getting through the opening before the countdown ends. The school sits out lava rounds. |
 
 ## What the player sees
 
@@ -248,8 +248,9 @@ The [route check](../tools/check-school-routes.mjs) uses the current underwater 
 | Seats to office and back | 48 | 70.20 |
 | Adult routes between the four centres | 12 | 97.39 |
 | Outer teachers to lunch and back | 4 | 49.67 |
+| Seats and staff stations to the warm drain | 28 | 107.40 |
 
-All 448 routes cleared the terrain with 0.53 units of clearance for students and 0.70 for adults. At 3.46 units per second the longest seat change takes about 28.7 seconds before turns and braking. Passing periods last at least 37.5 seconds. The [simulation tests](../tests/academy.test.mjs) also check arrival times, jumps, lesson progress, save integrity and continuous motion.
+All 476 routes cleared the terrain with 0.53 units of clearance for students and 0.70 for adults. At 3.46 units per second the longest seat change takes about 28.7 seconds before turns and braking. Passing periods last at least 37.5 seconds. The [simulation tests](../tests/academy.test.mjs) also check arrival times, jumps, lesson progress, save integrity and continuous motion.
 
 ### Further checks
 

@@ -1,0 +1,94 @@
+<style>
+  #arrival .engineer { transform-origin:263px 339px }
+  #arrival .receiver { transform-origin:468px 395px }
+  #arrival .short { transform-origin:431px 231px;opacity:0 }
+  #arrival .leads { transform-origin:304px 345px }
+  #arrival .ditto-eye { transform-origin:311px 246px }
+  #arrival .tuning { transform-origin:484px 282px }
+  #arrival .static { opacity:0 }
+  @media (prefers-reduced-motion:no-preference) {
+    #arrival .engineer { animation: recoil 3.9s ease-in-out infinite }
+    #arrival .receiver { animation: rattle 3.9s ease-in-out infinite }
+    #arrival .leads { animation: solder 3.9s ease-in-out infinite }
+    #arrival .short { animation: fizz 3.9s ease-in-out infinite }
+    #arrival .ditto-eye { animation: yikes 3.9s ease-in-out infinite }
+    #arrival .static { animation: crackle 3.9s linear infinite }
+    #arrival .tuning { animation: tune 3.9s ease infinite }
+  }
+  @keyframes recoil { 0%,80%,100%{transform:none} 24%,32%{transform:rotate(8deg)} 38%{transform:rotate(-17deg)} 62%{transform:rotate(-7deg)} }
+  @keyframes rattle { 0%,27%,37%,43%,49%,100%{transform:none} 32%,40%,46%{transform:rotate(5deg) translateY(-5px)} 35%,38%,44%{transform:rotate(-5deg)} }
+  @keyframes solder { 10%,70%,100%{transform:none} 22%,32%{transform:translate(11px,-9px) rotate(-8deg)} 41%,50%{transform:rotate(15deg)} }
+  @keyframes fizz { 0%,29%,48%,100%{opacity:0;transform:scale(.1)} 33%,42%{opacity:1;transform:scale(1)} 37%{opacity:.6;transform:scale(.76)} }
+  @keyframes crackle { 0%,23%,29%,33%,38%,42%,49%,100%{opacity:0} 25%,31%,36%,40%,45%{opacity:1} }
+  @keyframes yikes { 0%,19%,63%,100%{transform:none} 26%,33%{transform:scaleY(.14)} 38%,50%{transform:scale(1.23)} }
+  @keyframes tune { 0%,21%,62%,100%{transform:none} 28%,42%{transform:rotate(155deg)} }
+</style>
+<defs>
+  <g id="scale">
+    <path fill="#7066af" d="M-24 1L-15 -18L7 -23L28 -3L15 21L-12 20Z"/>
+    <path fill="#b99bff" stroke="none" d="M-19 1L-12 -15L6 -19L22 -5L3 -10L-8 -8Z"/>
+    <path fill="#473971" stroke="none" d="M-11 16L12 4L22 1L14 17Z"/>
+  </g>
+</defs>
+<!-- Early prototype. Still needs one wire. -->
+<path d="M91 392L116 371L237 365L368 371L487 360L545 379L538 397L472 405L397 401L286 412L129 407Z" fill="#4c6760"/>
+<path d="M103 390L120 376L146 379L188 369L452 367L528 375L463 389L273 398L173 389Z" fill="#89ad3e" stroke="none"/>
+<path d="M126 399L146 402L170 396M421 395L459 394M273 404L302 402" stroke-width="3"/>
+<g class="receiver">
+  <path fill="none" d="M473 275L462 203L501 145" stroke-width="10"/>
+  <path fill="none" d="M473 275L462 203L501 145" stroke="#b4ae8f" stroke-width="4"/>
+  <circle cx="501" cy="145" r="7" fill="#f0684e"/>
+  <rect x="423" y="236" width="83" height="58" rx="7" fill="#4e3d41"/>
+  <rect x="398" y="249" width="125" height="140" rx="12" fill="#825135"/>
+  <rect x="394" y="246" width="114" height="138" rx="11" fill="#ef8a39"/>
+  <path fill="#ffd465" stroke="none" d="M399 261L402 252L495 250L482 255H428L418 263Z"/>
+  <rect x="405" y="263" width="57" height="36" rx="3" fill="#213432"/>
+  <rect x="410" y="268" width="47" height="26" fill="#f8d975" class="static" stroke="none"/>
+  <path d="M412 283H421L426 274L434 289L440 282H454" stroke="#a5f9bd" stroke-width="3" fill="none"/>
+  <g class="tuning">
+    <circle cx="484" cy="282" r="15" fill="#644341"/>
+    <path d="M484 271V281" stroke="#fff1b5"/>
+  </g>
+  <path d="M421 320H485M416 331H490M415 342H491M417 353H489M421 364H485" stroke-width="7"/>
+  <path d="M501 368L489 377M500 360L483 377M501 375L496 379M402 301L406 311L400 324" stroke-width="2" fill="none"/>
+  <path class="static" d="M542 295L574 274M547 320L588 314M543 344L567 356" stroke="#ffd95e" stroke-width="8"/>
+</g>
+<path fill="url(#skin)" d="M164 318L105 354L149 353L140 380Q152 393 207 381L296 365Q314 393 354 378L333 325Z"/>
+<path d="M126 338Q132 246 215 243Q285 232 307 340L289 362L135 359Z" fill="#34432b" stroke-width="6"/>
+<path fill="#92a645" d="M136 333Q148 261 212 251Q266 249 284 326L240 344Z"/>
+<use href="#scale" transform="translate(172 300) rotate(-20) scale(.85)"/>
+<use href="#scale" transform="translate(220 285) scale(1.23)"/>
+<use href="#scale" transform="translate(264 296) scale(.82)"/>
+<path d="M120 334Q194 349 301 326L309 348Q238 389 124 354Z" fill="#e5b047"/>
+<path d="M131 341Q195 358 300 333" stroke="#fff383" fill="none"/>
+<path fill="none" d="M158 343L156 359M207 344V366M261 336L264 359" stroke-width="3"/>
+<g class="engineer">
+  <path d="M258 325L255 285Q222 255 250 214Q292 162 347 207Q364 218 366 250Q405 266 374 285L334 295Q308 298 310 348" fill="url(#skin)"/>
+  <path d="M262 282L276 291L304 288L309 350L281 347Z" fill="#4e8035" stroke="none"/>
+  <path d="M281 276L301 277L381 269L374 282L329 294L315 303L313 322L296 315Z" stroke="none" fill="#ffde83"/>
+  <path d="M250 237Q259 199 304 196L282 207L296 208Q259 213 250 237Z" fill="#eafd81" stroke="none"/>
+  <path d="M342 267Q344 278 379 273M349 247L355 249" fill="none"/>
+  <path d="M253 251L268 280L294 290L263 290L246 262Z" fill="url(#dots)" stroke="none"/>
+  <g fill="#557438" stroke="none">
+    <circle cx="263" cy="237" r="6"/><circle cx="274" cy="222" r="4"/><circle cx="264" cy="257" r="4"/>
+  </g>
+  <g class="ditto-eye">
+    <ellipse cx="311" cy="246" rx="24" ry="27" fill="#fff2bd"/>
+    <ellipse cx="320" cy="250" rx="15" ry="19" fill="#322038"/>
+    <circle cx="324" cy="239" r="6" fill="#fff" stroke="none"/>
+    <circle cx="315" cy="255" r="3" fill="#fff" stroke="none"/>
+  </g>
+  <path d="M289 214L307 207L327 210" fill="none" stroke-width="6"/>
+</g>
+<path d="M235 343Q208 346 213 372Q219 394 260 385L278 376L260 361" fill="url(#skin)"/>
+<path d="M245 384L250 376M259 382L266 375M225 366L231 368" stroke-width="3"/>
+<g class="leads">
+  <path d="M408 347C359 382 357 299 376 273L367 288" fill="none" stroke-width="11"/>
+  <path d="M408 347C359 382 357 299 376 273L367 288" fill="none" stroke="#f95440" stroke-width="5"/>
+  <path d="M373 277L384 262L378 254" stroke="#fdb942" fill="none"/>
+  <path d="M274 322Q241 359 293 362L356 335Q387 335 380 318L382 309Q374 292 353 300L295 325" fill="url(#skin)"/>
+  <path d="M356 310L376 307M359 320L379 318" stroke-width="3"/>
+  <path d="M272 342L288 336L334 316" fill="none" stroke="#deed6c" stroke-width="5"/>
+</g>
+<path class="short" fill="#ffeb59" d="M423 186L437 216L459 194L448 224L476 229L450 238L458 265L434 247L410 267L414 244L380 251L400 228L389 201L417 215Z"/>
+<path class="short" fill="#fffcec" stroke="none" d="M422 203L432 228L448 217L440 235L468 231L430 243L405 233L422 229Z"/>

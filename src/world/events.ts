@@ -203,7 +203,7 @@ export function story(fact:EventFact,seed:number):Report{
     case 'warning':return ['snail','Riff warns Snail '+id+' about the static.',{snail:id},'Riff']
     case 'headStart':return ['snail','Snail '+id+' gets a head start from Riff.',{snail:id},'Riff']
     case 'snailWin':return ['snail','Snail '+id+' beats the buzzer!',{snail:id}]
-    case 'ice':return ['radio','Ditto sounds the ice alarm. Make for shore!','Ditto']
+    case 'ice':return ['radio','Ditto sounds the ice alarm. Fish, head for the warm drain!','Ditto']
     case 'lava':return ['radio','Ditto sounds the lava alarm. Get off the ground!','Ditto']
     case 'result':{
       const score=id+' of '+detail+' safe.'

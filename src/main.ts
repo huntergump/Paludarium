@@ -52,7 +52,8 @@ import { shrimpView } from './shrimpView'
 import { Fashion } from './world/fashion'
 import { fashionModels } from './world/fashionModel'
 import { fashionView } from './fashionView'
-import { Drain } from './world/drain'
+import { arch, Drain } from './world/drain'
+import { Outfall } from './world/outfall'
 import { refuges } from './world/refuges'
 import { drainModel } from './world/drainModel'
 import { drainView } from './drainView'
@@ -131,17 +132,18 @@ async function start() {
     surfaces.add(geometry)
     land.add(new Mesh(geometry,material))
   }
-  const space=new SwimSpace(layout,[...banks.roots,pipe])
+  const outfall=new Outfall(arch(crabPaths))
+  const space=new SwimSpace(layout,[...banks.roots,pipe],outfall)
   const shore=new Shore(layout,space,surfaces)
   const population=new FlyPopulation(layout,surfaces,Math.random,shore.banks,lastFlyId(session?.state?.journal?.events))
-  const school=new FishSchool(schoolWater(layout,banks,pipe),session?.state?.fish,729,population.flies)
+  const school=new FishSchool(schoolWater(layout,banks,pipe,outfall),session?.state?.fish,729,population.flies)
   const swimmers=fishModels(school,uniforms)
   scene.add(swimmers.group)
   await yieldToPaint()
   const insects=flyModel(population.flies,uniforms)
   const bake = sunlight(land,uniforms,renderer)
   const reflect = reflections(renderer,land,uniforms)
-  const spray = particles(uniforms)
+  const spray = particles(uniforms,outfall.lip)
   const water = surface(uniforms)
   const lens=new Frustum()
   const elbow=pipeGeometry()
@@ -205,6 +207,7 @@ async function start() {
   scene.add(lessons.group)
   const pupils=fishView(academy,ui)
   const family=new Drain(fashion,gandalf,journal,savedDay)
+  family.school=school
   if(session?.state?.drain)family.restore(session.state.drain)
   const {radio}=family
   family.sound=(cue,p)=>cue==='splash'?ui.mix.splash(p,true):ui.mix.radio(cue,radio.pending)

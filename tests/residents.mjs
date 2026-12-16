@@ -22,11 +22,12 @@ for(let x=-60;x<60;x+=10){
 }
 for(const geometry of [...banks.sections,banks.leaves])surfaces.add(geometry)
 export const shore=new Shore(layout,water,surfaces),sight=new Sight(layout,[...banks.sections,pipeGeometry()])
-export function make(seed=7){
+export function make(seed=7,space=water){
+  const bank=space===water?shore:new Shore(layout,space,surfaces)
   const flies=new FlyPopulation(layout,surfaces,randomSource(364),shore.banks)
   const gus=new Bullfrog(flies,shore,()=>{},randomSource(seed))
-  const reef=new Reef(layout,shore,sight)
-  const stones=pebbles(water,sight,null)
+  const reef=new Reef(layout,bank,sight)
+  const stones=pebbles(space,sight,null)
   const o=new Octopus(reef,gus,stones,()=>{},randomSource(seed+21))
   return {gus,reef,o,stones,flies}
 }
