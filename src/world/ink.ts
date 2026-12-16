@@ -2,7 +2,7 @@ import {
   DepthTexture, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry,
   Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
-import { atmosphere, type Uniforms } from './space'
+import { atmosphere, type Uniforms } from './space.ts'
 import type { Scenery } from './scenery'
 import { cropCamera, obstruction } from './cutaway.ts'
 

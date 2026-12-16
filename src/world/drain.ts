@@ -18,7 +18,7 @@ const clamp=(x:number)=>MathUtils.clamp(x,0,100)
 const same=(a:Station,b:Station)=>a.edge===b.edge && Math.abs(a.t-b.t)<.001
 const up=new Vector3(0,1,0)
 export const nest=(i:number)=>at(sewer.edge,sewer.t-(i%2)*.044)
-export const porch=(paths:CrabPaths)=>paths.point(box).add(new Vector3(0,.68,-3.1))
+export const porch=(paths:CrabPaths)=>paths.point(box).add(new Vector3(-1.78,.29,-7.08))
 export const arch=(paths:CrabPaths)=>paths.point(sewer).add(new Vector3(-.69,.08,.94))
 
 export class Neighbour extends Walker {
@@ -87,9 +87,19 @@ export class Neighbour extends Walker {
       this.gesture=1
     }
     const behind=this.beat==='sleep'?1:0
-    this.inside=MathUtils.clamp(this.inside+dt*(behind?1:-1)*(this.index===4?.34:1),0,1)
+    const before=this.inside
+    this.inside=MathUtils.clamp(this.inside+dt*(behind?1:-1)*(this.index===4?.119:.79),0,1)
     this.walk(dt,this.inside?0:pace)
     this.locate(dt)
+    if(dt && before!==this.inside){
+      const distance=Math.abs(before-this.inside)*(this.index===4?7.3:1.32)
+      this.stride+=distance
+      this.speed=distance/dt
+      if(this.index===4){
+        this.pillow.setFromAxisAngle(up,behind?1.81:-1.33)
+        this.facing.copy(this.pillow)
+      }
+    }else if(this.index===4 && this.inside===1)this.pillow.setFromAxisAngle(up,-.93)
   }
   save(){
     const {site,goal,beat,wait,age,meter,hunger,today,total}=this
@@ -191,6 +201,10 @@ export class Drain {
     this.radio.restore(air)
   }
   private pick(n:number){return Math.floor(this.random()*n)}
+  afterAlarm(searching:boolean){
+    if(searching && this.peg)this.mouse.move('search',this.peg)
+    else this.mouse.move('home',box)
+  }
   private splint(dt:number,dark:boolean,hour:number){
     const m=this.mouse,night=hour<4.5?this.day-1:this.day
     m.step(dt,(this.peg?.52:.83)*(.82+.28*Math.sin(m.time*6)))

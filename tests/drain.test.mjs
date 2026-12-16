@@ -30,12 +30,12 @@ function family(seed=75){
   f.air=new AirCrew(game,sight,flies,randomSource(seed+112))
   const d=new Drain(f,g,new Journal(f,g,1),1,randomSource(seed+452))
   function save(){
-    return d.radio.atRest(()=>snapshot.parse({
+    return snapshot.parse({
       format:1,settings:{motion:true,paused:false,bubbles:true},camera:{mode:'ambient',x:0,y:6,turn:0,zoom:1,tour:0},
       stones:stones.snapshot(),clock:{mode:'cycle',day:d.day,hour:12,weather:'clear'},drain:d.snapshot(),
       gus:gus.snapshot(),octa:o.snapshot(),gandalf:g.snapshot(),crabs:game.snapshot(),shrimp:lagoon.snapshot(),
       dragonflies:f.air.snapshot(),garden:f.garden.snapshot(),fashion:f.snapshot(),journal:d.book.snapshot(),
-    }).drain)
+    }).drain
   }
   return {d,f,g,r:d.radio,save}
 }
@@ -128,13 +128,13 @@ for(const kind of ['ice','lava'])test(kind+' warning, button, countdown, single 
   assert.ok(cues.includes('signal') && cues.includes('static') && cues.includes('alarm'))
   const runners=r.runners.slice()
   assert.ok(runners.length>6)
-  if(kind==='ice')assert.ok(runners.some(a=>a.player.role==='shrimp' && a.length>0))
+  if(kind==='ice')assert.ok(runners.some(a=>a.player.role==='shrimp'))
   else assert.ok(!runners.some(a=>a.player.role==='snail'))
   advance(d,()=>r.left<12)
   const live=runners.map(a=>a.player.position.clone())
   assert.ok(runners.some(a=>a.travelled>0))
   const state=save()
-  r.atRest(()=>runners.forEach(a=>assert.ok(a.player.position.equals(a.start))))
+  assert.deepEqual(state.crew.map(a=>a.site),d.crew.map(a=>a.site))
   runners.forEach((a,i)=>assert.ok(a.player.position.equals(live[i])))
   const retry=family().d
   retry.restore(state)
@@ -152,6 +152,52 @@ for(const kind of ['ice','lava'])test(kind+' warning, button, countdown, single 
   assert.equal(r.scores.length,runners.length)
   assert.ok(r.scores.every(row=>row[2]+row[4]===1))
   assert.match(d.rumour.line,kind==='lava'?/lava|soup/i:/ice|melt/i)
+})
+
+test('Gandalf walks the shortest connected route onto real driftwood and stays there at all-clear',()=>{
+  const {d,g,r,save}=family()
+  r.start('lava')
+  advance(d,()=>r.stage==='race')
+  const b=g.branch,point=g.position.clone()
+  const routes=r.landings.filter(l=>l.end).map(l=>{
+    const path=b.map.plan(b,l.end,b.limits)
+    assert.ok(path)
+    assert.ok(b.map.plan(l.end,b,b.limits))
+    assert.ok(b.map.point(l.end,point).distanceTo(l.pad)<.3)
+    return {trail:l.end.trail,length:path.length}
+  }).sort((a,b)=>a.length-b.length)
+  assert.equal(routes.length,4)
+  const start=g.position.clone()
+  while(r.stage==='race'){
+    d.update(1/30,1,12)
+    const radius=b.frame(b.at,point)
+    const clearance=g.position.distanceTo(point)-radius
+    assert.ok(clearance>.22 && clearance<.53,'lost contact with '+b.trail)
+  }
+  assert.ok(start.distanceTo(g.position)>2)
+  assert.equal(b.trail,routes[0].trail)
+  assert.ok(r.last.winners.includes(8))
+  save()
+  const finish=g.position.clone()
+  advance(d,()=>!r.busy)
+  assert.ok(finish.equals(g.position))
+})
+
+test('ice releases swimmers and grazers at their actual finish without a reverse leg',()=>{
+  const {d,r}=family()
+  r.start('ice')
+  advance(d,()=>r.stage==='race')
+  const runners=r.runners.filter(a=>['shrimp','snail','hermit'].includes(a.player.role))
+  const starts=runners.map(a=>a.player.position.clone())
+  advance(d,()=>r.stage==='return')
+  const finishes=runners.map(a=>a.player.position.clone())
+  for(const role of ['shrimp','snail','hermit']){
+    assert.ok(runners.some((a,i)=>a.player.role===role && starts[i].distanceTo(finishes[i])>1),role)
+  }
+  while(r.busy){
+    d.update(1/15,1,12)
+    runners.forEach((a,i)=>assert.ok(a.player.position.equals(finishes[i]),a.player.name))
+  }
 })
 
 test('a leaked forecast gets a grazer up a root while Ditto is still listening',()=>{

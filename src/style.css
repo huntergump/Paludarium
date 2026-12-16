@@ -37,25 +37,28 @@ canvas.dragging { cursor: grabbing }
 main > header, .lighting { position: fixed; transition: opacity .35s ease }
 #dialogue { position: fixed; inset: 0; overflow: hidden; pointer-events: none }
 .balloon {
-  --paper: #fffbea;
-  position: absolute; left: 0; top: 0; width: max-content; min-width: 98px; height: 58px;
-  transform-origin: 0 0; color: #172322;
-  filter: drop-shadow(.8px 1.6px 0 #122024bc);
+  --paper:#fffbea; position:absolute; left:0; top:0; width:max-content;
+  max-width:min(258px,72vw); min-width:88px; color:#172322;
+  transform-origin:0 0; filter:drop-shadow(1px 2px 0 #111a20cb);
 }
-.balloon[data-tone=quiet] { min-width: 62px; height: 48px; --paper: #fffbece8 }
-.balloon[data-tone=reply] { min-width: 116px; height: 51px; --paper: #fff1b5 }
-.balloon svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
-.balloon .paper { fill: var(--paper); stroke-width: 2.15; vector-effect: non-scaling-stroke }
-.balloon .hatching { stroke: #846435; opacity: .33; stroke-width: 1.1 }
-.balloon .emphasis { display: none; stroke: currentColor; fill: var(--paper); stroke-width: 1.35 }
-.balloon[data-tone=startled] .emphasis { display: block }
+.balloon[data-style=thought] { min-width:70px; --paper:#f4feef }
+.balloon[data-style=reply] { --paper:#fff1b5 }
+.balloon[data-style=static] { --paper:#d7f6ed }
+.balloon[data-style=burst] { --paper:#ffe19a }
+.balloon svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible }
+.balloon .paper { fill:var(--paper); stroke:currentColor; stroke-width:2.25; stroke-linejoin:round }
+.balloon .hatching { stroke:#846435; opacity:.37; stroke-width:1.1 }
+.balloon .emphasis { display:none; stroke:currentColor; fill:var(--paper); stroke-width:1.35 }
+.balloon[data-style=burst] .emphasis { display:block }
 .balloon span {
-  position: relative; padding-inline: 18px; height: 78%; display: grid; place-items: center;
-  font-size: 18px; font-weight: 850; line-height: 1; letter-spacing: -.025em;
-  white-space: nowrap; transform: skewX(-8deg) rotate(-2deg);
+  display:block; position:relative; padding:13px 23px 30px;
+  text-align:center; overflow-wrap:anywhere; text-wrap:balance;
+  font-size:17px; font-weight:850; line-height:1.2; letter-spacing:-.025em;
+  transform:skewX(-7deg);
 }
-.balloon[data-tone=reply] span { font-size: 16px }
-.balloon[data-tone=quiet] span { font-size: 22px; letter-spacing: .1em; transform: translate(1px,-6px) }
+.balloon[data-style=reply] span { font-size:16px }
+.balloon[data-style=burst] span { padding:16px 25px 32px; font-weight:900; transform:skewX(-9deg) }
+.balloon[data-style=static] span { font:800 16px/1.2 monospace; transform:none }
 main > header {
   pointer-events: none;
   z-index: 1;

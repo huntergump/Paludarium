@@ -337,6 +337,39 @@ export class Bullfrog {
     if(path)return {to,path}
   }
 
+  // Finish a leap in progress before choosing a destination. Never
+  // drag the body away from its planted feet or its current swim track.
+  escapeStep(dt:number,ice:boolean){
+    this.time+=dt
+    this.strikeTime+=dt
+    this.callTime+=dt
+    if(this.motion){this.travel(dt,false);return}
+    if(ice && this.site!=='shelf'){
+      const from=this.rest.node
+      const banks=this.shore.banks.slice().sort((a,b)=>a.node.distanceToSquared(from)-b.node.distanceToSquared(from))
+      for(const bank of banks){
+        const path=this.shore.route(from,bank.node)
+        if(!path)continue
+        this.destination=bank
+        this.restingYaw=this.heading(bank)
+        this.addLeg('glide',this.position.clone(),from,.94)
+        if(from.distanceTo(bank.node)>.01){
+          const track=this.shore.swimTrack(path)
+          this.addLeg('glide',from,bank.node,.2+track.getLength()/2.8,track)
+        }
+        this.addLeg('rise',bank.node,bank.entry,1.14)
+        this.addLeg('return',bank.entry,bank.point,1.38)
+        break
+      }
+    }else if(!ice && this.site==='shelf'){
+      const {entry,node}=this.rest
+      this.destination={site:'pool',entry,point:entry,node}
+      this.restingYaw=this.heading(this.destination)
+      this.addLeg('jump',this.position.clone(),entry,.7+.11*this.position.distanceTo(entry))
+    }
+    if(!this.motion)this.pose(dt)
+  }
+
   private swimFrom(from:Vector3){
     const trip=this.choose(from)
     if(!trip)return

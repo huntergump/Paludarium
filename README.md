@@ -109,7 +109,7 @@ Press **R** or choose the radio at the top right. Select a warning and **Send wa
 
 Residents already safe sit out. Wins are counted separately for each game. A sole leader wears the crown until tied or overtaken. The habitat keeps up to 96 individual records, prioritizing current residents and the highest scores. Each replacement recruit has its own record.
 
-During the scramble, the ordinary routines pause while the habitat clock continues. Everyone retraces their route after the all-clear. A reload before scoring restarts the transmission. A completed round stays scored. The alarms never harm residents or change terrain.
+During the scramble the habitat clock keeps running. Residents use their own walking, climbing, flight and swimming routes to reach safety. After the all-clear they resume from their finish positions. Ground walkers on flotsam step down the connecting branch to the nearby bank. A reload before scoring restarts the transmission. A completed round stays scored. The alarms never harm residents or change terrain.
 
 ## Vlad and Carmilla
 

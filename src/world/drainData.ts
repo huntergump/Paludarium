@@ -6,11 +6,11 @@ export const colours=[0xfe9c35,0xc290ff,0x56afff,0xf55642,0xe7b57d]
 export const trees=['West fork','Falls','Orchid','East fork']
 export const at=(edge:number,t:number):Station=>({edge,t})
 export const sewer=at(29,.93),box=at(25,.66),radio=at(25,.27)
-export const buttons={lava:at(2,.11),ice:at(27,.42)}
+export const buttons={lava:at(2,.11),ice:at(26,.94)}
 export type Game=keyof typeof buttons
 export const titles={lava:'The Floor Is Lava',ice:'The Water Is Frozen'}
-export const rafts=[at(18,.7),at(0,.64),at(1,.51),at(2,.69),at(25,.66),at(29,.15)]
-export const speakers=[at(18,.75),at(1,.25),at(25,.84)]
+export const rafts=[at(18,.94),at(0,.48),at(1,.56),at(2,.76),at(25,.6),at(25,.97)]
+export const speakers=[at(17,.32),at(4,.73),at(24,.61)]
 export const parts=[at(0,.44),at(2,.55),at(16,.52),at(25,.79),at(27,.26),at(29,.38)]
 export const objects=['nut','bolt','coil','washer','wire','spring']
 export const crumbs=[at(25,.13),at(2,.63),at(25,.92),at(1,.65),at(29,.29)]

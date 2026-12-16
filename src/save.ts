@@ -150,7 +150,8 @@ const sergeant=z.strictObject({
   shells:count,captures:count,tags:count,sprung:count,plan:z.int().check(z.gte(0),z.lte(5)),
   balance:range(-60,60),wait:range(0,10),pause:range(0,6),dive:range(0,4),lastTrap:z.int().check(z.gte(-1),z.lte(16)),
 })
-const climb=z.union([z.enum(trailIds),z.custom<`slate-${string}`>(s=>
+const climb=z.union([z.enum(trailIds),z.custom<`drift-${number}`>(s=>typeof s==='string' && /^drift-[0-5]$/.test(s)),
+  z.custom<`slate-${string}`>(s=>
   typeof s==='string' && /^slate-[a-z0-9-]{3,64}$/.test(s))])
 
 const identity=z.int().check(z.gte(1),z.lte(6e9))

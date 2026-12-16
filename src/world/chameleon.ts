@@ -415,15 +415,26 @@ export class Chameleon {
     this.nextWalk=this.time+this.branch.remaining+9+this.random()*17
   }
 
-  private move(dt:number){
+  escapeStep(dt:number){
+    this.time+=dt
+    this.strike=Infinity
+    this.leaf=0
+    this.restUntil=0
+    this.hat=Math.max(0,this.hat-dt*2)
+    this.move(dt,true)
+    this.pose(dt)
+    this.nextWalk=this.time+1.4
+  }
+
+  private move(dt:number,escape=false){
     const gap=this.branch.gap
-    const hold=this.hat>0 || this.wary || this.frozen || this.hunting || this.leaf || this.octa.teasing
+    const hold=this.hat>0 || !escape && (this.wary || this.frozen || this.hunting || this.leaf || this.octa.teasing)
     if(!hold && Math.abs(gap)>.01)this.sign=Math.sign(gap)
     const desired=this.sign<0?Math.PI:0
     const pivot=hold?0:clamp(desired-this.turn,-3*dt,3*dt)
     this.turn+=pivot
     const walking=!hold && this.branch.moving && Math.abs(desired-this.turn)<=.05
-    const pace=(.75+.38*smooth(this.branch.remaining,7,24))*(this.challenge>=0?.86:1)
+    const pace=(.75+.38*smooth(this.branch.remaining,7,24))*(escape?1.21:this.challenge>=0?.86:1)
     // Two weight transfers per stride. Ease into a brief check over the
     // planted diagonal, then reach forward as the opposite pair swings.
     const cycle=Math.PI*4

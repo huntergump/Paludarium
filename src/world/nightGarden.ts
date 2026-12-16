@@ -10,6 +10,7 @@ import { randomSource } from './habitat.ts'
 
 type Save=NonNullable<Snapshot['garden']>
 type Mode=Save['mode']
+export const pumpkinOffset=new Vector3(-.6,.34,-3.56)
 const up=new Vector3(0,1,0)
 const flip=new Quaternion().setFromAxisAngle(up,Math.PI)
 const station=({edge,t}:Station)=>({edge,t})
@@ -144,7 +145,25 @@ export class Pumpkin extends Walker {
   choice=0
   target=-1
   witness=''
-  constructor(paths:CrabPaths){super(paths,pumpkinDoor,.157)}
+  private direction=new Quaternion()
+  constructor(paths:CrabPaths){
+    super(paths,pumpkinDoor,.157)
+    this.position.add(pumpkinOffset)
+  }
+  walkPorch(dt:number,pace:number,hide:boolean){
+    const before=this.porch
+    this.porch=MathUtils.clamp(before+(this.inside?1:-1)*dt*.51,0,1)
+    this.step(dt,before || this.porch?0:pace,hide)
+    this.position.addScaledVector(pumpkinOffset,this.porch)
+    if(before!==this.porch){
+      const distance=Math.abs(before-this.porch)*pumpkinOffset.length()
+      this.speed=distance/dt
+      this.stride+=distance
+      const angle=Math.atan2(-pumpkinOffset.z,pumpkinOffset.x)
+      this.direction.setFromAxisAngle(up,this.inside?angle:angle-Math.PI)
+      this.facing.copy(this.direction)
+    }
+  }
   get inside(){return this.mode==='home'}
   get sneaking(){return ['prowl','stalk','pounce','retreat'].includes(this.mode)}
   get status(){return this.bluff?'Checking the produce':actions[this.mode]}
@@ -202,6 +221,7 @@ export class NightGarden {
     Object.assign(p,stats,{site:station(site)})
     p.porch=p.inside?1:0
     p.go(goal);p.place(0)
+    p.position.addScaledVector(pumpkinOffset,p.porch)
     if(p.mode==='chew')p.eating=Math.max(0,3.5-p.time)
     for(const [i,c] of this.crickets.entries()){
       const row=crickets[i]
@@ -209,6 +229,17 @@ export class NightGarden {
       if(c.site.edge!==patches[c.plant].edge || Math.abs(c.site.t-patches[c.plant].t)>.058)c.go(this.seat(c))
       c.place(0)
     }
+  }
+  resume(a:Cricket|Pumpkin){
+    if(a instanceof Cricket){
+      a.hidden=false
+      this.travel(a)
+      return
+    }
+    a.bluff=0
+    if(this.night && a.budget>0)this.hideAgain()
+    else if(!this.night && a.tour===this.day && a.alibi!==this.day)this.lunch()
+    else this.change('return',pumpkinDoor)
   }
   private seat(c:Cricket){
     const plot=patches[c.plant]
@@ -380,12 +411,9 @@ export class NightGarden {
       if(!this.night || p.night!==nightId || !p.budget)this.back()
     }else if(this.night && !p.inside && !p.sneaking && p.mode!=='chew')this.back()
     const pace=p.mode==='stalk'?1.09:p.mode==='prowl'?1.32:p.mode==='retreat'?2.36:2.03
-    p.porch=MathUtils.damp(p.porch,p.inside?1:0,5,dt)
     p.bluff=this.night?Math.max(0,p.bluff-dt):0
-    const wait=p.bluff>0 || p.porch>.09 || p.mode==='retreat' && p.time<1.3
-    p.step(dt,wait?0:pace*(.94+.15*Math.sin(this.time*7)),p.sneaking)
-    p.position.z-=.32*p.porch
-    p.position.y+=.138*p.porch
+    const wait=p.bluff>0 || p.mode==='retreat' && p.time<1.3
+    p.walkPorch(dt,wait?0:pace*(.94+.15*Math.sin(this.time*7)),p.sneaking)
     if(p.inside){
       if(this.night && p.night<nightId && p.time>2){
         p.night=nightId

@@ -1,5 +1,6 @@
 import { MathUtils, Vector3, Quaternion } from 'three'
 import { Bough, type BranchFrame } from './bough.ts'
+import type { Limb } from './habitat.ts'
 import type { Route } from './scramble.ts'
 import type { ContactField } from './contactField.ts'
 import { Traverse } from './traverse.ts'
@@ -7,7 +8,7 @@ import { trailIds, type TrailId, type Trails } from './trails.ts'
 
 // Locations use arc length on a named limb, independent of frame rate,
 // mesh density and the number of animals using the network.
-export type PathId=TrailId|`slate-${string}`
+export type PathId=TrailId|`slate-${string}`|`drift-${number}`
 export type Foothold={trail:PathId,at:number}
 export type Perch=Foothold & {name:string}
 export type ClimbingLimits={minRadius:number,maxSlope:number,rock?:boolean} // dm, radians
@@ -100,6 +101,22 @@ export class LandMap {
       this.connect(sites)
       this.perches.push({name,...sites[0]})
     }
+  }
+
+  // Fallen limbs end at the water. Enter at the actual ring on the
+  // parent, so moving onto one uses the same grip and gait as every fork.
+  attachDriftwood(id:number,entry:Foothold,wood:Limb):Foothold{
+    const trail:PathId=`drift-${id}`
+    let b=this.limbs.get(trail)
+    if(!b){
+      b=new Bough(wood)
+      const axis=new Quaternion()
+      this.limbs.get(entry.trail)!.frame(entry.at,new Vector3(),axis)
+      b.start.set(1,0,0).applyQuaternion(axis)
+      this.limbs.set(trail,b)
+      this.connect([entry,{trail,at:0}])
+    }
+    return {trail,at:b.length}
   }
 
   private connect(fork:Foothold[]){

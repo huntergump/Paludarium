@@ -124,7 +124,7 @@ export function drainView(d:Drain,ui:ReturnType<typeof controls>){
     label(get('resident-name'),a.name)
     label(get('bio'),bios[i])
     const action=actions[b]+(b==='scout'||b==='climb'?' · '+trees[d.tree]:b==='salvage'?' '+objects[d.part]:'')
-    label(status,r.holding?r.pending?titles[r.pending]:'Heading back':action)
+    label(status,r.holding?r.pending?titles[r.pending]:'All clear':action)
     ui.readMeters(a.hunger,traits[i],a.meter)
     const records=i===0?a.total+' tree attempts':i===1?a.today+' breakthroughs today · '+a.total+' total':
       i===2?a.today+' rescues today · '+a.total+' total':i===3?h.heard.length+' listeners · Best '+h.best+' / '+time(h.longest):

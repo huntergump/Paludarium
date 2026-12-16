@@ -1,12 +1,12 @@
 import { Vector3 } from 'three'
 import type { controls } from './controls'
-import type { NightGarden } from './world/nightGarden'
+import { pumpkinOffset, type NightGarden } from './world/nightGarden'
 import { patches, cricketName, pumpkinDoor } from './world/patches'
 
 export function nightView(garden:NightGarden,ui:ReturnType<typeof controls>){
   const {pumpkin:p,crickets}=garden
   const focus=new Vector3()
-  const door=p.paths.point(pumpkinDoor)
+  const door=p.paths.point(pumpkinDoor).add(pumpkinOffset)
   let home=false,revision=-1
   const get=(id:string)=>document.getElementById(id)!
   const status=get('gus-status'),name=get('resident-name'),alibi=get('alibi'),note=get('case-note')

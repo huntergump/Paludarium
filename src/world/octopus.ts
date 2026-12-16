@@ -520,6 +520,28 @@ export class Octopus {
     }
     return false
   }
+  // Keep climb contacts and the way down from a bank. The normal
+  // controller can continue a partial ascent after the bell.
+  escape(ice:boolean){
+    if(this.jar || this.hunt || this.holdingShell || this.act==='shrimp')return false
+    if(!ice){
+      if(this.back.length || this.walk.length)this.leave()
+      return true
+    }
+    if(this.walk.length && this.back.length)return true
+    const start=this.act==='sleep'||this.act==='dig'?doorstep:this.position
+    const banks=this.reef.shore.banks.slice().sort((a,b)=>a.point.distanceToSquared(start)-b.point.distanceToSquared(start))
+    for(const bank of banks.slice(0,10)){
+      for(const angle of [0,.85,-.85,1.7,-1.7]){
+        const trip=this.reef.climb(start,bank,angle,.36)
+        if(!trip)continue
+        if(start===doorstep)trip.path.unshift(this.position.clone())
+        return this.go('shore',trip.path,trip.walk)
+      }
+    }
+    return false
+  }
+
   private land(){
     const banks=this.reef.shore.banks.filter(b=>Math.abs(b.point.x)<22 && b.point.distanceTo(this.gus.position)>2)
     const start=Math.floor(this.random()*banks.length)
@@ -810,7 +832,7 @@ export class Octopus {
     this.inverseTilt.copy(this.tilt).invert()
   }
 
-  update(dt:number,evening:boolean){
+  update(dt:number,evening:boolean,escaping=false){
     if(!dt || this.preview)return
     this.time+=dt
     this.speech.update(dt)
@@ -823,13 +845,13 @@ export class Octopus {
     if(this.act==='hide')return
     if(this.camo<.08 || this.act!=='explore')this.cover=this.position.y>-.54?'moss':'slate'
     const before=this.previous.copy(this.position)
-    if(this.hidden)this.passJar(dt)
+    if(this.hidden && !escaping)this.passJar(dt)
     if((this.act==='stalk'||this.act==='poke') && !this.touched)this.watch(dt)
     if(this.hunt && !this.walk.length)this.lookForJar(dt)
     if(this.act==='shrimp' && this.path.length && this.position.distanceTo(this.prey!.position)<2.12)
       this.path=[]
     if(this.path.length || this.walk.length)this.move(dt)
-    else if(!this.jar)this.idle(dt,evening)
+    else if(!this.jar && !escaping)this.idle(dt,evening)
     if(this.jar)this.puzzle(dt)
     if((before.y<0)!==(this.position.y<0))this.ripple(this.position)
     const speed=before.sub(this.position).multiplyScalar(-1/dt)

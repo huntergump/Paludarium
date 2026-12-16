@@ -48,6 +48,7 @@ import { Fashion } from './world/fashion'
 import { fashionModels } from './world/fashionModel'
 import { fashionView } from './fashionView'
 import { Drain } from './world/drain'
+import { refuges } from './world/refuges'
 import { drainModel } from './world/drainModel'
 import { drainView } from './drainView'
 import { Journal } from './world/journal'
@@ -141,6 +142,7 @@ async function start() {
   if(session?.state?.octa)octa.restore(session.state.octa,ui.paused?0:session.elapsed)
   const octopus=octopusModel(octa,uniforms)
   const landMap=new LandMap(layout.trails,__HABITAT_ROUTES__,sight.field)
+  if(session?.state?.gandalf?.trail?.startsWith('drift-'))refuges(crabPaths,landMap)
   const gandalf=new Chameleon(landMap,population,gus,octa)
   if(session?.state?.gandalf)gandalf.restore(session.state.gandalf,ui.paused?0:session.elapsed)
   const chameleon=chameleonModel(gandalf,uniforms)
@@ -343,12 +345,12 @@ async function start() {
   if(welcome || !session?.state)ui.select('ambient')
   else view.restore(session.state.camera)
   if(welcome)ui.showGuide()
-  const edited=session && autosave(session,()=>radio.atRest(()=>({
+  const edited=session && autosave(session,()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
     dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),
     journal:journal.snapshot(),drain:family.snapshot(),
-  })))
+  }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
   canvas.addEventListener('webglcontextrestored',()=>{ratio=0; sunlightChanged(true); size()})

@@ -601,6 +601,9 @@ export class Lagoon {
       this.decide(s)
       if(!s.alive || s.shot)return
     }
+    this.followPath(s,dt)
+  }
+  followPath(s:Shrimp,dt:number){
     if(s.greeting || !s.path.length){s.velocity.multiplyScalar(Math.exp(-dt*9));return}
     const target=s.path[0],d=s.position.distanceTo(target)
     const rate=s.flip?6.45:s.order==='flee'?3.24:s.order==='watch'?s.speed*1.27:s.speed

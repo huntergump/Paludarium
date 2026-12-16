@@ -113,7 +113,7 @@ export class AirCrew {
   }
   // Try a direct flight, then a detour in the clear air in front of
   // the branches. No straight-line tags or rescues through cover.
-  private go(d:Dragonfly,order:Dragonfly['order'],to:Vector3){
+  go(d:Dragonfly,order:Dragonfly['order'],to:Vector3){
     if(to.y<.09 || to.y>22 || Math.abs(to.x)>58 || to.z>9)return false
     const goal=d.path.at(-1)
     if(d.order===order && goal && goal.distanceTo(to)<.18)return true
@@ -283,6 +283,21 @@ export class AirCrew {
     const spot=this.random()<.51?banks[side]:{edge:[0,1,2,3,4,5,18,25,21,28][Math.floor(this.random()*10)],t:.12+.76*this.random()}
     if(!this.go(d,'patrol',above(this.game.paths.point(spot),.094)))d.wait=1.1
   }
+  fly(d:Dragonfly,dt:number){
+    const to=d.path[0]
+    if(!to){d.velocity.multiplyScalar(Math.exp(-dt*10));return}
+    const speed=(d.order==='swoop' || d.order==='hunt'?7.6:3.85)+d.level*.58
+    const dist=to.distanceTo(d.position)
+    d.velocity.subVectors(to,d.position).normalize().multiplyScalar(speed)
+    if(dist>dt*speed)d.position.addScaledVector(d.velocity,dt)
+    else{
+      d.position.copy(to);d.path.shift()
+      if(!d.path.length && ['patrol','watch','scout'].includes(d.order)){
+        d.perch=d.order!=='scout'
+        d.wait=d.order==='watch'?3+this.random()*4:1.6+4*this.random()
+      }
+    }
+  }
   update(dt:number){
     if(!dt)return
     this.arrival-=dt;this.chat-=dt
@@ -298,19 +313,7 @@ export class AirCrew {
         d.check=d.order==='swoop' || d.order==='hunt'?.057:.22+this.random()*.12
         this.decide(d)
       }
-      const to=d.path[0]
-      if(!to){d.velocity.multiplyScalar(Math.exp(-dt*10));continue}
-      const speed=(d.order==='swoop' || d.order==='hunt'?7.6:3.85)+d.level*.58
-      const dist=to.distanceTo(d.position)
-      d.velocity.subVectors(to,d.position).normalize().multiplyScalar(speed)
-      if(dist>dt*speed)d.position.addScaledVector(d.velocity,dt)
-      else{
-        d.position.copy(to);d.path.shift()
-        if(!d.path.length && ['patrol','watch','scout'].includes(d.order)){
-          d.perch=d.order!=='scout'
-          d.wait=d.order==='watch'?3+this.random()*4:1.6+4*this.random()
-        }
-      }
+      this.fly(d,dt)
     }
     if(this.arrival<=0 && this.members.filter(d=>d.alive && d.team<0).length<3){
       const slot=this.members.find(d=>!d.alive)

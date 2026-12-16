@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3, Vector4 } from 'three'
 import { frameCamera, viewpoint } from '../src/world/view.ts'
 import { AmbientDirector } from '../src/world/ambient.ts'
 import { cropCamera } from '../src/world/cutaway.ts'
-import { placeBalloon } from '../src/dialogue.ts'
+import { balloonStyle, placeBalloon } from '../src/dialogue.ts'
 
 test('a cropped follow pass aligns with the full image at any zoom, lens shift and turn',()=>{
   const source=new PerspectiveCamera(60,1,.35,115),crop=source.clone()
@@ -72,6 +72,15 @@ test('Ambient eases into a prank, holds the reaction, respects pause and release
   for(let i=0;i<100;i++)view.update(.05)
   assert.equal(manual.mode,'manual')
   assert.deepEqual(view.snapshot(),manual)
+})
+
+test('the radio, asides, exclamations and answers have distinct silhouettes',()=>{
+  assert.equal(balloonStyle('LAVA!', 'startled','PA'),'static')
+  assert.equal(balloonStyle('Krrz…', 'quiet','Radio'),'static')
+  assert.equal(balloonStyle('Dad!', 'plain','Leto'),'burst')
+  assert.equal(balloonStyle('Oh dear…', 'plain','Gandalf'),'thought')
+  assert.equal(balloonStyle('Son?', 'plain','Splint'),'reply')
+  assert.equal(balloonStyle('False alarm.', 'plain','Gus'),'plain')
 })
 
 test('comic balloons point inward near edges and never stack on top of another speaker',()=>{

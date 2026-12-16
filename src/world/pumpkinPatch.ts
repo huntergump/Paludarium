@@ -1,6 +1,9 @@
 import { Group, Mesh, Vector3 } from 'three'
 import { bead } from './crabModel.ts'
-import { line, prop, thread, keepsake } from './keepsakes.ts'
+import { line, prop, thread, keepsake, rind } from './keepsakes.ts'
+import { pumpkinOffset } from './nightGarden.ts'
+import { timber } from './terrain.ts'
+import { painted } from './ink.ts'
 import { MeshData, sweep, V } from './mesh.ts'
 import { pumpkinDoor } from './patches.ts'
 import type { NightGarden } from './nightGarden.ts'
@@ -44,7 +47,9 @@ function gourd(){
       const r=(1.05+.165*bulge+.04*sin(3*u))*(1+.15*Y*Y)
       const p=V(x*r*1.12,.87+Y*(1-.15*Math.abs(Y)**6),Z*r-1.12)
       const tone=bulge<.28?0x8b2f11:bulge<.59?0xd8480b:bulge>.95?0xff9721:0xf8750d
-      const k=g.point(p,tone,thread,0,0,0,.94+.18*Y+.09*sin(u*33+Y*2))
+      p.x+=.12*Y-.042*sin(3*u)
+      p.y+=.04*cos(7*u)-.095*x
+      const k=g.point(p,tone,rind,0,0,0,.91+.2*Y+.1*sin(u*33+Y*2))
       if(i && j)g.quad(k-114,k-113,k,k-1)
       if(!i)lip.push(p)
     }
@@ -78,17 +83,33 @@ function gourd(){
     line(g,vine,.028,0x547323,thread)
     for(let j=1;j<4;j++)leaf(g,vine[j],vine[j].clone().add(V(s*(j%2?.27:-.24),-.34,.09)),.115,0x7bbe23)
   }
-  // A cradle fills the gap between the rear of the pumpkin and the branch.
-  bead(g,V(0,-.16,-.94),V(1.58,.27,1.28),0x40251f,thread)
-  bead(g,V(0,-.074,-.87),V(1.44,.166,1.15),0x518531,thread)
+  // A bed of curled leaves between the forks.
+  for(let i=0;i<11;i++){
+    const t=i/10
+    leaf(g,V(0,-.12,-1),V((t-.5)*2.8,.08+.04*sin(i),.22-.79*Math.abs(t-.5)),.26,i%2?0x6b8424:0x417231)
+  }
   return g
 }
 
 export function pumpkinPatch(n:NightGarden,u:Uniforms){
   const group=new Group()
   const pumpkin=prop(gourd(),u,'Pumpkin’s hideaway')
-  pumpkin.position.copy(n.pumpkin.paths.point(pumpkinDoor))
+  const base=n.pumpkin.paths.point(pumpkinDoor)
+  pumpkin.position.copy(base).add(pumpkinOffset)
+  pumpkin.position.z+=.32
+  pumpkin.position.y-=.138
+  pumpkin.rotation.z=-.085
   group.add(pumpkin)
+  const branch=new MeshData()
+  const points=[base.clone().add(V(0,-.24,0)),base.clone().add(V(-.18,-.17,-1.3)),
+    pumpkin.position.clone().add(V(0,-.24,.21)),pumpkin.position.clone().add(V(-.19,-.27,-1.86))]
+  timber(branch,{points,radii:[.26,.22,.31,.44],seed:128})
+  for(const side of [-1,1]){
+    const prongs=[points[2],V(.87*side,-.18,-.37).add(pumpkin.position),
+      V(1.15*side,-.15,-.86).add(pumpkin.position),V(1.39*side,.25,-1.46).add(pumpkin.position)]
+    timber(branch,{points:prongs,radii:[.26,.24,.19,.08],seed:523+side})
+  }
+  group.add(new Mesh(branch.build(),painted(u)))
   const material=keepsake(u)
   const plots=n.plots.map((p,i)=>{
     const g=new MeshData()
