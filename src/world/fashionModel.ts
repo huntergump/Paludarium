@@ -229,6 +229,7 @@ export function fashionModels(f:Fashion,uniforms:Uniforms){
       if(!body.visible)return
       body.position.copy(s.position)
       body.quaternion.copy(s.facing)
+      shadow.visible=!s.lifted
       shadow.position.copy(s.position)
       shadow.quaternion.copy(s.facing)
       shadow.translateY(.009)

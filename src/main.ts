@@ -45,6 +45,8 @@ import { AirCrew } from './world/dragonfly'
 import { dragonflyModels } from './world/dragonflyModel'
 import { FishSchool, schoolWater } from './world/fish'
 import { fishModels } from './world/fishModel'
+import { Academy } from './world/academy'
+import { schoolModel } from './world/schoolModel'
 import { fishView } from './fishView'
 import { shrimpView } from './shrimpView'
 import { Fashion } from './world/fashion'
@@ -121,7 +123,6 @@ async function start() {
   const school=new FishSchool(schoolWater(layout,banks,pipe),session?.state?.fish,729,population.flies)
   const swimmers=fishModels(school,uniforms)
   scene.add(swimmers.group)
-  const pupils=fishView(school,ui)
   const insects=flyModel(population.flies,uniforms)
   const bake = sunlight(land,uniforms,renderer)
   const reflect = reflections(renderer,land,uniforms)
@@ -177,6 +178,15 @@ async function start() {
   land.add(nocturnal.beds)
   scene.add(nocturnal.group)
   const journal=new Journal(fashion,gandalf,savedDay,session?.state?.journal)
+  const academy=new Academy(school,journal,sight,fashion.seed,session?.state?.school,fashion)
+  if(!session?.state?.fish)academy.enrol(clock.day,clock.hour)
+  academy.trips.splash=p=>{
+    ui.mix.splash(p,true)
+    rings[5+small++%3].set(p.x,p.z,clock.seconds,.075)
+  }
+  const lessons=schoolModel(academy,uniforms)
+  scene.add(lessons.group)
+  const pupils=fishView(academy,ui)
   const family=new Drain(fashion,gandalf,journal,savedDay)
   if(session?.state?.drain)family.restore(session.state.drain)
   const {radio}=family
@@ -197,6 +207,8 @@ async function start() {
   scene.add(wings.group,shoal.group,wardrobe.group)
   land.add(frog.group,octopus.group,chameleon.group,crabs.group)
   const lines=dialogue(sight)
+  for(const f of school.fish)lines.add(f.type.name,f.speech,p=>p.copy(f.position).setY(f.position.y+f.type.length*.38),
+    ()=>ui.camera==='fish' && ui.fish===f.type.index)
   for(const a of family.crew)lines.add(a.name,a.speech,p=>p.copy(a.position).setY(a.position.y+.44),
     ()=>ui.camera==='family' && ui.family===a.index)
   for(const s of radio.speakers)lines.add('PA',s.speech,p=>p.copy(s.position).setY(s.position.y+.23))
@@ -369,7 +381,7 @@ async function start() {
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
     dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),
-    journal:journal.snapshot(),drain:family.snapshot(),fish:school.snapshot(),
+    journal:journal.snapshot(),drain:family.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -390,7 +402,9 @@ async function start() {
     seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
-    school.update(elapsed,clock.isNight,clock.hour)
+    // Radio games take control of the same walkers and dragonflies.
+    academy.trips.broadcast=radio.busy
+    academy.update(elapsed,clock.day,clock.hour)
     family.update(elapsed,clock.day,clock.hour)
     ui.broadcast=radio.busy
     if(!radio.holding){
@@ -448,6 +462,7 @@ async function start() {
     journal.observe(clock.minutes)
     standings()
     swimmers.update()
+    lessons.update()
     brood.update()
     shoal.update()
     wings.update()
@@ -476,7 +491,7 @@ async function start() {
     if(water.visible)reflect.render()
     land.clip(projection)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
-      ui.camera==='fish'?pupils.focus:ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
+      ui.camera==='fish'?school.fish[ui.fish].position:ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
       ui.camera==='fish'?school.fish[ui.fish].radius:undefined)
   })
 }

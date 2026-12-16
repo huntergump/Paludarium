@@ -12,7 +12,7 @@ export class Navigation {
   private adjacency=new Map<number,number[]>()
   private edges=new Map<number,boolean>()
 
-  constructor(space:SwimSpace, radius:number, sites:Place[]) {
+  constructor(space:SwimSpace, radius:number, sites:Place[], via:readonly Vector3[]=[]) {
     this.space=space
     this.radius=radius
     const add=(p:Vector3)=>{
@@ -22,6 +22,7 @@ export class Navigation {
       for(let z=-9;z<=7;z+=2)add(new Vector3(x,y,z))
     }
     for(const path of passages())path.points.forEach((p,i)=>{if(i%12===0)add(p)})
+    for(const p of via)add(p)
     for(const place of sites)if(place.medium==='water')add(place.position.clone())
   }
 

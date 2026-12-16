@@ -1,3 +1,4 @@
+import { fishTypes } from './fishData.ts'
 import type { controls } from '../controls.ts'
 import type { Fashion } from './fashion.ts'
 import type { EventFact, Visitor } from '../save.ts'
@@ -13,13 +14,14 @@ const residents={gus:'Gus',octa:'Octa',gandalf:'Gandalf',pumpkin:'Pumpkin',vlad:
 // Report the actor separately from the drawing and the words. The same
 // radio, for example, can feature Riff, Ditto or Leto.
 export type Subject=keyof typeof residents | Name | 'crickets' |
-  {hermit:number} | Visitor | {snail:number} | {fly:number}
+  {fish:number} | {hermit:number} | Visitor | {snail:number} | {fly:number}
 
 // The camera uses array slots, but history must keep following the same
 // individual if a slot is later occupied by a different resident.
 export function inspectedSubject(f:Fashion,ui:ReturnType<typeof controls>):Subject|undefined{
   switch(ui.camera){
     case 'gus':case 'octa':case 'gandalf':case 'pumpkin':case 'vlad':case 'carmilla':return ui.camera
+    case 'fish':return {fish:ui.fish}
     case 'family':return names[ui.family]
     case 'hermit':return {hermit:ui.hermit}
     case 'snail':return {snail:f.snails[ui.snail].shell}
@@ -36,6 +38,7 @@ export type Report=[icon:string,line:string,subject:Subject,...others:Subject[]]
 
 export function subjectKey(subject:Subject){
   if(typeof subject==='string')return subject
+  if('fish' in subject)return 'fish-'+subject.fish
   if('hermit' in subject)return 'hermit-'+subject.hermit
   if('fly' in subject)return 'fly-'+subject.fly
   if('cricket' in subject)return 'cricket-'+subject.cricket
@@ -55,6 +58,7 @@ export function subjectLabel(subject:Subject){
     if(subject==='crickets')return 'Crickets'
     return subject in residents?residents[subject as keyof typeof residents]:subject
   }
+  if('fish' in subject)return fishTypes[subject.fish].name
   if('hermit' in subject)return designers[subject.hermit]
   if('snail' in subject)return 'Snail '+subject.snail
   if('fly' in subject)return 'Shore fly '+subject.fly
@@ -77,6 +81,28 @@ const ranks=['Recruit','Private','Sergeant','Officer']
 export function story(fact:EventFact,seed:number):Report{
   const [kind,id,detail,extra]=fact
   switch(kind){
+    case 'school':{
+      const a=fishTypes[id].name,b=fishTypes[extra].name
+      const lines={
+        tag:a+' tags '+b+' just before the getaway.',
+        found:a+' finds '+b+' in hide-and-seek.',
+        search:a+' pauses class. '+b+' has slipped away again.',
+        return:a+' brings '+b+' back to class. Eight fins accounted for.',
+        sent:b+' sends '+a+' to Stillwater’s office.',
+        repair:a+' owns up. '+b+' lifts an eyebrow and lets them go.',
+        exhibit:a+' brings a find to '+b+'’s show-and-tell.',
+        staff:a+' finds a bright side to '+b+'’s very long day.',
+        answer:a+' beats the rest of '+b+'’s class to the answer.',
+        drill:a+' completes '+b+'’s cover drill.',
+        assigned:a+' sets show-and-tell for tomorrow. '+b+' already has a plan.',
+        trial:a+' helps '+b+' run a Science experiment.',
+        ride:a+' catches a ride on a dragonfly. Suddenly the sky is the goal.',
+        flight:a+' breaks the surface and sticks the landing.',
+        whisper:a+' and '+b+' compare notes on Stillwater’s exit.',
+        lift:a+' starts a very short shell elevator service.',
+      }
+      return ['fish',lines[detail],{fish:id},...(id===extra?[]:[{fish:extra}])]
+    }
     case 'prod':return ['gus','Gus takes a poke personally. So much for peace and quiet.','gus']
     case 'sulk':return ['gus','Gus retreats into the mud. Visiting hours are over.','gus']
     case 'dodge':return ['fly','Shore fly '+id+' dodges '+residents[detail]+' by a whisker.',{fly:id},detail]
@@ -197,6 +223,8 @@ export function resolveSubject(f:Fashion,subject:Subject):{name:string,who:Resid
       return {name:residents[who],who}
     }
     return {name:subject,who:{kind:'family',index:names.indexOf(subject as Name)}}
+  }else if('fish' in subject){
+    return {name:subjectLabel(subject),who:{kind:'fish',index:subject.fish}}
   }else if('hermit' in subject){
     const h=f.hermits[subject.hermit]
     return {name:h.name,who:{kind:'hermit',index:h.index}}

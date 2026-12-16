@@ -30,6 +30,7 @@ const greetings=[
 export class Dragonfly {
   index:number
   alive=false
+  passenger=false
   seed=0
   team:Row['team']=-1
   role:Row['role']='wild'
@@ -314,6 +315,7 @@ export class AirCrew {
     for(const d of this.members){
       if(!d.alive)continue
       d.time+=dt;d.patrol+=dt;d.speech.update(dt)
+      if(d.passenger)continue
       d.hunger=Math.min(100,d.hunger+dt*.25)
       d.loyalty=Math.min(100,d.loyalty+(d.team<0?0:dt*.09))
       d.fear=Math.max(0,d.fear-dt*.23)

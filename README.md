@@ -12,11 +12,11 @@ An explorable tropical lagoon built with Three.js. The waterfall cove sits betwe
 
 ## The school of fish
 
-Press **I** or choose **Fish** in the camera panel to follow any of the 24 juveniles, three teachers or Principal Stillwater. Right-click a fish to follow at the current zoom. The magnifier frames that individual. Tap a swimmer to startle it.
+Press **I** or choose **Fish** in the camera panel. Right-click a fish to follow at your current zoom. The magnifier frames one swimmer, or a [whole classroom](docs/science-class.jpg) when you follow a teacher during lessons. Tap a swimmer to startle it.
 
-Look for Slink threading through low cover, Topsy turning belly up, Ticker shadowing the flies and Capers reversing on quick fin strokes. Students settle after dusk. The teachers patrol until 21:00 and Stillwater until 22:00 on the habitat clock. Positions and headings carry over between visits.
+The 24 high school students are drawn into three classes of eight. Their in-game lengths range from 5.6 to 8.4 cm. They rotate through History on the left, Science near the middle and Survival on the right at 07:30, 11:15 and 16:00 habitat time. Watch the principal’s rounds, catch a game of tag at recess or join the staff at lunch. The school follows the clock even with fixed lighting.
 
-The [school design](docs/fish-school.md) and [illustrated class book](docs/fish-school.html) preview the next phase, including class draws, dialogue and daily goals.
+Your save keeps the class draw, meters, lesson progress, positions and headings. Open the [school notes](docs/fish-school.md) for the bell schedule and route checks, or browse the [illustrated class book](docs/fish-school.html) for character ideas.
 
 ## Run
 

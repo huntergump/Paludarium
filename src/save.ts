@@ -106,7 +106,10 @@ const hunter=z.enum(['gus','gandalf'])
 const designer=z.int().check(z.gte(0),z.lt(designers.length))
 const treeIndex=z.int().check(z.gte(0),z.lt(trees.length))
 export type Visitor=z.infer<typeof visitor>
+const swimmer=z.int().check(z.gte(0),z.lt(fishTypes.length))
+const student=z.int().check(z.gte(0),z.lt(24))
 const eventFact=z.union([
+  z.tuple([z.literal('school'),swimmer,z.enum(['tag','found','search','return','sent','repair','exhibit','staff','answer','drill','assigned','trial','ride','flight','whisper','lift']),swimmer]),
   z.tuple([z.enum(['gus','gandalf','vlad','carmilla','hat','jar','gusFly','gandalfFly','stash',
     'vladTag','carmillaTag','search','crumbs','found','lost','flip','help','signal','static','ice','lava',
     'prod','sulk','leaf','breakdown','assist','clue','strike'])]),
@@ -255,6 +258,15 @@ export const snapshot=z.strictObject({
   drain:z.optional(drain),
   fashion:z.optional(fashion),
   journal:z.optional(journal),
+  school:z.optional(z.strictObject({
+    seed:count,day:positive,period:z.int().check(z.gte(0),z.lte(10)),
+    roster:z.array(student).check(z.length(24),z.refine(a=>new Set(a).size===24)),
+    scores:z.array(z.tuple([range(0,100),range(0,100),count])).check(z.length(fishTypes.length)),
+    visitor:z.nullable(student),exhibit:z.nullable(z.tuple([positive,z.int().check(z.gte(0),z.lte(2)),count])),
+    presented:count,trial:z.int().check(z.gte(0),z.lte(2)),flights:count,
+    lab:z.optional(z.tuple([student,range(0,6),range(0,2),z.union([z.literal(0),z.literal(1)]),range(.2,.5),range(.2,.5)])),
+    lessons:z.array(z.tuple([range(0,45),count,z.int().check(z.gte(-1),z.lt(24))])).check(z.length(3)),
+  })),
   fish:z.optional(z.array(z.tuple([area,range(-12,0),range(-16,8),range(-Math.PI,Math.PI),range(-1.2,1.2)]))
     .check(z.length(fishTypes.length))),
   gandalf:z.optional(z.strictObject({

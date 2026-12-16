@@ -1,0 +1,169 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Texture, Vector3 } from 'three'
+import { banks, layout, sight } from './residents.mjs'
+import { pipe } from '../src/world/shrimp.ts'
+import { FishSchool, schoolWater } from '../src/world/fish.ts'
+import { fishTypes } from '../src/world/fishData.ts'
+import { Academy, historyQuestion } from '../src/world/academy.ts'
+import { roster, desk, periodAt, periods, profiles } from '../src/world/schoolData.ts'
+import { schoolModel } from '../src/world/schoolModel.ts'
+import { makeUniforms } from '../src/world/space.ts'
+import { story, resolveSubject, subjectKey } from '../src/world/events.ts'
+import { snapshot } from '../src/save.ts'
+
+const water=schoolWater(layout,banks,pipe)
+function setup(seed=75,save,positions,habitat){
+  const book={history:[],log(minute,fact){this.history.push([1,minute,fact])}}
+  const school=new FishSchool(water,positions,seed)
+  const academy=new Academy(school,book,sight,seed,save,habitat)
+  return {book,school,academy}
+}
+test('older students have a tighter size range, and the original adults keep their size',()=>{
+  const sizes=fishTypes.slice(0,24).map(t=>t.cm)
+  assert.equal(Math.min(...sizes),5.6)
+  assert.equal(Math.max(...sizes),8.4)
+  assert.deepEqual(fishTypes.slice(24).map(t=>t.cm),[10.8,12,10.2,6])
+  assert.equal(new Set(profiles.map(([name])=>name)).size,28)
+  for(const r of [0,1,2])for(let i=0;i<8;i++)assert.equal(water.obstacle(desk(r,i),.53),null)
+})
+test('three balanced homerooms rotate every day and keep their draw through reloads',()=>{
+  assert.notDeepEqual(roster(1),roster(47))
+  const {academy:a,school}=setup()
+  assert.equal(new Set(a.groups.flat()).size,24)
+  for(const group of a.groups){
+    assert.equal(group.length,8)
+    assert.equal(group.filter(i=>[1,8,22].includes(i)).length,1)
+  }
+  const path=[]
+  for(const hour of [7.5,11.25,16]){
+    a.update(0,1,hour)
+    path.push(a.room(1))
+  }
+  assert.equal(new Set(path).size,3)
+  a.update(0,2,7.5)
+  assert.equal(a.room(1),path[1])
+  assert.equal(periods[periodAt(5.99)][1],'night')
+  assert.equal(periods[periodAt(12.75)][1],'lunch')
+  const saved=a.snapshot()
+  const {academy:b}=setup(919,snapshot.shape.school.parse(saved),school.snapshot())
+  b.update(0,2,7.5)
+  assert.deepEqual(b.snapshot(),saved)
+  saved.roster[1]=saved.roster[0]
+  assert.equal(snapshot.shape.school.safeParse(saved).success,false)
+})
+
+test('History uses real public facts, never rumours, missing cricket suspects or its own classes',()=>{
+  const events=[[1,50,['gusFly']],[1,160,['rumour','A ghost did it']],[2,3,['school',5,'answer',24]]]
+  assert.equal(historyQuestion(events,2)[1],'Grandpa Gus!')
+  events.push([1,260,['missing',3]])
+  assert.equal(historyQuestion(events,2)[1],'The missing cricket!')
+  const [icon,line,student,teacher]=story(['school',3,'answer',24],1)
+  assert.equal(icon,'fish')
+  assert.match(line,/Zip.*Marigold/)
+  assert.equal(subjectKey(teacher),'fish-24')
+  assert.deepEqual(resolveSubject({},student).who,{kind:'fish',index:3})
+})
+
+test('a full day links class changes, recess, an office visit, lunch and a next-day exhibit',()=>{
+  const {academy:a,book,school}=setup()
+  const pos=school.fish.map(f=>f.position.clone())
+  let first=true,lessons=0,office=false,awake=0
+  const rooms=new Set()
+  for(let tick=0;tick<15*720;tick++){
+    const h=6+tick/450,hour=h%24
+    const start=a.period
+    a.update(1/15,h<24?1:2,hour)
+    if(a.period!==start){
+      if(a.phase==='lesson'){
+        rooms.add(a.room(0))
+        lessons++
+        const arrived=school.fish.slice(0,24).filter(f=>f.course?.ready)
+        assert.ok(arrived.length>=22,arrived.length+' on time')
+      }
+      const entire=snapshot.shape.school.parse(a.snapshot())
+      assert.equal(entire.period,a.period)
+    }
+    if(a.visitor!==null)office=true
+    if(tick%15===0 && a.phase==='night' && hour===3)awake=school.fish.filter(f=>f.sleep<.55).length
+    for(const [i,f] of school.fish.entries()){
+      assert.ok(pos[i].distanceTo(f.position)<.52,f.type.name+' teleported')
+      if(!f.outing)assert.equal(water.obstacle(f.position,f.radius),null,f.type.name)
+      pos[i].copy(f.position)
+    }
+    if(first && a.phase==='lunch' && a.age>8){
+      first=false
+      const state=a.snapshot(),fish=school.snapshot()
+      a.update(0,1,hour)
+      assert.deepEqual(a.snapshot(),state)
+      assert.deepEqual(school.snapshot(),fish)
+    }
+  }
+  assert.ok(awake<14)
+  assert.equal(lessons,3)
+  assert.equal(rooms.size,3)
+  assert.ok(office)
+  const jobs=book.history.map(([, ,fact])=>fact[2])
+  for(const action of ['search','return','answer','trial','drill','staff','tag','assigned','sent','repair','flight']){
+    assert.ok(jobs.includes(action),action)
+  }
+  assert.equal(a.exhibit[0],2)
+  assert.ok(a.exhibit[2]>0)
+  a.enrol(2,8)
+  for(let i=0;i<120;i++)a.update(1/15,2,8)
+  assert.ok(book.history.some(e=>e[2][2]==='exhibit'))
+  assert.ok(a.presented>0)
+})
+
+test('a live lab and the fish positions survive saving during a jump',()=>{
+  const {academy:a,school}=setup()
+  a.enrol(1,12)
+  const {group,update}=schoolModel(a,makeUniforms(new Texture(),new Texture()))
+  for(let i=0;i<120;i++)a.update(1/15,1,12+i/450)
+  update()
+  assert.ok(a.lab.active)
+  assert.ok(group.children.filter(m=>m.visible).length>4)
+  const before=a.snapshot()
+  const {academy:b}=setup(3,before,school.snapshot())
+  b.update(0,1,12.3)
+  assert.deepEqual(b.snapshot(),before)
+  assert.deepEqual(b.lab,a.lab)
+  for(let i=0;i<100;i++)b.update(1/15,1,12.3+i/450)
+  assert.ok(!b.lab.active)
+  assert.equal(b.book.history.filter(e=>e[2][2]==='trial').length,1)
+  for(let i=0;i<450;i++){
+    a.update(1/15,1,13+i/450)
+    const f=school.fish[0]
+    if(f.position.y>0){
+      const rows=snapshot.shape.fish.parse(school.snapshot())
+      assert.ok(rows[0][1]<0)
+      assert.equal(water.obstacle(new Vector3().fromArray(rows[0]),f.radius),null)
+      return
+    }
+  }
+  assert.fail('Skiff never took off')
+})
+
+test('an available dragonfly can catch Skiff, loop and release him back into open water',()=>{
+  const pilot={alive:true,order:'patrol',perch:false,team:-1,passenger:false,velocity:new Vector3(),
+    position:new Vector3(0,15,0),speech:{say(){}},path:[]}
+  const {academy:a,school,book}=setup(75,undefined,undefined,{
+    snails:[],hermits:[],lagoon:{shrimp:[]},air:{members:[pilot]}})
+  const f=school.fish[0]
+  let pickedUp=false
+  for(let i=0;i<540;i++){
+    a.update(1/15,1,13+i/450)
+    if(f.outing && !pickedUp){
+      // Put a patrol directly above the apex and force the rare roll.
+      pilot.position.copy(f.outing).add(new Vector3(.76,1.92,0))
+      a.rng=()=>0
+      pickedUp=pilot.passenger
+    }
+    if(pickedUp && !f.outing)break
+  }
+  assert.ok(pickedUp)
+  assert.equal(a.flights,1)
+  assert.ok(!pilot.passenger && !f.outing)
+  assert.equal(water.obstacle(f.position,f.radius),null)
+  assert.equal(book.history.filter(e=>e[2][2]==='ride').length,1)
+})

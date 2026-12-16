@@ -11,6 +11,7 @@ import { Lagoon, pipe, sidelines } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
+import { Academy } from '../src/world/academy.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
 import { Drain } from '../src/world/drain.ts'
 import { AmbientDirector } from '../src/world/ambient.ts'
@@ -70,6 +71,7 @@ function run(seed){
   const p=garden.pumpkin
   const drain=new Drain(fashion,g,book,1,randomSource(seed+452))
   book.connect(drain,clock)
+  const academy=new Academy(school,book,sight,fashion.seed,undefined,fashion)
   const review=ambientReview(g,fashion,drain)
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
@@ -79,7 +81,7 @@ function run(seed){
     format:1,settings:{motion:true,paused:false,bubbles:true,waterfall:100,wildlife:100,quietTalk:false},
     camera:{mode:'habitat',x:0,y:6,turn:0,zoom:1,tour:0},stones:stones.snapshot(),clock:clock.snapshot(),
     gus:gus.snapshot(),gandalf:g.snapshot(),octa:o.snapshot(),crabs:game.snapshot(),shrimp:lagoon.snapshot(),
-    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),fish:school.snapshot(),
+    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
   })
   let last=records(),sinceCapture=0,captures=0
   for(let cycle=1;cycle<=days;cycle++){
@@ -93,7 +95,7 @@ function run(seed){
       clock.update(dt)
       const {day,hour,isNight}=clock
       book.newDay(day)
-      school.update(dt,isNight,hour)
+      academy.update(dt,day,hour)
       drain.update(dt,day,hour)
       const beforeV=vlad.captures,beforeC=carmilla.captures,pranks=o.pokes,alibi=p.alibi
       const bluff=p.bluff,hat=g.hat,contract=o.accomplice?.deal,phase=contract?.state
@@ -136,7 +138,7 @@ function run(seed){
       const night=garden.night
       if(p.alibi===cycle)witnesses.add(p.witness)
       const bugs=garden.crickets.filter(c=>c.alive)
-      const animals=[p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...drain.crew,...active,...insects,...flies.flies.filter(f=>f.alive)]
+      const animals=[p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...drain.crew,...school.fish,...active,...insects,...flies.flies.filter(f=>f.alive)]
       const visible=animals.filter(a=>a.speech.visible)
       count('talk',visible.length)
       count('important',visible.filter(a=>a.speech.important).length)

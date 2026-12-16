@@ -163,8 +163,7 @@ export function controls(clock:HabitatClock) {
     if(!inspection.hidden){
       inspection.scrollTop=0
       get('#bio').textContent=bios[camera as keyof typeof bios]
-      get('.vitals').hidden=crab || fly || camera==='fish'
-      get('.resident-tools').hidden=camera==='fish'
+      get('.vitals').hidden=crab || fly
       get('#fish-card').hidden=camera!=='fish'
       get('#fish-icon').toggleAttribute('hidden',camera!=='fish')
       get('#personality').hidden=camera==='snail' || camera==='pumpkin'

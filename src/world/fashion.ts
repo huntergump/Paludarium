@@ -364,6 +364,7 @@ export class Fashion {
   private seek(h:Hermit,dt:number){
     const item=this.loose.find(s=>s.shell===h.target)
     const snail=this.snails.find(s=>s.alive && s.shell===h.target)
+    if(snail?.lifted)return
     const target=item??snail
     if(!target){h.target=undefined;h.stop();return}
     if(h.fitting && item){
@@ -403,9 +404,10 @@ export class Fashion {
     if(this.arrival<=0)this.arrive()
     for(const p of this.algae)p.regrow=Math.max(0,p.regrow-dt)
     for(const s of this.loose)if(s.meal && !s.meal.crab.eating)s.meal=undefined
-    for(const s of this.snails)if(s.alive)this.graze(s,dt)
+    for(const s of this.snails)if(s.alive&&!s.lifted)this.graze(s,dt)
     this.scan-=dt
     for(const h of this.hermits){
+      if(h.lifted)continue
       const moving=h.walking
       h.tick(dt,this.shell(h.shell))
       if(h.target){

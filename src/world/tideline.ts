@@ -20,6 +20,7 @@ export function footing(paths:CrabPaths,site:Station,offset:number,p:Vector3,q:Q
 }
 
 export class Walker {
+  lifted=false
   site:Station
   readonly position=new Vector3()
   readonly facing=new Quaternion()

@@ -2,22 +2,21 @@
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { habitat } from '../src/world/habitat.ts'
-import { schoolWater } from '../src/world/fish.ts'
+import { desk, lectern, office } from '../src/world/schoolData.ts'
+import { gaps, schoolWater } from '../src/world/fish.ts'
 import { Navigation } from '../src/world/navigation.ts'
 import { pipe } from '../src/world/shrimp.ts'
 import { CrabPaths, crabTerrain } from '../src/world/crabPaths.ts'
 
 const water = schoolWater(habitat(), crabTerrain(new CrabPaths()), pipe)
-const small = new Navigation(water, .32, [])
-const adult = new Navigation(water, .7, [])
-const [history, science, survival, office] = [-48, 2, 46, -20].map(x => new Vector3(x, -2.5, 2))
+const small = new Navigation(water, .53, [], gaps)
+const adult = new Navigation(water, .7, [], gaps)
+const [history, science, survival] = [0,1,2].map(lectern)
 const stations = [history, science, survival, office]
-const lunch = [new Vector3(-.25, -2.5, 2), science, new Vector3(2.5, -2.5, 4.4)]
+const lunch = [new Vector3(-1.68, -2.64, 4.8), science, new Vector3(1.76, -2.84, 5.18)]
 
-const desks = stations.slice(0, 3).map(centre => {
-  const row = (dx, dy, dz) => [-2.4, -.8, .8, 2.4].map(x =>
-    centre.clone().add(new Vector3(x + dx, dy, dz)))
-  const seats = [...row(0, .65, 1.5), ...row(.24, -.64, 2.8)]
+const desks = stations.slice(0, 3).map((centre,room) => {
+  const seats = Array.from({length:8},(_,i)=>desk(room,i))
   for (const seat of seats) assert.ok(water.clear(centre, seat, .4), 'Blocked teaching lane')
   return seats
 })

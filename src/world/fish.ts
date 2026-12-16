@@ -3,6 +3,7 @@ import type { Snapshot } from '../save.ts'
 import { bed, randomSource, type Habitat, type Limb, type Stone } from './habitat.ts'
 import { fishTypes, type FishType } from './fishData.ts'
 import { Navigation } from './navigation.ts'
+import { Speech } from './speech.ts'
 import { SwimSpace } from './swim.ts'
 
 type Airborne={readonly flying:boolean,readonly position:Vector3}
@@ -26,6 +27,10 @@ export function schoolWater(layout:Habitat,banks:{roots:Limb[],rocks:Stone[]},pi
 // shrimp. The skeleton reads the actual speed and turn rate, not clock time.
 export class Fish {
   readonly type:FishType
+  readonly speech=new Speech()
+  course?:{path:Vector3[],goal:Vector3,pace:number,face:number,ready:boolean}
+  activity=''
+  outing?:Vector3
   readonly radius:number
   readonly position=new Vector3()
   readonly facing=new Quaternion()
@@ -108,6 +113,7 @@ export class Fish {
   get status(){
     if(this.startled>0)return 'Darting away'
     if(this.sleep>.55)return 'Resting in cover'
+    if(this.activity)return this.activity
     if(this.reversing)return 'Backing up'
     if(this.partner && this.route.length && this.type.style==='mirror')return 'Matching '+this.partner.type.name
     if(this.type.style==='bow' && this.rest>0)return 'Taking a bow'
@@ -122,7 +128,8 @@ export class Fish {
   }
 
   startle(){
-    if(this.startled>0)return
+    if(this.startled>0 || this.outing)return
+    this.course=undefined
     this.startled=.85
     this.rest=this.sleep=0
     this.route.length=0
@@ -199,6 +206,17 @@ export class Fish {
     if(best<Infinity)this.route=[goal]
     else if(detour && !space.obstacle(p,map.radius))this.route=map.plan(p,detour)?.slice(1)??[]
     if(!this.route.length){
+      // Short moves in tight pockets give larger fish room to turn around.
+      for(let i=0;i<14;i++){
+        const a=i*2.4
+        point.set(p.x+.73*cos(a),p.y+.46*sin(a*.7),p.z+.73*sin(a))
+        if(!space.obstacle(point,this.radius+.13) && space.clear(p,point,this.radius)){
+          this.route=[point.clone()]
+          break
+        }
+      }
+    }
+    if(!this.route.length){
       this.rest=.26+rand()*.85
       return
     }
@@ -249,11 +267,90 @@ export class Fish {
     this.facing.setFromEuler(rotation.set(this.roll,-this.yaw,pitch,'YZX'))
   }
 
+  // School journeys use swept, connected segments. Offset parallel traffic
+  // around a centreline only where the resulting sweep is also clear.
+  private commute(dt:number,space:SwimSpace,others:Fish[]){
+    const c=this.course!,p=this.position,t=this.type
+    const target=c.path[0]??c.goal
+    const distance=p.distanceTo(target)
+    const last=c.path.length<=1
+    let heading=c.face,tilt=0
+    const index=t.index
+    if(distance>.014 && c.path.length){
+      delta.subVectors(target,p).normalize()
+      heading=atan2(delta.z,delta.x)
+      tilt=clamp(atan2(delta.y,hypot(delta.x,delta.z)),-1.16,1.16)
+      const ahead=Math.max(.12,cos(heading-this.yaw))
+      const cruise=c.pace*(1+.055*sin(this.time*3+index))
+      this.speed=damp(Math.max(this.speed,0),Math.min(cruise,last?distance*4:cruise)*ahead,9,dt)
+      const step=Math.min(distance,this.speed*dt)
+      if((this.sense-=dt)<=0){
+        this.sense=.085+index%5*.009
+        this.avoid.setScalar(0)
+        for(const f of others){
+          if(f===this || p.distanceToSquared(f.position)>3.6)continue
+          probe.subVectors(p,f.position).addScaledVector(delta,this.speed*.22).addScaledVector(f.velocity,-.22)
+          const gap=probe.length(),radius=this.radius+f.radius+.12
+          if(gap>=radius)continue
+          probe.addScaledVector(delta,-probe.dot(delta))
+          if(probe.lengthSq()<.0001)probe.set(0,index>f.type.index?1:-1,0)
+          this.avoid.addScaledVector(probe.normalize(),.94*(1-gap/radius))
+        }
+      }
+      forward.copy(delta).addScaledVector(this.avoid,Math.min(1,distance*.61)).normalize()
+      probe.copy(p).addScaledVector(forward,step)
+      // Never let a passing manoeuvre lose the line back to this waypoint.
+      if(this.avoid.lengthSq() && (!space.clear(p,probe,this.radius) ||
+          !space.clear(probe,target,this.radius)))forward.copy(delta)
+      probe.copy(p).addScaledVector(forward,step)
+      if(space.clear(p,probe,this.radius)){
+        p.copy(probe)
+        this.velocity.copy(forward).multiplyScalar(this.speed)
+      }else{
+        this.course=undefined
+        this.speed=0
+        this.velocity.setScalar(0)
+      }
+    }else{
+      if(c.path.length)c.path.shift()
+      if(last){this.speed=0;this.velocity.setScalar(0)}
+    }
+    c.ready=last && distance<.23
+    if(c.ready){
+      // Let the class breathe, with each fish sculling in its own rhythm.
+      if(!c.path.length){
+        point.copy(c.goal)
+        point.y+=.061*sin(this.time*1.33+index)
+        point.z+=.055*sin(this.time*1.19+3*index)
+        if(!space.obstacle(point,this.radius+.06))p.lerp(point,1-Math.exp(-dt*1.4))
+      }
+      heading=c.face+.075*sin(this.time*1.76+index)
+      tilt=.05*sin(this.time*1.35+index)
+      if(t.style==='bow' || t.style==='measure')tilt+=.08
+    }
+    const steering=clamp(wrap(heading-this.yaw)*6.4,-5.3,5.3)
+    this.yaw=wrap(this.yaw+steering*dt)
+    this.pitch=damp(this.pitch,tilt,7,dt)
+    this.turn=damp(this.turn,steering/5.3,7,dt)
+    this.rest=0
+    this.reversing=false
+    this.sleep=damp(this.sleep,0,4,dt)
+  }
+
   step(dt:number,night:boolean,space:SwimSpace,map:Navigation,others:Fish[]){
     const p=this.position,t=this.type,style=t.style
     this.time+=dt
     this.startled=Math.max(0,this.startled-dt)
     this.duration+=dt
+    if(this.outing){
+      this.animate(dt,false)
+      return
+    }
+    if(this.course){
+      this.commute(dt,space,others)
+      this.animate(dt,false)
+      return
+    }
     if(!night && (this.sleep>.1 || this.rest>6))this.rest=0
     this.rest=Math.max(0,this.rest-dt)
     if(this.route.length && this.time>this.next)this.stop(night)
@@ -337,8 +434,13 @@ export class Fish {
         this.blocked=0
       }
     }
+    this.animate(dt,true)
+  }
+
+  private animate(dt:number,roaming:boolean){
+    const t=this.type,style=t.style
     const drive=Math.abs(this.speed)/(t.length*t.pace)
-    const glide=(style==='wing'||style==='launch'||style==='sprint') && sin(this.duration*3.9)<-.42
+    const glide=roaming && (style==='wing'||style==='launch'||style==='sprint') && sin(this.duration*3.9)<-.42
     this.effort=damp(this.effort,glide?.14:Math.min(1.75,drive+.3*Math.abs(this.turn)),8,dt)
     this.phase=(this.phase+dt*tau*t.frequency*(.22+.75*this.effort)*(1-.78*this.sleep))%tau
     const scull=style==='hover'?6.8:style==='hum'?(sin(this.time*6)>.35?5.5:1.6):1.25+.4*t.pace
@@ -349,17 +451,48 @@ export class Fish {
   }
 }
 
+// The two crab forts leave a slim diagonal exit between the stacked
+// slabs and the front glass. It falls between the regular roadmap samples.
+export const gaps=[-31,31,-37,37,-41,41,-27,27].flatMap(x=>[-1.02,-3.15,-4,-4.62,-5.73].flatMap(y=>
+  [1.61,3.7,5.6,6.36,7].map(z=>new Vector3(x,y,z))))
+
 export class FishSchool {
   readonly fish:Fish[]
-  private water:SwimSpace
+  readonly water:SwimSpace
   private students:Navigation
   private staff:Navigation
   constructor(water:SwimSpace,save?:Save,seed=729,airborne:readonly Airborne[]=[]){
     this.water=water
-    this.students=new Navigation(water,.32,[])
-    this.staff=new Navigation(water,.7,[])
+    this.students=new Navigation(water,.53,[],gaps)
+    this.staff=new Navigation(water,.7,[],gaps)
     this.fish=fishTypes.map(t=>new Fish(t,water,randomSource(seed+7919*t.index),save?.[t.index],airborne))
   }
+  private routes=new Map<number,Navigation>()
+  direct(f:Fish,goal:Vector3,pace:number,face=0){
+    const space=this.water
+    const r=f.radius
+    if(space.obstacle(goal,r+.055))return false
+    let path:Vector3[]|undefined
+    if(space.clear(f.position,goal,r))path=[goal.clone()]
+    else{
+      // Share roadmap caches by clearance. A smaller fish that has been
+      // exploring a narrow gap needs a route starting at its own radius.
+      const base=r>.54?this.staff:this.students
+      const radius=Math.ceil(r*20)/20
+      let map=base
+      if(space.obstacle(f.position,base.radius+.06)||space.obstacle(goal,base.radius+.06)){
+        map=this.routes.get(radius)??new Navigation(space,radius,[],gaps)
+        this.routes.set(radius,map)
+      }
+      path=map.plan(f.position,goal)?.slice(1)
+    }
+    if(!path?.length)return false
+    f.course={goal:goal.clone(),path,pace,face,ready:false}
+    f.route.length=0
+    f.avoid.setScalar(0)
+    return true
+  }
+
   update(dt:number,night:boolean,hour=0){
     if(dt<=0)return
     const steps=Math.ceil(dt*30)
@@ -369,6 +502,9 @@ export class FishSchool {
     }
   }
   snapshot():Save{
-    return this.fish.map(({position:p,yaw,pitch})=>[p.x,p.y,p.z,yaw,pitch])
+    return this.fish.map(({position,outing,yaw,pitch})=>{
+      const p=outing??position
+      return [p.x,p.y,p.z,outing?0:yaw,outing?0:pitch]
+    })
   }
 }
