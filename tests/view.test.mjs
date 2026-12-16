@@ -178,6 +178,31 @@ test('inspection is transient, left-click only interacts, and gestures never pok
   assert.equal(ui.camera,'manual')
   zoom(1)
   assert.equal(splashes,0)
+
+  // A log event drops close-up, even when switching between residents.
+  canvas.onkeydown({key:'+'})
+  view.update(1)
+  const beforeLog=view.snapshot()
+  view.followEvent({kind:'family',index:3})
+  view.update(1)
+  assert.equal(ui.camera,'family')
+  assert.equal(ui.family,3)
+  zoom(1)
+  magnify()
+  view.followEvent('octa')
+  view.update(1)
+  assert.equal(ui.camera,'octa')
+  assert.equal(ui.closeUp,false)
+  zoom(1)
+  ui.dismiss()
+  view.update(1)
+  assert.deepEqual(view.snapshot(),beforeLog)
+  zoom(1.25)
+  ui.playing=true
+  view.followEvent('octa')
+  assert.equal(ui.camera,'manual')
+  ui.playing=false
+  view.restore(previous)
   hit=true
   pointer(0,0,true)
   assert.equal(ui.camera,'gus')

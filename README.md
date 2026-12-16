@@ -100,7 +100,7 @@ Press **T** to cycle through Milo, Ditto, Leto and Riff or **S** for Splint. The
 - Riff spreads stories through nearby listeners. He tracks unique listeners and the time from the first scoop to its last retelling. A fresh disappearance displaces the current story.
 - The turtles tuck their heads into their shells in the eastern drain at night. On longer trips they paddle through open water between six shoreline roots. A save keeps their position mid-swim.
 - Splint sleeps inside the torn cereal carton. The old pirate keeps losing his wooden front leg, Lefty. His next outing is a search followed by supper. Crossing midnight does not give him a second outing.
-- The live log at the lower right shows the last three events with habitat time. The newest arrives at the bottom. The clock still opens the daily standings and highlights.
+- Click an event in the lower-right **Event log** to follow its main character at 1×. Close the creature card to return to your previous view. **History** expands the three live rows to show up to 100 events from this session, with the newest at the bottom. Reloading restores only the journal highlights from today and the previous habitat day.
 
 ## Radio games
 

@@ -25,7 +25,15 @@
           <path d="M11 20a8 8 0 1 1 10-5q-2 6-8 4a4 4 0 1 1 5-5"/>
         </g>
       </svg>
-      <ol id="activity" aria-label="Habitat events" role="log" aria-live="polite" aria-relevant="additions"></ol>
+      <aside id="activity-panel" aria-label="Habitat events">
+        <button id="activity-toggle" aria-controls="activity" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>
+          Event log
+          <span>History</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg>
+        </button>
+        <ol id="activity" aria-label="Recent events" role="log" aria-live="polite" aria-relevant="additions"></ol>
+      </aside>
       <template id="balloon">
         <div class="balloon" hidden role="img">
           <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">

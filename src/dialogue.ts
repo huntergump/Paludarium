@@ -73,7 +73,7 @@ export function dialogue(sight:Sight){
   const point=new Vector3(),screen=new Vector3()
   const bounds:Bounds[]=[]
   const timer=document.querySelector<HTMLElement>('#on-air')!
-  const activity=document.querySelector<HTMLElement>('#activity')!
+  const activity=document.querySelector<HTMLElement>('#activity-panel')!
   let reserved:Bounds|undefined,feed:Bounds|undefined
   // Read the live overlays when their sizes change, not on every frame.
   const measure=()=>{
@@ -83,6 +83,10 @@ export function dialogue(sight:Sight){
   const observer=new ResizeObserver(measure)
   observer.observe(timer)
   observer.observe(activity)
+  // An inspection at the west glass swaps the log to the other corner
+  // without changing its size.
+  new MutationObserver(measure).observe(document.getElementById('inspection')!,
+    {attributes:true,attributeFilter:['class','hidden']})
   window.addEventListener('resize',measure)
 
   function add(name:Speaker['name'],speech:Speech,anchor:Speaker['anchor'],inspected?:()=>boolean){

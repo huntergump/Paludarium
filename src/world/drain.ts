@@ -1,5 +1,6 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { Snapshot } from '../save.ts'
+import type { Report } from './events.ts'
 import type { Fashion } from './fashion.ts'
 import type { Chameleon } from './chameleon.ts'
 import type { Journal } from './journal.ts'
@@ -179,7 +180,7 @@ export class Drain {
   readonly water:TurtleRoutes
   readonly random:()=>number
   sound:(cue:Sound,p:Vector3)=>void=()=>{}
-  report:(icon:string,line:string)=>void=()=>{}
+  report:(...event:Report)=>void=()=>{}
   time=0
   day:number
   night=-1
@@ -263,7 +264,7 @@ export class Drain {
     if(m.beat==='sleep'){
       if(dark && this.night<night){
         this.night=night;this.recovered=false
-        this.report('mouse',this.peg?'Splint sets out to find Lefty.':'Splint leaves the carton in search of crumbs.')
+        this.report('mouse',this.peg?'Splint sets out to find Lefty.':'Splint leaves the carton in search of crumbs.','Splint')
         m.say(this.peg?'Port, starboard… port?':'Breakfast. Or was it supper?')
         m.move(this.peg?'search':'food',crumbs[this.pick(crumbs.length)],2)
       }
@@ -283,7 +284,7 @@ export class Drain {
         m.move('search',this.peg,5)
       }else{
         this.peg=undefined;this.aware=false;this.recovered=true;m.count()
-        this.report('mouse','Splint finds his peg leg.')
+        this.report('mouse','Splint finds his peg leg.','Splint')
         m.say('There you arrr, Lefty!',true)
         m.move('food',crumbs[this.pick(crumbs.length)],4)
       }
@@ -292,7 +293,7 @@ export class Drain {
       m.say('One for the road…')
       if(!this.recovered){
         this.peg={...m.site}
-        this.report('mouse','Splint leaves Lefty behind with the crumbs.')
+        this.report('mouse','Splint leaves Lefty behind with the crumbs.','Splint')
       }
       m.move('home',box,3)
     }
@@ -311,7 +312,7 @@ export class Drain {
   flip(by:string){
     if(this.milo.beat!=='back')return false
     this.milo.move('idle',this.milo.site,3)
-    this.report('baby',by==='Leto'?'Leto flips Milo upright.':'Milo gets a helping hand.')
+    this.report('baby',by==='Leto'?'Leto flips Milo upright.':'Milo gets a helping hand.',by==='Leto'?'Leto':'Milo')
     this.milo.say('Saved the shell, '+by+'!',true)
     return true
   }
@@ -326,7 +327,7 @@ export class Drain {
       m.roll=t*Math.PI*(this.wet?2:1)
       if(t===1){
         m.site={...m.goal};m.meter=100;m.count()
-        this.report('baby',this.wet?'Milo splashes down from '+trees[this.tree]+'.':'Milo lands upside down at '+trees[this.tree]+'.')
+        this.report('baby',this.wet?'Milo splashes down from '+trees[this.tree]+'.':'Milo lands upside down at '+trees[this.tree]+'.','Milo')
         if(this.wet){
           this.sound('splash',m.position)
           m.roll=0;m.move('idle',this.paths.station(this.tree))
@@ -352,7 +353,7 @@ export class Drain {
     if(!m.resting)return
     if(m.beat==='scout'){
       m.move('climb',at(9+this.tree,.34+.64*this.random()))
-      this.report('baby','Milo starts climbing at '+trees[this.tree]+'.')
+      this.report('baby','Milo starts climbing at '+trees[this.tree]+'.','Milo')
       m.say('Going vertical!',true)
     }else{
       this.tree=(this.tree+1+this.pick(3))%4
@@ -373,7 +374,7 @@ export class Drain {
       this.part=(this.part+1+this.pick(parts.length-1))%parts.length
       if(++this.attempts>=3 || this.random()<.37){
         this.attempts=0
-        this.report('radio','Ditto coaxes a signal out of the radio.')
+        this.report('radio','Ditto coaxes a signal out of the radio.','Ditto')
         d.meter=100;d.count();d.say('A SIGNAL! I knew it!',true)
         this.sound('static',d.position)
         d.move('static',d.site,3)
@@ -383,7 +384,7 @@ export class Drain {
       }
     }else if(d.beat==='salvage' || this.cargo){
       if(!this.cargo){
-        this.report('baby','Ditto finds a '+objects[this.part]+' for the radio.')
+        this.report('baby','Ditto finds a '+objects[this.part]+' for the radio.','Ditto')
         d.say('A '+objects[this.part]+'! We’re saved!')
       }
       this.cargo=true;d.meter=97;d.move('repair',radio,2)
@@ -477,7 +478,7 @@ export class Drain {
     if(line===r.line)line=stories.find(t=>t!==line)!
     r.line=line;r.serial++;r.heard=[];r.quiet=r.age=0
     this.riff.meter=24
-    if(!topic)this.report('baby','Riff’s rumour · “'+line+'”')
+    if(!topic)this.report('baby','Riff’s rumour · “'+line+'”','Riff')
     this.riff.say(line)
   }
   bulletin(kind:Game){this.news(kind)}

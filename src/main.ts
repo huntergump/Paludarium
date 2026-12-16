@@ -179,7 +179,6 @@ async function start() {
   scene.add(brood.group)
   const crew=drainView(family,ui)
   const standings=journalView(journal,fashion,gandalf)
-  const activity=activityLog(family,clock)
   ui.showToday=standings.showToday
   const wardrobe=fashionModels(fashion,uniforms)
   const style=fashionView(fashion,ui)
@@ -322,6 +321,7 @@ async function start() {
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
   },new AmbientDirector(gandalf,fashion,family))
+  const activity=activityLog(family,clock,view.followEvent)
   const seek=hideAndSeek(octa,ui,view)
   const placement=jarPlacement(octa,ui,view.camera,canvas)
   const art=printing(renderer,view.camera,uniforms,land)

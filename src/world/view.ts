@@ -39,9 +39,12 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
   return {maxTurn,left:Math.min(0,-57+reach(bounded)),right:Math.max(0,57-reach(-bounded))}
 }
 
+export type Resident='gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|
+  {kind:'family'|'cricket'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}
+
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
     follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
-      inspect:(ray:Raycaster)=>boolean|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|{kind:'family'|'cricket'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}},
+      inspect:(ray:Raycaster)=>boolean|Resident},
     splash: (p: Vector3) => void, director?:AmbientDirector) {
   const camera = new PerspectiveCamera(fov,1,.35,115)
   const pointer = new Vector2(), gaze = new Vector2()
@@ -68,6 +71,23 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     pixelsHigh=h
   }
 
+  function selectResident(who:Resident){
+    if(typeof who==='string')ui.select(who)
+    else{
+      ui[who.kind]=who.index
+      ui.select(who.kind)
+    }
+  }
+  function followEvent(who:Resident){
+    if(ui.playing || ui.placing)return
+    // Remember the free camera before returning to habitat scale, even
+    // when switching between several events in the same inspection.
+    previous??=freeView()
+    closeUp(false)
+    adjust(1)
+    selectResident(who)
+  }
+
   function pick(x:number,y:number,inspect=false) {
     ray.setFromCamera(new Vector2(x/width*2-1,1-y/pixelsHigh*2),camera)
     if(ui.placing){
@@ -76,12 +96,8 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     }
     if(inspect){
       const who=objects.inspect(ray)
-      if(who){
-        if(typeof who==='object'){
-          ui[who.kind]=who.index
-          ui.select(who.kind)
-        }else ui.select(who===true?'gus':who)
-      }else ui.dismiss()
+      if(who)selectResident(who===true?'gus':who)
+      else ui.dismiss()
       return
     }
     if(ui.paused || objects.interact(ray))return
@@ -357,5 +373,5 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     pan.copy(focus)
     update(0)
   }
-  return {camera,resize,update,snapshot,restore}
+  return {camera,resize,update,snapshot,restore,followEvent}
 }

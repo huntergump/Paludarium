@@ -1,4 +1,5 @@
 import type { Highlight } from './save'
+import type { Report } from './world/events'
 import type { Journal } from './world/journal'
 import type { Chameleon } from './world/chameleon'
 import type { Fashion } from './world/fashion'
@@ -6,19 +7,19 @@ import { designers } from './world/fashionData'
 import { shrimpName } from './world/shrimp'
 import { cricketName } from './world/patches'
 
-export function story([,event,id]:Highlight,witness?:string):[string,string]{
+export function story([,event,id]:Highlight,witness?:string):Report{
   switch(event){
-    case 'gandalf':return ['gandalf','Gandalf took the fly lead. Quietly, he hopes.']
-    case 'gus':return ['fly','Gus pulled ahead in the race he “doesn’t care about.”']
-    case 'vlad':return ['crab','Vlad brought a shell home. “Textbook operation.”']
-    case 'carmilla':return ['crab','Carmilla delivered a shell. “Count them again, Vlad.”']
-    case 'boop':return ['octa','Octa got a clean poke in on '+(id?'Gandalf':'Gus')+'.']
-    case 'hat':return ['gandalf','Gandalf put on his secret hat. You saw nothing.']
-    case 'jar':return ['octa','Octa cracked the jar and claimed her shrimp.']
-    case 'deal':return ['shrimp',shrimpName(id)+' struck a deal with Octa. Gus was not consulted.']
-    case 'immune':return ['shrimp',shrimpName(id)+' sent Gus into the mud. Off Octa’s menu for life!']
-    case 'salad':return ['pumpkin',(witness||'A witness')+' watched Pumpkin eat greens. For the record.']
-    case 'missing':return ['cricket',cricketName(id)+' is missing. The crickets are comparing notes.']
+    case 'gandalf':return ['gandalf','Gandalf took the fly lead. Quietly, he hopes.','gandalf']
+    case 'gus':return ['fly','Gus pulled ahead in the race he “doesn’t care about.”','gus']
+    case 'vlad':return ['crab','Vlad brought a shell home. “Textbook operation.”','vlad']
+    case 'carmilla':return ['crab','Carmilla delivered a shell. “Count them again, Vlad.”','carmilla']
+    case 'boop':return ['octa','Octa got a clean poke in on '+(id?'Gandalf':'Gus')+'.','octa']
+    case 'hat':return ['gandalf','Gandalf put on his secret hat. You saw nothing.','gandalf']
+    case 'jar':return ['octa','Octa cracked the jar and claimed her shrimp.','octa']
+    case 'deal':return ['shrimp',shrimpName(id)+' struck a deal with Octa. Gus was not consulted.',{shrimp:id}]
+    case 'immune':return ['shrimp',shrimpName(id)+' sent Gus into the mud. Off Octa’s menu for life!',{shrimp:id}]
+    case 'salad':return ['pumpkin',(witness||'A witness')+' watched Pumpkin eat greens. For the record.','pumpkin']
+    case 'missing':return ['cricket',cricketName(id)+' is missing. The crickets are comparing notes.','crickets']
   }
 }
 export function eventRow(minute:number,icon:string,caption:string){
@@ -37,7 +38,8 @@ export function eventRow(minute:number,icon:string,caption:string){
   return li
 }
 function entry(item:Highlight,witness?:string){
-  return eventRow(item[0],...story(item,witness))
+  const [icon,line]=story(item,witness)
+  return eventRow(item[0],icon,line)
 }
 
 function duration(seconds:number){

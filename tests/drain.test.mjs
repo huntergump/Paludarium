@@ -13,6 +13,7 @@ import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
 import { Drain, porch } from '../src/world/drain.ts'
+import { resolveSubject } from '../src/world/events.ts'
 import { at, box, radio, sewer } from '../src/world/drainData.ts'
 import { drainModel } from '../src/world/drainModel.ts'
 import { eligible, ranking, leader } from '../src/world/broadcast.ts'
@@ -200,6 +201,23 @@ test('ice releases swimmers and grazers at their actual finish without a reverse
   }
 })
 
+test('event subjects stay linked to individuals, even when a slot is reused',()=>{
+  const {f}=family()
+  const target=subject=>resolveSubject(f,subject)?.who
+  assert.equal(target('gus'),'gus')
+  assert.deepEqual(target('Riff'),{kind:'family',index:3})
+  assert.deepEqual(target({hermit:2}),{kind:'hermit',index:2})
+  assert.equal(target('crickets').kind,'cricket')
+  const s=f.snails[2],shrimp=f.lagoon.shrimp[1]
+  const shell={snail:s.shell},recruit={shrimp:shrimp.seed}
+  assert.deepEqual(target(shell),{kind:'snail',index:2})
+  assert.deepEqual(target(recruit),{kind:'shrimp',index:1})
+  s.spawn(10001,s.site,1,0)
+  shrimp.seed++
+  assert.equal(target(shell),undefined)
+  assert.equal(target(recruit),undefined)
+})
+
 test('Riff dives on either signal and warns only the snails he reaches, before the alarm',()=>{
   const starts=[]
   for(const kind of ['ice','lava']){
@@ -207,7 +225,7 @@ test('Riff dives on either signal and warns only the snails he reaches, before t
     const s=f.snails[0]
     s.spawn(s.shell,at(15,.56),1,0)
     const notices=[]
-    d.report=(icon,line)=>notices.push([icon,line])
+    d.report=(...report)=>notices.push(report)
     assert.equal(d.rumour.heard.length,0)
     assert.ok(r.start(kind))
     assert.equal(s.warned,false)
@@ -218,7 +236,8 @@ test('Riff dives on either signal and warns only the snails he reaches, before t
     assert.ok(s.warned && s.walking)
     assert.ok(d.riff.swimming && d.riff.position.distanceTo(s.position)<4.3)
     assert.ok(!r.holding)
-    assert.ok(notices.some(([icon])=>icon==='snail'))
+    assert.equal(notices[0][2],'Riff')
+    assert.ok(notices.some(([icon,,target])=>icon==='snail' && target.snail===s.shell))
     starts.push(d.riff.position.clone())
     const before=s.site.t
     while(!r.holding){

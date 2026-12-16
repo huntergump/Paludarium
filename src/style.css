@@ -716,41 +716,67 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
   .round, #sign-in { width:29px; height:29px }
 }
 
-/* Live habitat notes use the same frosted surface as the controls. */
-#activity {
+/* Keep the three newest actions in the corner, with older rows available
+   in the same list so expanding it never interrupts the live feed. */
+#activity-panel {
   position:fixed; right:var(--x); bottom:max(env(safe-area-inset-bottom),var(--y));
   width:min(327px, calc(100vw - 2 * var(--x)));
-  border:var(--fine-line); border-radius:21px; list-style:none;
-  background:rgba(7,26,23,.82); backdrop-filter:blur(17px); -webkit-backdrop-filter:blur(17px);
+  border:var(--fine-line); border-radius:21px;
+  background:rgba(7,26,23,.84); backdrop-filter:blur(17px); -webkit-backdrop-filter:blur(17px);
   box-shadow:0 5px 24px #03150f33, inset 0 1px 1px #ffffff0c;
-  margin:0; padding:4px 15px; pointer-events:none; transition:opacity .3s;
+  padding:2px 6px 6px;
 }
-#activity:empty,main:has(#journal:not([hidden]),#habitat-guide[open],#jar-setup:not([hidden])) #activity { display:none }
-#activity li,.fading-event {
-  display:grid; grid-template-columns:25px 1fr auto; align-items:center; gap:10px;
-  min-height:42px; padding:9px 0; font-size:12.5px; font-weight:650; line-height:1.35;
-  transition:opacity .32s;
+#activity-panel:has(#activity:empty),
+main:has(#journal:not([hidden]),#panel:not([hidden]),#habitat-guide[open],#jar-setup:not([hidden]),#search:not([hidden])) #activity-panel { display:none }
+main:has(#inspection.on-right:not([hidden])) #activity-panel { right:auto; left:var(--x) }
+#activity-toggle {
+  width:100%; padding:9px 10px; gap:8px; font-size:12px; font-weight:800;
+  border-radius:15px 15px 9px 9px;
 }
-.fading-event { position:fixed; pointer-events:none; padding-inline:3px; text-shadow:0 1px 4px #001c16 }
-#activity li+li { border-top:1px solid #ffffff21 }
-#activity li:nth-last-child(2) { opacity:.76 }
-#activity li:nth-last-child(3) { opacity:.53 }
+#activity-toggle svg { width:16px; height:16px; color:#c4e8c6 }
+#activity-toggle span { margin-left:auto; color:#c4e8c6; font-size:11.5px; font-weight:680 }
+#activity-toggle svg:last-child { width:13px; height:13px; stroke-width:2.3 }
+#activity-toggle[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
+#activity { list-style:none; margin:0; padding:0; border-top:1px solid #ffffff21 }
+#activity-toggle[aria-expanded=true] + #activity {
+  max-height:min(52dvh, calc(100dvh - 225px)); overflow-y:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#9bc8b96b transparent;
+}
+#activity-toggle[aria-expanded=false] + #activity li:nth-last-child(n+4) { display:none }
+#activity li { transition:opacity .32s }
+#activity li+li { border-top:1px solid #ffffff18 }
+#activity-toggle[aria-expanded=false] + #activity li:nth-last-child(3) { border-top:none }
+#activity-toggle[aria-expanded=false] + #activity li:nth-last-child(2):where(:not(:hover,:focus-within)) { opacity:.76 }
+#activity-toggle[aria-expanded=false] + #activity li:nth-last-child(3):where(:not(:hover,:focus-within)) { opacity:.57 }
+#activity button,.fading-event button {
+  width:100%; display:grid; grid-template-columns:25px 1fr auto; align-items:center; gap:10px;
+  min-height:42px; padding:9px; font-size:12.5px; font-weight:650; line-height:1.35;
+  text-align:left; border-radius:11px;
+}
+#activity-panel button:is(:hover,:focus-visible):enabled { background:#caffde19 }
+#activity-panel button:focus-visible { outline:2px solid #c4e8c6; outline-offset:-2px }
+#activity button:disabled { cursor:default; color:#c8d6ce }
+#activity button:disabled span::after { display:block; content:'No longer in the habitat'; font-size:11px; font-weight:500 }
+.fading-event { position:fixed; pointer-events:none; list-style:none; text-shadow:0 1px 4px #001c16 }
 :is(#activity,.fading-event) time {
-  grid-column:3; grid-row:1; color:#c9ded3; font-size:11px;
+  grid-column:3; grid-row:1; color:#c9ded3; font-size:11px; text-align:right;
   font-variant-numeric:tabular-nums; letter-spacing:.018em;
 }
+#activity-toggle[aria-expanded=true] + #activity time::before {
+  display:block; content:attr(data-day); color:#aed3b4; font-size:10px; font-weight:800;
+}
 :is(#activity,.fading-event) svg { width:25px; height:23px; color:#b9e78a; stroke-width:2 }
-:is(#activity,.fading-event) [data-icon=octa] svg { color:#d5b1ff }
+#activity [data-icon=octa] svg { color:#d5b1ff }
 #activity :is([data-icon=shrimp],[data-icon=shell]) svg { color:#f4acd3 }
 #activity :is([data-icon=crab],[data-icon=pumpkin],[data-icon=mouse],[data-icon=snail]) svg { color:#ffca75 }
 #activity :is([data-icon=radio],[data-icon=fly]) svg { color:#94deff }
 #station #snail-record { text-align:center; color:#bddbb0; font-size:12px; margin:-10px 0 14px }
 @media(max-width:1220px){
-  #activity { bottom:calc(var(--y) + 70px) }
+  #activity-panel { bottom:calc(var(--y) + 70px) }
 }
 @media(max-width:740px),(max-height:510px){
-  #activity { width:min(282px,90vw); padding:3px 11px; border-radius:16px }
-  #activity li,.fading-event { gap:7px; padding:6px 0; font-size:11.5px; min-height:31px }
-  main:has(#inspection:not([hidden]),#panel:not([hidden])) #activity { display:none }
+  #activity-panel { width:min(282px,90vw); padding:2px 4px 4px; border-radius:16px }
+  #activity button,.fading-event button { gap:7px; padding:6px; font-size:11.5px; min-height:36px }
+  main:has(#inspection:not([hidden])) #activity-panel { display:none }
 }
-@media(prefers-reduced-motion:reduce){ #activity,#activity li { transition:none } }
+@media(prefers-reduced-motion:reduce){ #activity li { transition:none } }

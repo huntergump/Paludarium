@@ -50,7 +50,7 @@ export default defineConfig({
           includeDependenciesRecursively: false,
           groups: [
             { name: 'save-validation', test: /[\\/]node_modules[\\/]zod[\\/]/ },
-            { name: 'habitat-layout', test: /[\\/]world[\\/](habitat|canopy|trails|terrain|mesh|space)\.ts$/ },
+            { name: 'habitat-layout', test: /[\\/]world[\\/](habitat|canopy|trails|terrain|mesh|space|patches|drainData)\.ts$/ },
             { name: 'three-core', test: /three\.core\.js$/ },
             { name: 'three-renderer', test: /three\.module\.js$/ },
           ],
