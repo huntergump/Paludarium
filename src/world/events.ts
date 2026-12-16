@@ -10,7 +10,7 @@ import { colours, design, designers } from './fashionData.ts'
 import { names, objects, trees, type Name } from './drainData.ts'
 import type { Resident } from './view.ts'
 
-const residents={gus:'Gus',octa:'Octa',gandalf:'Gandalf',pumpkin:'Pumpkin',vlad:'Vlad',carmilla:'Carmilla'}
+const residents={dahlia:'Dahlia',marlowe:'Marlowe',gus:'Gus',octa:'Octa',gandalf:'Gandalf',pumpkin:'Pumpkin',vlad:'Vlad',carmilla:'Carmilla'}
 
 // Report the actor separately from the drawing and the words. The same
 // radio, for example, can feature Riff, Ditto or Leto.
@@ -21,7 +21,7 @@ export type Subject=keyof typeof residents | Name | 'crickets' |
 // individual if a slot is later occupied by a different resident.
 export function inspectedSubject(f:Fashion,ui:ReturnType<typeof controls>):Subject|undefined{
   switch(ui.camera){
-    case 'gus':case 'octa':case 'gandalf':case 'pumpkin':case 'vlad':case 'carmilla':return ui.camera
+    case 'dahlia':case 'marlowe':case 'gus':case 'octa':case 'gandalf':case 'pumpkin':case 'vlad':case 'carmilla':return ui.camera
     case 'fish':return {fish:ui.fish}
     case 'family':return names[ui.family]
     case 'hermit':return {hermit:ui.hermit}
@@ -84,6 +84,40 @@ const ranks=['Recruit','Private','Sergeant','Officer']
 export function story(fact:EventFact,seed:number,filter=''):Report{
   const [kind,id,detail,extra]=fact
   switch(kind){
+    case 'mantis':{
+      const n=fact[4]
+      const guest:Subject|undefined=extra>=3.3e9?{snail:extra-3.3e9}:extra>=2.2e9?{dragonfly:extra-2.2e9}:
+        extra>=1.1e9?{shrimp:extra-1.1e9}:extra>=100?{cricket:extra-100}:extra>=12?{hermit:extra-12}:
+        ([undefined,...names,'gus','octa','gandalf','pumpkin','vlad','carmilla'] as const)[extra]
+      const who=guest?subjectLabel(guest).split(' · ')[0]:'A passer-by'
+      const lines={
+        debut:'Dahlia checks the light. '+who+' gets a front row seat.',
+        catch:'Dahlia catches a fly for an audience of '+n+'.',
+        encore:'Dahlia earns an encore. Another fly, another bow.',
+        private:residents[id]+' catches a fly in private.',
+        miss:'Dahlia calls that missed fly a rehearsal.',
+        duet:who+' sees Dahlia’s catch and completely misses Marlowe.',
+        clap:'Marlowe applauds. '+who+' looks back at the leaf.',
+        fooled:who+' walks away convinced Marlowe is a leaf. Streak of '+n+'.',
+        seen:who+' spots Marlowe.'+(n?' His run ends at '+n+'.':''),
+        drop:'Marlowe drops into the leaf litter and plays dead.',
+        fold:'No safe landing. Marlowe folds under the branch.',
+        kind:'Gandalf looks away. Marlowe believes it worked.',
+        taste:'Marlowe directs Pumpkin to a genuine salad.',
+        tumble:'Milo shakes the branch. Marlowe tries to keep time.',
+        clue:who+' questions a leaf. The leaf declines to comment.',
+        scout:who+' reports that the perch just moved.',
+        assist:'Gus catches the fly Dahlia missed. Nice assist.',
+        gus:'Gus reviews Dahlia’s show. “Adequate.”',
+        cheer:residents[id]+' cheers for '+riders[n]?.name+'.',
+        bow:'Take a Bow! Both mantises bow in perfect time.',
+        early:'Dahlia bows early. The scout catches Marlowe crossing.',
+        late:'Marlowe loses his nerve waiting for the cue.',
+      }
+      const both=['duet','clap','bow','early','late'].includes(detail)
+      return ['mantis',lines[detail],id,...(both?['dahlia' as const]:[]),...(guest?[guest]:[]),
+        ...(detail==='cheer'?[{fish:fishTypes.length+n}]:[])]
+    }
     case 'seahorseMeal':return ['fish',riders[id].name+' ambushes '+shrimpName(detail)+' from cover.',{fish:fishTypes.length+id},{shrimp:detail}]
     case 'heckle':return ['fish',subjectLabel(id)+' distracts Mamba. Focus drops '+detail+' '+(detail===1?'point.':'points.'),
       {fish:fishTypes.length+2},id]

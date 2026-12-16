@@ -47,7 +47,7 @@ export class Run {
     if(role==='fish')return !!this.d.school?.drill?.safe(this.player.body as Fish)
     if(role==='mouse')return false
     if(role==='shrimp')return position.distanceTo(refuge)<.46
-    if(['dragonfly','climber','spider','cricket'].includes(role) || this.player.id===3 && !this.ice)return this.landed
+    if(['dragonfly','climber','spider','cricket','mantis'].includes(role) || this.player.id===3 && !this.ice)return this.landed
     return this.ice?position.y>.07:position.y<-.08
   }
   step(dt:number){
@@ -162,6 +162,14 @@ export class Run {
     const {d,player:p,ice}=this
     const f=d.fashion,o=f.lagoon.octa
     const idle:Plan={step:dt=>p.speech?.update(dt)}
+    if(p.role==='mantis'){
+      const a=d.theatre!.pair[p.id-17]
+      const pad=a.escape(d.radio.landings)
+      return {step:dt=>{
+        a.flee(dt)
+        this.landed=!!pad && !a.branch.moving && a.position.distanceTo(pad)<.85
+      },release:()=>a.release()}
+    }
     if(p.role==='climber')return this.climb()
     if(p.role==='frog')return {step:dt=>{p.speech?.update(dt);o.gus.escapeStep(dt,ice)}}
     if(p.role==='octopus'){

@@ -87,7 +87,7 @@ export class FieldTrips {
     f.activity='Breaking the surface'
     if(last*f.position.y<=0)this.splash?.(f.position)
     if(!this.broadcast && !j.attempted && t>=.45 && t<.57 && a.habitat?.air){
-      const d=a.habitat.air.members.find(d=>d.alive && !d.perch && d.team<0 && d.order==='patrol' &&
+      const d=a.habitat.air.members.find(d=>d.alive && !d.watchingPlay && !d.perch && d.team<0 && d.order==='patrol' &&
         d.position.distanceToSquared(f.position)<.55*.55 && d.position.y>f.position.y)
       if(d)j.attempted=true
       if(d && a.rng()<.12 && !a.school.water.solid(f.position,1) &&

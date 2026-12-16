@@ -47,6 +47,9 @@ import { FishSchool, schoolWater } from './world/fish'
 import { fishModels } from './world/fishModel'
 import { Academy } from './world/academy'
 import { schoolModel } from './world/schoolModel'
+import { Theatre } from './world/theatre'
+import { mantisModel } from './world/mantisModel'
+import { mantisView } from './mantisView'
 import { Derby } from './world/derby'
 import { derbyModel } from './world/derbyModel'
 import { fishView } from './fishView'
@@ -210,6 +213,10 @@ async function start() {
   const family=new Drain(fashion,gandalf,journal,savedDay)
   family.school=school
   const derby=new Derby(family,academy,clock.day,session?.state?.derby,clock.hour)
+  const stage=new Theatre(family,sight,clock.day,session?.state?.theatre)
+  const actors=mantisModel(stage,uniforms)
+  const play=mantisView(stage,ui)
+  scene.add(actors.group)
   const track=derbyModel(derby,uniforms)
   scene.add(track.group)
   const pupils=fishView(academy,ui,derby)
@@ -241,6 +248,7 @@ async function start() {
     ()=>ui.camera==='family' && ui.family===a.index)
   for(const s of radio.speakers)lines.add('PA',s.speech,p=>p.copy(s.position).setY(s.position.y+.23))
   lines.add('Radio',radio.transmission,p=>p.copy(radio.antenna).setY(radio.antenna.y+1))
+  for(const a of stage.pair)lines.add(a.name,a.speech,p=>p.copy(a.eye).setY(a.eye.y+.17),()=>ui.camera===a.key)
   lines.add('Pumpkin',garden.pumpkin.speech,p=>p.copy(garden.pumpkin.position).setY(garden.pumpkin.position.y+.22),()=>ui.camera==='pumpkin')
   garden.crickets.forEach(c=>lines.add(()=>c.name,c.speech,p=>p.copy(c.position).setY(c.position.y+.16),
     ()=>ui.camera==='cricket' && ui.cricket===c.index))
@@ -266,7 +274,7 @@ async function start() {
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===11?pupils.focus:i===10?crew.focus:i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
+  const view = viewpoint(canvas,ui,i=>i===12?play.focus:i===11?pupils.focus:i===10?crew.focus:i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
@@ -329,8 +337,18 @@ async function start() {
           }
         }
       }
+      let actor:'dahlia'|'marlowe'|undefined
+      for(const a of stage.pair){
+        const centre=a.position.clone().lerp(a.eye,.51)
+        const hit=smallHit(ray,centre,a.id?.29:.39)
+        if(hit && hit.distance<closest && (ui.camera===a.key || !sight.blocked(ray.ray.origin,hit.point))){
+          actor=a.key
+          closest=hit.distance
+        }
+      }
       const pumpkin=smallHit(ray,garden.pumpkin.position,.445)
       if(pumpkin && pumpkin.distance<closest && (ui.camera==='pumpkin' || !sight.blocked(ray.ray.origin,pumpkin.point)))return 'pumpkin'
+      if(actor)return actor
       if(tiny)return tiny
       if(crab)return crab
       if(climber && (!hit || climber.distance<hit.distance) && (!other || climber.distance<other.distance)
@@ -376,6 +394,7 @@ async function start() {
       }
       edited?.()
       if(who==='vlad' || who==='carmilla')heist.pair[who==='vlad'?0:1].salute()
+      else if(who==='dahlia'||who==='marlowe')stage.tap(who==='dahlia'?stage.orchid:stage.ghost)
       else if(who==='pumpkin')garden.pumpkin.tap()
       else if(who==='gandalf')gandalf.tap()
       else if(who==='octa')octa.waveBack()
@@ -418,7 +437,7 @@ async function start() {
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
     dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),
-    journal:journal.snapshot(),drain:family.snapshot(),derby:derby.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
+    journal:journal.snapshot(),drain:family.snapshot(),derby:derby.snapshot(),theatre:stage.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -454,7 +473,7 @@ async function start() {
     }
     const crewZoom=crew.update()
     const smallZoom=little.update(width/height)
-    const close=pupils.update(width/height)??style.update(width/height)??crewZoom??nightWatch.update()??smallZoom??watch.update(width/height)
+    const close=play.update()??pupils.update(width/height)??style.update(width/height)??crewZoom??nightWatch.update()??smallZoom??watch.update(width/height)
     const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),close)
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
@@ -497,9 +516,11 @@ async function start() {
       gandalf.update(elapsed,clock.day,clock.isNight)
       comment(elapsed)
     }
+    stage.update(elapsed,clock.day,clock.hour)
     journal.observe(clock.minutes)
     standings()
     swimmers.update()
+    actors.update(elapsed,view.camera,canvas)
     track.update()
     lessons.update()
     brood.update()
@@ -530,7 +551,7 @@ async function start() {
     if(water.visible)reflect.render()
     land.clip(projection)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
-      ui.camera==='fish'?swimmersById[ui.fish].position:ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
+      ui.camera==='fish'?swimmersById[ui.fish].position:ui.camera==='family'?crew.focus:ui.onStage?play.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
       ui.camera==='fish'?swimmersById[ui.fish].radius:undefined)
   }
 

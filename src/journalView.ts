@@ -86,6 +86,12 @@ export function journalView(book:Journal,fashion:Fashion,gandalf:Chameleon,derby
       }
       return
     }
+    const stage=derby.family.theatre,prior=stage?.previous
+    const show=past?(prior?.day===data.day?prior:undefined):stage && {
+      public:stage.orchid.credited.size,fooled:stage.ghost.credited.size,duets:stage.duets}
+    label(get('mantis-audience'),show?String(show.public):'—')
+    label(get('mantis-leaves'),show?String(show.fooled):'—')
+    label(get('mantis-duets'),show?String(show.duets):'—')
     const record=past?derby.previous:derby
     const order=record?.day===data.day?record.order:[]
     const title=past?(record?.day!==data.day?'No result':derby.previous?.cancelled?'Cancelled':riders[order[0]].name+' won'):

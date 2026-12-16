@@ -142,6 +142,7 @@ export class Pumpkin extends Walker {
   hunts=0
   tries=0
   bluff=0
+  glance=0
   choice=0
   target=-1
   witness=''
@@ -416,6 +417,7 @@ export class NightGarden {
     // Midnight does not split an outing. An absence spanning daylight does.
     const nightId=hour<4.5?this.day-1:this.day
     p.time+=dt
+    p.glance=Math.max(0,p.glance-dt)
     p.hunger=Math.min(100,p.hunger+dt*.073)
     const hunting=p.sneaking && p.mode!=='retreat'
     if(hunting){

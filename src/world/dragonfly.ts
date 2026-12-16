@@ -31,6 +31,8 @@ export class Dragonfly {
   index:number
   alive=false
   passenger=false
+  watchingPlay=false
+  watchingSubject?:Vector3
   seed=0
   team:Row['team']=-1
   role:Row['role']='wild'
@@ -86,7 +88,7 @@ export class AirCrew {
   private guest?:Dragonfly
   invite(plant:Vector3){
     if(this.guest?.alive && this.guest.team<0 && this.guest.path.length)return
-    const visitors=this.members.filter(d=>d.alive && d.team<0 && d.order==='patrol')
+    const visitors=this.members.filter(d=>d.alive && !d.watchingPlay && !d.passenger && d.team<0 && d.order==='patrol')
       .sort((a,b)=>a.position.distanceToSquared(plant)-b.position.distanceToSquared(plant))
     this.guest=visitors.find(d=>this.go(d,'patrol',above(plant,1.3)))
   }
@@ -316,6 +318,7 @@ export class AirCrew {
       if(!d.alive)continue
       d.time+=dt;d.patrol+=dt;d.speech.update(dt)
       if(d.passenger)continue
+      if(d.watchingPlay){this.fly(d,dt);continue}
       d.hunger=Math.min(100,d.hunger+dt*.25)
       d.loyalty=Math.min(100,d.loyalty+(d.team<0?0:dt*.09))
       d.fear=Math.max(0,d.fear-dt*.23)

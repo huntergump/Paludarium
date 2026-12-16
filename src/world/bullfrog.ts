@@ -60,6 +60,7 @@ export class Bullfrog {
   private startled=false
   crankiness=0
   meals=0
+  lastCatch=0
   today=0
   day=1
   rivalScore=0
@@ -564,6 +565,7 @@ export class Bullfrog {
       if(!this.shore.surfaces.cast(this.mouth,this.tongue,t) && this.flies.consume(this.preyId,this.tongue,.142)){
         this.caught=this.flies.flies.find(f=>f.id===this.preyId)
         this.speech.say(['Yup...','Mine.','Just a snack.','Never doubted it.'],{delay:.53})
+        this.lastCatch=this.preyId
         this.meals++
         this.today++
         this.hunger.feed(40)

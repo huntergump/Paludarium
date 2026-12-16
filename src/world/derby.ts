@@ -22,6 +22,7 @@ const comments=[
   ['I heard you’re the favourite.','Heard Pippa’s faster.','Photo finish was yesterday.'],
   ['Shoulders back, recruit.','Big talk, small fins.','Decoy at three o’clock!'],
   ['You’ve practised enough!','Pippa has a fan club.','Race you to that leaf?'],
+  ['','','Mamba! Just one look?'],
 ]
 const replies=[
   ['Was that the whistle?!','Are we turning left?','In. Out. Through the gills.'],
@@ -169,9 +170,15 @@ export class Derby {
     if(r.chat>0||this.chatter>0||r.speech.text||r.hunting)return
     // Check for company a few times per second. An ineligible classmate
     // shouldn't cost a mesh raycast while the school is in session.
+    const show=this.family.theatre
+    // The orchid's feet are on the bark. The view down to the racers
+    // clears the lip of the fork only from the raised head.
+    if(show && this.speakers[0][1]!==9)
+      this.speakers.unshift([{position:show.orchid.eye,speech:show.orchid.speech},9])
     for(const [speaker,role] of this.speakers){
+      if(role===9 && (r.id!==2 || !show?.orchid.still || show.active))continue
       if(role===8 && !this.academy.free)break // the school comes last
-      if(speaker.speech.text || speaker.position.distanceToSquared(r.position)>4.8**2)continue
+      if(speaker.speech.text || speaker.position.distanceToSquared(r.position)>(role===9?6.5:4.8)**2)continue
       const fish=role===8?this.academy.fish.indexOf(speaker as Academy['fish'][number]):-1
       if(fish!==-1 && this.academy.occupied(fish))continue
       if(this.academy.sight.blocked(speaker.position,r.position))continue
@@ -179,10 +186,11 @@ export class Derby {
         fish===1?'Mamba, a quick interview?':fish===20?'Did you hear that croak?':comments[role][2]
       speaker.speech.say(r.id===2?taunt:comments[role][r.id],{duration:1.85})
       r.say(r.speech.choose(replies[r.id]),1.22)
+      if(role===9)show!.orchid.look(r.position,1.9)
       const before=r.meter
       this.affect(r,[-13,10,-(14+this.random()*12)][r.id])
       const residents=['octa','gus','gandalf','Milo','Ditto','Leto','Riff'] as const
-      const actor:Distractor=fish>=0?{fish}:role===7?
+      const actor:Distractor=role===9?'dahlia':fish>=0?{fish}:role===7?
         (speaker===this.family.fashion.lagoon.game.pair[0]?'vlad':'carmilla'):residents[role]
       if(this.onExchange){
         const who=typeof actor==='string'?actor[0].toUpperCase()+actor.slice(1):this.academy.fish[actor.fish].type.name
@@ -191,7 +199,7 @@ export class Derby {
       if(r.id===2){
         const lost=Math.round(before-r.meter)
         const late=this.toBell<=30
-        if(lost && (!r.work||late))this.family.book.log(this.minute,['heckle',actor,lost])
+        if(lost && (role===9||!r.work||late))this.family.book.log(this.minute,['heckle',actor,lost])
         if(late)this.reply=4
       }else if(!r.work)this.log(r.id,r.id?'boast':'steady')
       r.work++

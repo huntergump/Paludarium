@@ -77,6 +77,12 @@
           </button>
           <button id="derby-live" title="Follow the race leader" hidden><span id="derby-flag"></span></button>
         </div>
+        <div id="stage-cue" hidden>
+          <div class="row"><strong>Take a Bow</strong><button id="stage-stop" aria-label="End performance">×</button></div>
+          <span id="stage-cue-line" role="status"></span>
+          <div id="stage-time" hidden><i></i></div>
+          <button id="stage-bow" hidden>Cue the bow</button>
+        </div>
         <section id="journal" aria-labelledby="journal-title" hidden>
           <div class="row">
             <h2 id="journal-title">Daily standings</h2>
@@ -117,6 +123,9 @@
             <section>
               <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4Q8 1 13 4T21 4V14Q17 17 13 14T5 14"/></svg>Personal quests</h3>
               <dl id="quests">
+                <dt>Dahlia · Distinct fans</dt><dd id="mantis-audience"></dd>
+                <dt>Marlowe · Fooled</dt><dd id="mantis-leaves"></dd>
+                <dt>Double acts</dt><dd id="mantis-duets"></dd>
                 <dt>Gandalf · Unseen</dt><dd id="unseen-result"></dd>
                 <dt>Octa · Poke streak</dt><dd id="poke-result"></dd>
                 <dt>Octa · Shells hidden</dt><dd id="stash-result"></dd>
@@ -194,6 +203,8 @@
               <button data-view="hermit" title="Follow hermit crabs (7)">Hermits <kbd>7</kbd></button>
               <button data-view="snail" title="Follow snails (8)">Snails <kbd>8</kbd></button>
               <button data-view="pumpkin" title="Follow Pumpkin (0)">Pumpkin <kbd>0</kbd></button>
+              <button data-view="dahlia" title="Follow the orchid mantis">Dahlia</button>
+              <button data-view="marlowe" title="Follow the ghost mantis">Marlowe</button>
               <button data-view="cricket" title="Follow crickets (C)">Crickets <kbd>C</kbd></button>
               <button data-view="family" title="Follow turtles (T)">Turtles <kbd>T</kbd></button>
               <button data-view="fish" title="Follow fish (I)">Fish <kbd>I</kbd></button>
@@ -332,6 +343,11 @@
             <p>Five hermit crabs try on shells to win compliments for today’s favourite colours. The most confident crab at midnight wins. Octa buries discarded shells.</p>
           </section>
           <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#ffafca"><use href="#mantis-drawing"/></svg>
+            <h3>Dinner and a Show</h3>
+            <p>Dahlia wants a crowd for each fly she catches. Marlowe wants that same crowd to mistake him for a leaf. Watch for a leaf applauding. Choose Take a Bow on either mantis to direct the double act.</p>
+          </section>
+          <section>
             <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#ff9d64"><use href="#pumpkin-drawing"/></svg>
             <h3>The cricket mystery</h3>
             <p>Pumpkin the tarantula eats greens in public. At night she hunts lone crickets when no one’s watching. The survivors swap theories and stick together.</p>
@@ -391,6 +407,10 @@
           <svg id="gandalf-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="gandalf-drawing">
             <path d="M10 17Q17 5 23 10L21 4Q31 5 35 16Q32 19 25 18L21 21H12a6 6 0 1 1 0-6 4 4 0 1 1-5 0M17 15l-3 5 3 4m9-7-4 4 3 3M12 25h19"/>
             <circle cx="28" cy="12" r="3"/><path d="M28 12h.1"/>
+          </g></svg>
+          <svg id="mantis-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="mantis-drawing">
+            <path d="M11 10Q18 5 25 10L18 16ZM15 8Q14 3 10 2M21 8Q22 3 26 2M18 16V28M17 22L10 26L4 12L11 17L12 21M19 22L26 26L32 12L25 17L24 21"/>
+            <circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/>
           </g></svg>
           <svg id="pumpkin-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="pumpkin-drawing">
             <path d="M16 6q-12-4-14 10t15 11q16 3 17-11T19 6M18 5q-2-3 3-4M15 6C7 8 6 25 16 27M21 6c8 3 10 18-1 21"/>
@@ -452,6 +472,12 @@
             <select id="fish-select" aria-label="Choose a fish to follow"></select>
             <button id="fish-next" aria-label="Next fish"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
           </div>
+        </div>
+        <div id="mantis-card" hidden>
+          <strong id="stage-today"></strong>
+          <p id="stage-record"></p>
+          <p id="stage-help">Distract a dragonfly while Marlowe crosses. Wait for the scout to turn, then cue Dahlia’s bow.</p>
+          <div class="stage-buttons"><button id="stage-other"></button><button id="stage-start">Take a Bow</button></div>
         </div>
         <div id="family-card" hidden>
           <strong id="crew-today"></strong>

@@ -9,7 +9,7 @@ import { refuge } from './land.ts'
 // The chance to see one of these exchanges can be shorter than
 // a normal pan across the habitat.
 const quickReply=(key:string)=>key==='fashion'||key==='whistle'
-const fleeting=new Set(['prank','deal','lunch','blanket','rustle'])
+const fleeting=new Set(['prank','deal','lunch','blanket','rustle','mantis'])
 
 // Watch decisions already made by residents. Never steer their behaviour
 // or consume a random number from the simulation to stage a shot.
@@ -172,6 +172,7 @@ export class AmbientDirector {
         return
       }
     }
+    if(d?.theatre?.frame && this.frame('mantis',d.theatre.frame,10))return
     if(d){
       if(d.milo.beat==='climb' && this.frame('summit',d.milo.position,16))return
       if(d.mouse.beat==='search' && this.frame('lefty',d.mouse.position,13))return

@@ -497,7 +497,10 @@ export class Chameleon {
     this.hit=this.caught=false
   }
 
+  private courtesy=0
+  lookAway(){this.courtesy=1.7}
   private aimEyes(dt:number){
+    this.courtesy=Math.max(0,this.courtesy-dt)
     const focus=this.hunting && this.strike<.82
     for(let i=0;i<2;i++){
       if(this.time>this.nextLook[i]){
@@ -509,6 +512,7 @@ export class Chameleon {
       const a=this.angles[i],b=this.elevation[i]
       const v=this.delta.set(Math.cos(b)*Math.cos(a),Math.sin(b),Math.sin(a)*Math.cos(b)).applyQuaternion(this.rotation)
       if(focus)v.subVectors(this.target,this.head).normalize()
+      else if(this.courtesy)v.set(.36,.86,i?-.43:.43).applyQuaternion(this.rotation)
       else if(this.raceTarget && i===0)v.subVectors(this.raceTarget,this.head).normalize()
       const eye=this.eyes[i]
       eye.lerp(v,dt?1-Math.exp(-(focus?19:9)*dt):1).normalize()

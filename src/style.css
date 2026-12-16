@@ -257,7 +257,7 @@ main:has(#journal:not([hidden]), #habitat-guide[open]) #follow-marker { visibili
 .quiet main > header, .quiet .lighting { opacity: 0; pointer-events: none }
 .quiet .tools, .quiet #habitat-clock { pointer-events: none }
 /* Keep the small race strip available when the ambient controls fade. */
-.quiet main > header:has(#derby-live:not([hidden])) { opacity:1 }
+.quiet main > header:has(#derby-live:not([hidden])), .quiet main > header:has(#stage-cue:not([hidden])) { opacity:1 }
 .quiet main > header:has(#derby-live:not([hidden])) :is(h1,.tools,#habitat-clock) { opacity:0 }
 .quiet canvas { cursor: none }
 @media (max-width: 640px) {
@@ -622,7 +622,27 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 [data-view=dragonfly] { color: #a5dbff }
 [data-view=pumpkin], #pumpkin-icon { color: #ffb269 }
 [data-view=cricket], #cricket-icon { color: #d2ef91 }
-#night-watch { border-top: var(--fine-line); margin-top: 14px; padding-top:12px }
+#night-watch, #mantis-card { border-top: var(--fine-line); margin-top: 14px; padding-top:12px }
+[data-view=dahlia], #mantis-icon, #activity [data-icon=mantis] svg, #stage-today { color:#ffb4cf }
+[data-view=marlowe], #inspection:has(#mantis-card.ghost) #mantis-icon, .ghost #stage-today { color:#f2c383 }
+#mantis-card { font-size:13px }
+#mantis-card p { font-size:12px; line-height:1.5; margin:6px 0 10px; color:#d1dfd5 }
+.stage-buttons { display:flex; gap:7px }
+.stage-buttons button, #stage-bow { background:#ffffff0d; border:var(--fine-line); font-size:12px; padding:9px; flex:1; font-weight:750 }
+.stage-buttons button:last-child, #stage-bow { background:#ffd0df; color:#261825 }
+#stage-cue { position:absolute; left:50%; transform:translateX(-50%); z-index:6; top:max(18px,env(safe-area-inset-top)); width:min(268px,92vw); padding:12px 16px 15px; border:var(--fine-line); background:rgba(8,28,25,.94); border-radius:19px; font-size:13px; box-shadow:0 6px 24px #031a1b44; pointer-events:auto }
+#stage-cue strong { color:#ffbad0 }
+main:has(#stage-cue:not([hidden])):has(#close-up[aria-pressed=true]) #activity-panel:has(#activity-toggle[aria-expanded=false]) { visibility:hidden }
+#stage-stop { font-size:20px; width:26px; height:26px; background:#ffffff10 }
+#stage-cue-line { display:block; margin-top:3px }
+#stage-bow { width:100%; margin-top:10px }
+#stage-cue.ready #stage-bow { background:#a9f6bf }
+#stage-time { background:#ffffff22; height:5px; border-radius:6px; overflow:hidden; margin-top:10px }
+#stage-time i { display:block; height:100%; background:#ffb1ca; transform-origin:left }
+#stage-cue.ready #stage-time i { background:#a9f6bf }
+@media(min-width:1051px) and (min-height:790px){ #stage-cue { top:84px; left:0; transform:none; width:302px } }
+@media(max-width:1050px){ #stage-cue { top:85px; left:35% } }
+@media(max-width:700px){ #stage-cue { top:76px; left:50% } }
 #alibi { font-size:13px; font-weight:750; color:#ffd687 }
 #case-note { font-size:12px; line-height:1.5; margin:7px 0 13px; color:#d1dfd5 }
 #night-nav { display:flex; gap:7px }

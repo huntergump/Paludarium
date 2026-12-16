@@ -206,6 +206,7 @@ export function nightModel(n:NightGarden,u:Uniforms){
         const front=heading.set(0,0,1).applyQuaternion(rig.quaternion).z
         rig.rotateY((front<0?.53:-.53)*Math.max(0,pose))
       }
+      if(large && p.glance>0)rig.rotateY(.53*sin((2.3-p.glance)*2*PI/2.3))
       if(large && p.mode==='pounce')rig.translateX(.099*Math.min(1,p.time)**4)
       if(!large && c.tucked>.001){
         rig.position.z-=.24*c.tucked

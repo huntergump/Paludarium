@@ -165,7 +165,7 @@ export class Neighbour extends Walker {
   }
 }
 
-export type Role='fish'|'turtle'|'mouse'|'frog'|'octopus'|'climber'|'spy'|'hermit'|'snail'|'shrimp'|'spider'|'cricket'|'dragonfly'
+export type Role='fish'|'turtle'|'mouse'|'frog'|'octopus'|'climber'|'spy'|'hermit'|'snail'|'shrimp'|'spider'|'cricket'|'dragonfly'|'mantis'
 export type Player={id:number,name:string,role:Role,position:Vector3,speech?:Speech,site?:Station,height:number,body:object}
 
 // Stable identities travel with recruits and replacement crickets. A new
@@ -177,6 +177,7 @@ export class Drain {
   readonly gandalf:Chameleon
   readonly book:Journal
   school?:FishSchool
+  theatre?:import('./theatre.ts').Theatre
   private raceFacing=new Quaternion()
   derby?:import('./derby.ts').Derby
   readonly radio:Broadcast
@@ -236,6 +237,7 @@ export class Drain {
     add(o,'octopus',7,'Octa',1.05)
     add(this.gandalf,'climber',8,'Gandalf',.6)
     add(n.pumpkin,'spider',9,'Pumpkin',.3)
+    for(const a of this.theatre?.pair??[])add(a,'mantis',17+a.id,a.name,.47)
     f.lagoon.game.pair.forEach((c,i)=>add(c,'spy',10+i,c.name,.32))
     f.hermits.forEach((h,i)=>add(h,'hermit',12+i,h.name,.5))
     for(const c of n.crickets)if(c.alive)add(c,'cricket',100+c.id,c.name,.18)
@@ -473,7 +475,7 @@ export class Drain {
     this.errand=i+1;l.move('help',game.pair[i].site)
     l.say(l.meter<35?'Please need something!':'Anyone need a hand?')
   }
-  private news(topic?:Game|'case'|'shell'){
+  private news(topic?:Game|'case'|'shell'|'leaf'){
     const r=this.rumour,f=this.fashion,o=f.lagoon.octa,missing=f.garden?.missing
     const c=f.lagoon.game.pair[0].captures>f.lagoon.game.pair[1].captures?'Vlad':'Carmilla'
     const stories=[
@@ -486,7 +488,7 @@ export class Drain {
       'The pipe goes to a much bigger pond.',
       'Last night the moss moved three inches.',
       'Splint buried treasure in the cereal.',
-      'The crickets have a witness. It’s a leaf.',
+      'Gus has a backup tongue.',
       'Gus practises smiling after midnight.',
       'There’s a spare moon in the drain.',
       'Octa’s buried '+o.buriedToday+' shells. Building a hotel?',
@@ -494,7 +496,8 @@ export class Drain {
     ]
     const last=this.radio.last
     const late=last?last.entrants.length-last.winners.length:0
-    let line=topic==='case' && missing?cricketName(missing.id)+' vanished. Check Gandalf’s hat!':
+    let line=topic==='leaf'?'A leaf just gave a statement. The trees can talk!':
+      topic==='case' && missing?cricketName(missing.id)+' vanished. Check Gandalf’s hat!':
       topic==='shell'?c+' is smuggling shells by submarine.':
       topic==='ice'?(late?'The ice missed '+late+' of us. Invisible ice!':'The ice melted before we could see it.'):
       topic==='lava'?(last?.rescued?'Dad surfed the lava on Leto’s back!':'The lava was just hot soup.'):
@@ -510,6 +513,7 @@ export class Drain {
     const f=this.fashion,r=this.rumour,a=this.riff,m=this.mouse
     const id=f.garden?.missing?.id??0
     if(this.caseId!==id){this.caseId=id;this.news('case')}
+    else if(this.theatre?.interview && r.age>25 && !dark){this.theatre.interview=false;this.news('leaf')}
     else if(this.score!==this.deliveries && r.age>35)this.news('shell')
     this.score=this.deliveries
     if(r.line){r.age+=dt;r.quiet+=dt}
@@ -529,7 +533,7 @@ export class Drain {
     }
     if(dark || this.radio.pending)return
     if(!r.line || r.heard.length>=64 || r.quiet>24 || a.meter<5){this.news();return}
-    const cast=this.cast().filter(p=>p.speech && p.id!==4 && p.role!=='cricket' && p.role!=='mouse')
+    const cast=this.cast().filter(p=>p.speech && p.id!==4 && p.role!=='cricket' && p.role!=='mouse' && p.role!=='mantis')
     for(const sender of [a,...cast.filter(p=>r.heard.includes(p.id))]){
       if(sender.speech?.text)continue
       const target=cast.find(p=>!r.heard.includes(p.id) && !p.speech!.text &&

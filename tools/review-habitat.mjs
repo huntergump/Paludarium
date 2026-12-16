@@ -1,4 +1,5 @@
 // Run with node --experimental-strip-types tools/review-habitat.mjs [days] [ticks/second] [seeds ...]
+// Set NO_MANTIS=1 for the paired fly competition control run.
 // The real residents and collision geometry, with no user input, GPU or database.
 import { schoolReview } from './school-review.mjs'
 import { banks, crabPaths, layout, make, sight } from '../tests/residents.mjs'
@@ -12,6 +13,7 @@ import { Lagoon, pipe, sidelines } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
+import { Theatre } from '../src/world/theatre.ts'
 import { Derby } from '../src/world/derby.ts'
 import { Academy } from '../src/world/academy.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
@@ -83,6 +85,7 @@ function run(seed){
   const log=book.log.bind(book)
   const academy=new Academy(school,book,sight,fashion.seed,undefined,fashion)
   const derby=new Derby(drain,academy,1)
+  const stage=process.env.NO_MANTIS==='1'?undefined:new Theatre(drain,sight,1)
   const review=ambientReview(g,fashion,drain,academy)
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
@@ -92,11 +95,12 @@ function run(seed){
     format:1,settings:{motion:true,paused:false,bubbles:true,waterfall:100,wildlife:100,quietTalk:false},
     camera:{mode:'habitat',x:0,y:6,turn:0,zoom:1,tour:0},stones:stones.snapshot(),clock:clock.snapshot(),
     gus:gus.snapshot(),gandalf:g.snapshot(),octa:o.snapshot(),crabs:game.snapshot(),shrimp:lagoon.snapshot(),
-    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),derby:derby.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
+    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),derby:derby.snapshot(),theatre:stage?.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
   })
   let last=records(),sinceCapture=0,captures=0
   for(let cycle=1;cycle<=days;cycle++){
     const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
+    const mant={}
     const eventCounts={},classroom={},track={clockAtStart:true,cheers:0,disguised:0,shots:0}
     const costs={training:[],race:[],other:[]}
     track.exchanges=[]
@@ -111,6 +115,11 @@ function run(seed){
     book.onEvent=([,,[kind]])=>{eventCounts[kind]=(eventCounts[kind]??0)+1}
     book.log=(minute,fact)=>{
       const [kind,id,action,other]=fact
+      if(kind==='mantis'){
+        const key=action==='private'?id+'Meal':action
+        mant[key]=(mant[key]??0)+1
+        review.event('mantis',stage.pair[id==='dahlia'?0:1].position)
+      }
       if(kind==='derby'){
         track[action]=clock.minutes
         if(['calm','fluster','flourish','drill'].includes(action))review.event('practice',derby.racers[id].position)
@@ -171,6 +180,19 @@ function run(seed){
       gus.update(dt,day,isNight || clock.phase==='dusk')
       o.update(dt,isNight || clock.phase==='dusk')
       g.update(dt,day,isNight)
+      const startTime=performance.now()
+      const applauding=stage?.ghost.applause
+      stage?.update(dt,day,hour)
+      if(!applauding && stage?.ghost.applause)mant.applause=(mant.applause??0)+1
+      if(stage){
+        count('mantisMicros',(performance.now()-startTime)*10/hz)
+        if(i%hz===0)for(const a of stage.pair){
+          count(a.key+'Max',a.meter>=99)
+          count(a.key+'Hungry',a.hunger>=99)
+          count(a.key+'Moving',a.branch.moving)
+          count(a.key+'Hidden',a.dead>0)
+        }
+      }
       if(!frogAiming && gus.hunting)frogAttempts++
       if(!climberAiming && g.hunting)climberAttempts++
       book.observe(clock.minutes)
@@ -193,7 +215,7 @@ function run(seed){
       const night=garden.night
       if(p.alibi===cycle)witnesses.add(p.witness)
       const bugs=garden.crickets.filter(c=>c.alive)
-      const animals=[p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...drain.crew,...school.fish,...derby.racers,...active,...insects,...flies.flies.filter(f=>f.alive)]
+      const animals=[...(stage?.pair??[]),p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...drain.crew,...school.fish,...derby.racers,...active,...insects,...flies.flies.filter(f=>f.alive)]
       const visible=animals.filter(a=>a.speech.visible)
       count('talk',visible.length)
       count('important',visible.filter(a=>a.speech.important).length)
@@ -209,6 +231,8 @@ function run(seed){
         count('land'+i,!c.underwater)
         count('caged',!!c.caged)
       }
+      count('meanGus',gus.hunger.value/100)
+      count('meanGandalf',g.hunger.value/100)
       count('gusFullHunger',gus.hunger.value>=99.9)
       count('gusFloating',gus.site==='pool' && !gus.motion)
       count('gusAshore',gus.site==='shelf' && !gus.motion)
@@ -239,7 +263,7 @@ function run(seed){
       .map(([k,v])=>[k,pct(v,['cricketAlone','cricketChat','nightBuds'].includes(k)?totals.night:n)]))
     // Cycles start at dawn. Keep the journal's midnight result separate.
     const lastScore=book.last && [book.last.gus,book.last.gandalf]
-    console.log(JSON.stringify({seed,cycle,hz,derby:{...track,previous:derby.previous,meals:derby.racers.map(r=>r.meals)},frog,climber,frogAttempts,climberAttempts,lastScore,
+    console.log(JSON.stringify({seed,cycle,hz,mant,playbill:stage?.previous,derby:{...track,previous:derby.previous,meals:derby.racers.map(r=>r.meals)},frog,climber,frogAttempts,climberAttempts,lastScore,
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),school:sample.result(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,

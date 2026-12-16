@@ -111,6 +111,20 @@ export class FlyPopulation {
     return true
   }
 
+  // A bloom can tempt a hovering fly. Keep normal flight, contact and
+  // escape rules, and leave landed insects and active approaches alone.
+  entice(f:Fly,blossom:Vector3){
+    if(!f.flying || f.carried || f.speech.text || f.elapsed<f.duration ||
+      this.surfaces.cast(f.position,blossom,this.time))return false
+    f.start.copy(f.position)
+    f.target.copy(blossom)
+    f.control.lerpVectors(f.start,f.target,.5)
+    f.duration=Math.max(.18,f.start.distanceTo(blossom)/4.4)
+    f.elapsed=0
+    f.hover=.94
+    return true
+  }
+
   private dart(f:Fly,takeoff?:Vector3){
     const r=this.random, p=f.position
     f.start.copy(p)

@@ -129,9 +129,11 @@ const swimmer=z.int().check(z.gte(0),z.lt(fishTypes.length))
 const student=z.int().check(z.gte(0),z.lt(24))
 export const routineActions=['answer','trial','drill','replay','labDive','debate','tag','found','whisper','flight','lift'] as const
 const classNote=z.tuple([minute,swimmer,z.enum(routineActions),swimmer])
+const mantisEvent=z.enum(['debut','catch','miss','encore','private','duet','clap','fooled','seen','drop','fold','kind','taste','tumble','clue','scout','assist','gus','cheer','bow','early','late'])
 const eventFact=z.union([
+  z.tuple([z.literal('mantis'),z.enum(['dahlia','marlowe']),mantisEvent,z.int().check(z.gte(0),z.lte(6e9)),count]),
   z.tuple([z.literal('derby'),runner,z.enum(['start','cancel','solo','win','focus','practice','escape','steady','boast','calm','fluster','flourish','drill'])]),
-  z.tuple([z.literal('heckle'),z.union([z.enum(['octa','gus','gandalf','Milo','Ditto','Leto','Riff','vlad','carmilla']),
+  z.tuple([z.literal('heckle'),z.union([z.enum(['octa','gus','gandalf','dahlia','Milo','Ditto','Leto','Riff','vlad','carmilla']),
     z.strictObject({fish:swimmer})]),z.int().check(z.gte(1),z.lte(26))]),
   z.tuple([z.literal('seahorseMeal'),runner,count]),
   z.tuple([z.literal('recap'),z.array(classNote).check(z.minLength(1),z.maxLength(16))]),
@@ -264,6 +266,19 @@ const drain=z.strictObject({
 })
 
 // Shared by the browser and Node. Only durable habitat state crosses the wire.
+const playbill=z.strictObject({
+  day:positive,public:count,fooled:count,duets:count,
+})
+const mantis=z.strictObject({
+  trail:climb,at:range(0,200),goal:z.int().check(z.gte(0),z.lt(32)),wait:range(0,300),
+  hunger:range(0,100),meter:range(0,100),meals:count,credited:z.array(identity).check(z.maxLength(96)),
+  record:count,run:count,quiet:range(0,120),dead:range(0,60),under:z.boolean(),shade:range(0,2),
+})
+const theatre=z.strictObject({
+  day:positive,pair:z.tuple([mantis,mantis]),previous:z.optional(playbill),
+  duets:count,kindness:count,ovations:count,clues:count,wins:count,plays:count,
+  shared:z.boolean(),discovery:z.boolean(),interview:z.boolean(),curtain:count,
+})
 export const snapshot=z.strictObject({
   format:z.literal(1),
   camera:z.strictObject({
@@ -282,6 +297,7 @@ export const snapshot=z.strictObject({
   shrimp:z.optional(shoal),
   dragonflies:z.optional(wing),
   garden:z.optional(garden),
+  theatre:z.optional(theatre),
   drain:z.optional(drain),
   derby:z.optional(derby),
   fashion:z.optional(fashion),

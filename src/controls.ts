@@ -3,7 +3,7 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='fish'|'family'|'habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'dragonfly'|'pumpkin'|'cricket'|'fly'|'hermit'|'snail'
+export type CameraMode='dahlia'|'marlowe'|'fish'|'family'|'habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'dragonfly'|'pumpkin'|'cricket'|'fly'|'hermit'|'snail'
 
 const bios={
   fish:'',family:'',
@@ -15,6 +15,8 @@ const bios={
   fly:'A restless shoreline fly. A sunny leaf makes a fine landing pad, unless Gus or Gandalf is watching.',
   shrimp:'',
   dragonfly:'',
+  dahlia:'An orchid mantis with a weakness for applause. She’ll risk losing a fly just to make sure someone sees her catch it.',
+  marlowe:'A ghost mantis pursuing a career in scenery. He wants you to look straight at him and see a dead leaf.',
   pumpkin:'A devoted vegetarian, according to everyone who’s seen her at lunch. After dark she takes a very quiet walk.',
   cricket:'A leaf nibbler and amateur detective. Hides by day, trades theories by night and sticks close to friends after a disappearance.',
   hermit:'',
@@ -83,6 +85,7 @@ export function controls(clock:HabitatClock) {
     cricket:0,nextCricket:()=>{},
     fish:0,nextFish:(_index?:number)=>{},
     family:0,nextFamily:(_index?:number)=>{},broadcast:false,
+    get onStage(){return camera==='dahlia' || camera==='marlowe'},
     get onWatch(){return camera==='pumpkin' || camera==='cricket'},
     get onFoot(){return camera==='hermit' || camera==='snail'},
     get revision(){return revision},
@@ -170,6 +173,8 @@ export function controls(clock:HabitatClock) {
       get('#pumpkin-icon').toggleAttribute('hidden',camera!=='pumpkin')
       get('#cricket-icon').toggleAttribute('hidden',camera!=='cricket')
       get('#night-watch').hidden=!state.onWatch
+      get('#mantis-icon').toggleAttribute('hidden',!state.onStage)
+      get('#mantis-card').hidden=!state.onStage
       get('#family-card').hidden=camera!=='family'
       get('#baby-icon').toggleAttribute('hidden',camera!=='family' || state.family===4)
       get('#mouse-icon').toggleAttribute('hidden',camera!=='family' || state.family!==4)

@@ -42,7 +42,7 @@ const visitors:Partial<Record<Player['role'],Line>>={
 export function eligible(role:Player['role'],game:Game){
   if(role==='mouse')return true
   if(role==='fish'||role==='shrimp')return game==='ice'
-  if(['spider','climber','cricket','mouse','dragonfly'].includes(role))return game==='lava'
+  if(['spider','climber','cricket','mouse','dragonfly','mantis'].includes(role))return game==='lava'
   return true
 }
 export function ranking(rows:Score[],game:Game){
@@ -225,7 +225,7 @@ export class Broadcast {
     for(const r of this.runners){
       const p=r.player
       if(p.speech && (p.id<=11 || (p.role==='fish' && p.id>=54) || this.random()<.23)){
-        const text=p.role==='fish'?fishLines[p.id-30]:lines[kind][p.id-1]??visitors[p.role]
+        const text=p.role==='mantis'?(p.id===17?'Save the petals!':'I’m firewood!'):p.role==='fish'?fishLines[p.id-30]:lines[kind][p.id-1]??visitors[p.role]
         if(!text)continue
         p.speech.say(text,{delay:this.random()*5,important:p.id<=5,duration:2.1})
       }

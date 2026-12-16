@@ -10,6 +10,14 @@ An explorable tropical lagoon built with Three.js. The waterfall cove sits betwe
 
 [Grandpa Gus](docs/gus.jpg) · [Gus afloat](docs/gus-floating.jpg) · [Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
 
+## Dahlia and Marlowe
+
+Find the two mantises in the camera menu or right-click them on a branch. [Dahlia](docs/dahlia.jpg) waits for a crowd before snapping at a fly. Each spectator counts once per day. [Marlowe](docs/marlowe.jpg) hopes that same crowd mistakes him for a leaf. Gandalf sometimes plays along. Tap Dahlia for a pose or startle Marlowe and watch one antenna check for danger.
+
+Choose **Take a Bow** from either card. Give them time to walk to a shared fork and wait for a dragonfly. When the cue turns green, have Dahlia bow while [Marlowe crosses](docs/take-a-bow.jpg). Alarms and races can interrupt the game without costing a loss. The clock lists their independent daily records. The cards keep your shows separate.
+
+See the [fly competition review](docs/mantis-review.md) for the paired 24-cycle simulation and reproduction steps.
+
 ## The Driftwood Derby
 
 At **18:30 habitat time**, [three seahorses race](docs/driftwood-derby.jpg) through a [tire leaning on a forked root](docs/derby-tire.jpg), beneath a slate bridge, [through the Beetle](docs/derby-beetle.jpg) and under a root. Follow their bubble trails past the [chipped mug](docs/derby-cup.jpg) and around a rusty anchor. The racers take a brief bow on the [bottle-cap podium](docs/derby-podium.jpg) and swim off to separate resting spots. Fixed lighting does not change the start time.

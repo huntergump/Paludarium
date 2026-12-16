@@ -15,6 +15,8 @@ import { Speech } from '../src/world/speech.ts'
 import { Journal } from '../src/world/journal.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
+import { Theatre } from '../src/world/theatre.ts'
+import { perch, stages } from '../src/world/mantis.ts'
 import { Derby } from '../src/world/derby.ts'
 import { podium } from '../src/world/seahorse.ts'
 import { ceremonySeconds, racePace } from '../src/world/raceCourse.ts'
@@ -826,4 +828,210 @@ test('ice swimmers cross the lip, then retrace the actual journey from the pipe 
       assert.ok(r.position.distanceTo(origin)<.001)
     }
   }
+})
+
+test('both actors can walk the full circuit and Marlowe only drops above connected stone',()=>{
+  const {d}=family(),show=new Theatre(d,sight,1)
+  const [a,b]=show.pair
+  for(const actor of [a,b])for(let i=0;i<stages.length;i++){
+    actor.go(i)
+    for(let j=0;j<2200 && actor.branch.moving;j++){
+      const last=actor.position.clone()
+      actor.walk(1/15,1.6)
+      assert.ok(last.distanceTo(actor.position)<.335)
+    }
+    assert.equal(actor.branch.trail,stages[i].trail)
+    assert.ok(Math.abs(actor.branch.at-perch(i,actor.id?-.94:0).at)<.002)
+  }
+  for(const i of [1,2,0]){
+    b.branch.restore(perch(i,-.94));b.walk(30,0)
+    assert.ok(b.panic(sight))
+    assert.equal(b.dropping,i!==0)
+    assert.equal(b.under,i===0)
+    for(let n=0;n<200;n++)b.recover(1/15,true)
+    assert.ok(b.dead)
+    if(i)assert.match(b.branch.trail,/^slate-/)
+    let peek=false
+    for(let n=0;n<80;n++){b.recover(1/15,false);peek||=b.peek>0}
+    assert.ok(peek)
+    assert.equal(b.dead,0)
+    assert.equal(b.tuck,0)
+    assert.equal(b.panic(sight),false)
+    b.tick(25)
+  }
+})
+
+test('one real fly feeds one hunter and each unobstructed spectator counts once per day',()=>{
+  const {d,f,g}=family()
+  let blocked=false
+  const show=new Theatre(d,{blocked:()=>blocked},1)
+  const [a,b]=show.pair
+  b.branch.restore(perch(0,-.94));b.walk(30,0)
+  const gus=f.lagoon.octa.gus
+  const fan=d.cast().find(p=>p.id===1)
+  fan.position.copy(a.eye).addScalar(.4)
+  show.company=[fan]
+  function strike(i,lost=false){
+    const fly=gus.flies.flies[i]
+    fly.position.copy(a.eye);fly.position.x+=.1
+    show.snap(a,fly)
+    if(lost)gus.flies.consume(fly.id,a.eye,.3)
+    show.meal(a)
+    assert.equal(gus.flies.consume(fly.id,a.eye,.3),false)
+    return fly
+  }
+  const before=[g.meals,gus.meals]
+  strike(0,true)
+  assert.equal(a.meals,0)
+  strike(1)
+  assert.equal(show.duets,1)
+  strike(2)
+  assert.equal(a.meals,2)
+  assert.deepEqual([g.meals,gus.meals],before)
+  for(const actor of show.pair)assert.deepEqual([...actor.credited],[1])
+  assert.equal(show.duets,1)
+  const restored=new Theatre(d,sight,1,snapshot.shape.theatre.parse(show.snapshot()))
+  assert.deepEqual(restored.snapshot(),show.snapshot())
+  blocked=true
+  assert.equal(show.visible(fan,b,4),false)
+  assert.equal(show.visible(fan,a,4),false)
+  show.update(1/15,2,0)
+  assert.deepEqual(show.previous,{day:1,public:1,fooled:1,duets:1})
+  assert.ok(show.pair.every(a=>!a.credited.size))
+  assert.equal(b.run,1)
+  assert.deepEqual(story(['mantis','marlowe','duet',1,1],75).slice(2),['marlowe','dahlia','Milo'])
+})
+
+test('a scout needs a view, Gandalf plays along, and recognition ends a run',()=>{
+  const {d,g}=family(),show=new Theatre(d,{blocked:()=>false},1),b=show.ghost
+  const gandalf=d.cast().find(p=>p.id===8)
+  show.company=[gandalf]
+  g.position.copy(b.eye)
+  for(let i=0;i<8;i++)show.inspect(.25)
+  assert.equal(show.kindness,1)
+  assert.equal(b.run,0)
+  assert.equal(b.credited.size,0)
+  const milo=d.cast().find(p=>p.id===1)
+  show.company=[milo]
+  milo.position.copy(b.eye).addScalar(1)
+  for(let i=0;i<5;i++)show.inspect(.25)
+  milo.position.x+=5
+  show.time+=1
+  show.inspect(.25)
+  assert.equal(b.run,1)
+  show.noticed(milo,true)
+  assert.equal(b.run,0)
+  assert.equal(b.record,1)
+  assert.deepEqual(story(['mantis','marlowe','clap',1,1],75).slice(2),['marlowe','dahlia','Milo'])
+})
+
+test('Take a Bow has a real crossing, separate results and clean interruptions',()=>{
+  for(const result of ['won','early','late','alarm','race']){
+    const {d,f,derby}=race()
+    const show=new Theatre(d,sight,1)
+    assert.ok(show.start())
+    let crossed=false,watched=false
+    for(let i=0;i<1600 && show.active;i++){
+      f.air.update(1/15)
+      show.update(1/15,1,12)
+      if(show.phase==='watch'){
+        assert.ok(f.air.members.some(a=>a.watchingPlay && a.team<0))
+        if(!watched){
+          const reloaded=new Theatre(family().d,sight,1,snapshot.shape.theatre.parse(show.snapshot()))
+          assert.ok(!reloaded.active && !reloaded.plays)
+        }
+        watched=true
+        if(result==='won' && show.age>1.3 || result==='early')show.cue()
+        if(result==='alarm')d.radio.start('lava')
+        if(result==='race')derby.stage='racing'
+      }
+      if(show.phase==='cross' && show.ghost.branch.moving)crossed=true
+    }
+    assert.ok(watched,result)
+    const interrupted=result==='alarm'||result==='race'
+    assert.equal(show.phase,interrupted?'interrupted':result)
+    assert.equal(show.plays,interrupted?0:1)
+    assert.equal(show.wins,result==='won'?1:0)
+    if(result==='won')assert.ok(crossed && show.ghost.bow && show.orchid.bow)
+    assert.ok(show.pair.every(a=>!a.meals && !a.credited.size))
+    assert.ok(f.air.members.every(d=>!d.watchingPlay && !d.watchingSubject))
+  }
+})
+
+test('both mantises reach floating wood via climbable routes and sit out ice',()=>{
+  const {d,r}=family()
+  const show=new Theatre(d,sight,1)
+  r.pending='lava'
+  r.alarm()
+  const runners=r.runners.filter(a=>a.player.role==='mantis')
+  assert.equal(runners.length,2)
+  for(const run of runners){
+    for(let i=0;i<1100 && !run.arrived;i++){
+      const last=run.player.position.clone()
+      run.step(1/15)
+      assert.ok(last.distanceTo(run.player.position)<.335)
+    }
+    assert.ok(run.arrived,run.player.name)
+    assert.ok(run.travelled>0)
+    run.release(.05)
+  }
+  r.pending='ice'
+  r.alarm()
+  assert.equal(r.runners.filter(a=>a.player.role==='mantis').length,0)
+  assert.ok(show.pair.every(a=>a.branch.moving))
+})
+
+test('Dahlia can distract Mamba over the lip of the cove only with a clear view',()=>{
+  const {d,derby}=race()
+  const show=new Theatre(d,sight,1)
+  const racer=derby.racers[2],a=show.orchid
+  const nearby=racer.lane.getSpacedPoints(200).filter(p=>p.distanceTo(a.eye)<6.5)
+  const clear=nearby.find(p=>!sight.blocked(a.eye,p) && sight.blocked(a.position,p))
+  assert.ok(clear)
+  racer.chat=derby.chatter=0
+  racer.meter=84
+  racer.position.copy(clear)
+  derby.talk(racer)
+  assert.ok(racer.meter<84)
+  assert.equal(a.speech.text,'Mamba! Just one look?')
+  const fact=d.book.history.at(-1)[2]
+  assert.equal(fact[0],'heckle')
+  assert.equal(fact[1],'dahlia')
+  assert.equal(fact[2],Math.round(84-racer.meter))
+  assert.equal(story(fact,75)[3],'dahlia')
+})
+
+test('Gus must actually catch the same escaped fly before claiming an assist',()=>{
+  const {d,f}=family(),show=new Theatre(d,{blocked:()=>false},1)
+  const gus=f.lagoon.octa.gus,fly=gus.flies.flies[0],a=show.orchid
+  fly.position.copy(a.eye)
+  show.snap(a,fly)
+  fly.position.x+=.78
+  show.meal(a)
+  assert.equal(fly.alive,true)
+  gus.lastCatch=fly.id+1
+  show.hunt(.05)
+  assert.equal(d.book.history.at(-1)[2][2],'miss')
+  gus.flies.consume(fly.id,fly.position,.1)
+  gus.lastCatch=fly.id
+  show.hunt(.05)
+  show.hunt(.05)
+  assert.equal(gus.speech.text,'Nice assist.')
+  assert.equal(d.book.history.filter(e=>e[2][2]==='assist').length,1)
+})
+
+test('an applauding leaf can give itself away on a double take',()=>{
+  const {d}=family(),show=new Theatre(d,{blocked:()=>false},1)
+  const [a,b]=show.pair
+  const p=d.cast().find(p=>p.id===1)
+  p.position.copy(b.eye)
+  a.bow=2
+  show.fooled(p,true)
+  assert.ok(b.applause)
+  assert.equal(b.run,1)
+  for(let i=0;i<26;i++)show.update(1/15,1,10)
+  assert.ok(d.book.history.some(e=>e[2][2]==='clap'))
+  assert.equal(b.run,0)
+  assert.equal(b.credited.size,1)
+  assert.equal(show.duets,1)
 })
