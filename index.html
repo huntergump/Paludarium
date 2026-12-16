@@ -5,10 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#092724" />
     <title>Paldarium</title>
+    <link rel="stylesheet" href="/src/loading.css" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
   </head>
   <body>
-    <main>
+    <div id="arrival" role="status">
+      <!-- loading illustration -->
+      <div class="signature"><img src="/mark.svg" alt="" /><span><strong>Pal</strong>darium</span></div>
+      <div class="loading">Loading<i></i><i></i><i></i></div>
+      <noscript>Enable JavaScript to visit the habitat.</noscript>
+    </div>
+    <main inert>
       <canvas aria-label="A forest pool with a waterfall, ferns and submerged driftwood" aria-describedby="guide" tabindex="0"></canvas>
       <div class="shade"></div>
       <svg id="follow-marker" viewBox="0 0 20 13" aria-hidden="true" hidden>

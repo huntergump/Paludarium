@@ -83,12 +83,25 @@ function newTabSession(){
   return true
 }
 
+const arrival=document.getElementById('arrival')!
+function reveal(){
+  arrival.remove()
+  document.querySelector('main')!.inert=false
+}
+
 async function start() {
   const renderer = new WebGLRenderer({canvas, alpha:true, powerPreference:'high-performance'})
   const loader = new TextureLoader()
   const [stone,bark,session] = await Promise.all([
     loader.loadAsync('/slate.png'), loader.loadAsync('/bark.png'), openHabitat(),
   ])
+  // Give the browser time to paint Gus between expensive geometry batches.
+  let slice=performance.now()
+  async function yieldToPaint(){
+    if(document.hidden || performance.now()-slice<42)return
+    await new Promise(resolve=>setTimeout(resolve,0))
+    slice=performance.now()
+  }
   const uniforms = makeUniforms(stone,bark)
   if(session?.state){
     const {settings,clock:saved}=session.state
@@ -109,6 +122,7 @@ async function start() {
       const geometry=build(layout,i,i+10)
       surfaces.add(geometry)
       land.grove(geometry,material)
+      await yieldToPaint()
     }
   }
   const crabPaths=new CrabPaths(),banks=crabTerrain(crabPaths)
@@ -123,6 +137,7 @@ async function start() {
   const school=new FishSchool(schoolWater(layout,banks,pipe),session?.state?.fish,729,population.flies)
   const swimmers=fishModels(school,uniforms)
   scene.add(swimmers.group)
+  await yieldToPaint()
   const insects=flyModel(population.flies,uniforms)
   const bake = sunlight(land,uniforms,renderer)
   const reflect = reflections(renderer,land,uniforms)
@@ -150,6 +165,7 @@ async function start() {
   })
   if(session?.state?.octa)octa.restore(session.state.octa,ui.paused?0:session.elapsed)
   const octopus=octopusModel(octa,uniforms)
+  await yieldToPaint()
   const landMap=new LandMap(layout.trails,__HABITAT_ROUTES__,sight.field)
   if(session?.state?.gandalf?.trail?.startsWith('drift-'))refuges(crabPaths,landMap)
   const gandalf=new Chameleon(landMap,population,gus,octa)
@@ -173,6 +189,7 @@ async function start() {
   const garden=new NightGarden(fashion,gandalf,sight,clock.day)
   fashion.garden=garden
   if(session?.state?.garden)garden.restore(session.state.garden)
+  await yieldToPaint()
   const nocturnal=nightModel(garden,uniforms)
   const nightWatch=nightView(garden,ui)
   land.add(nocturnal.beds)
@@ -376,7 +393,6 @@ async function start() {
   const welcome=newTabSession()
   if(welcome || !session?.state)ui.select('ambient')
   else view.restore(session.state.camera)
-  if(welcome)ui.showGuide()
   const edited=session && autosave(session,()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
@@ -391,7 +407,7 @@ async function start() {
   const projection = new Matrix4()
   let lastBubbles = ui.bubbles
   let lastQuiet=ui.quietTalk
-  renderer.setAnimationLoop(now => {
+  function frame(now:number){
     const realTime=Math.max(0,(now-last)*.001)
     const dt = Math.min(realTime,.075)
     last = now
@@ -493,11 +509,22 @@ async function start() {
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
       ui.camera==='fish'?school.fish[ui.fish].position:ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
       ui.camera==='fish'?school.fish[ui.fish].radius:undefined)
-  })
+  }
+
+  // Render once inside the startup error boundary, even for a paused save.
+  // A modal lives in the browser's top layer, so wait to open the guide.
+  frame(last)
+  renderer.setAnimationLoop(frame)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    await arrival.animate([{opacity:1},{opacity:0}],{duration:300,easing:'ease-out',fill:'forwards'}).finished
+  }
+  reveal()
+  if(welcome)ui.showGuide()
 }
 
 start().catch(error => {
   console.error(error)
+  reveal()
   const notice = document.querySelector<HTMLElement>('#notice')!
   notice.textContent = 'The live scene could not start. Check that WebGL 2 is enabled and reload.'
   notice.hidden = false

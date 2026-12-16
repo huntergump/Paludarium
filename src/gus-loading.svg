@@ -1,0 +1,259 @@
+<svg class="gus" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 482" stroke="#0e211e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  <title>Grandpa Gus says “Hold your horses…”</title>
+  <!-- All the beats share a clock. The tongue meets the fly at (99,207). -->
+  <style>
+    #arrival .sac { transform-origin:320px 312px }
+    #arrival .mouth,#arrival .tongue { transform-origin:315px 284px; transform:scale(0) }
+    #arrival .eyes { transform-box:fill-box; transform-origin:center }
+    #arrival .gulp { transform-origin:320px 295px }
+    #arrival .insect { transform:translate(99px,207px) }
+    #arrival .pop { opacity:0; transform-origin:99px 207px }
+    #arrival .pad { transform-origin:320px 390px }
+    #arrival .wave { transform-origin:320px 400px }
+    #arrival .quote { transform-origin:376px 130px }
+    @media (prefers-reduced-motion:no-preference) {
+      #arrival .quote { animation:talk .52s cubic-bezier(.22,1.6,.4,1) both }
+      #arrival .sac,#arrival .mouth,#arrival .tongue,#arrival .eyes,#arrival .pupil,#arrival .gulp,#arrival .insect,#arrival .pop,#arrival .pad,#arrival .wave { animation:4.4s ease-in-out infinite }
+      #arrival .sac { animation-name:croak }
+      #arrival .mouth { animation-name:open }
+      #arrival .tongue { animation-name:snap }
+      #arrival .eyes { animation-name:blink }
+      #arrival .pupil { animation-name:watch }
+      #arrival .gulp { animation-name:gulp }
+      #arrival .insect { animation-name:buzz }
+      #arrival .wings { animation:flit 70ms linear infinite alternate }
+      #arrival .pop { animation-name:pop }
+      #arrival .pad { animation-name:bob }
+      #arrival .wave { animation-name:ripple }
+    }
+    @keyframes talk { from { transform:scale(.64) rotate(7deg) } }
+    @keyframes croak {
+      0%,23%,39%,72%,100% { transform:scale(1) }
+      9% { transform:scale(1.08,1.14) }
+      30% { transform:scale(1.05,1.09) }
+      49% { transform:scale(1.2,1.27) }
+      56% { transform:scale(.96,.91) }
+      62%,84% { transform:scale(1.05,1.08) }
+    }
+    @keyframes watch {
+      0%,7%,69%,100% { transform:none }
+      11%,19% { transform:translate(-8px,-4px) }
+      27%,43% { transform:translate(-12px,2px) }
+      57% { transform:translate(-5px,2px) }
+    }
+    @keyframes blink {
+      0%,7%,12%,31%,43%,57%,89%,94%,100% { transform:scaleY(1) }
+      9%,48%,51%,91% { transform:scaleY(.055) }
+      35%,40% { transform:scaleY(1.15) }
+    }
+    @keyframes buzz {
+      0% { transform:translate(4px,154px) rotate(-18deg);opacity:0 }
+      6% { opacity:1 }
+      12% { transform:translate(122px,119px) rotate(15deg) }
+      21% { transform:translate(142px,191px) rotate(40deg) }
+      29% { transform:translate(79px,175px) rotate(-24deg) }
+      35%,37% { transform:translate(99px,207px);opacity:1 }
+      37.2%,100% { opacity:0 }
+    }
+    @keyframes flit { to { transform:scaleY(.31) } }
+    @keyframes open {
+      0%,33%,44%,100% { transform:scale(0) }
+      36%,41% { transform:scale(1) }
+    }
+    @keyframes snap {
+      0%,34%,43%,100% { transform:scale(0) }
+      37%,38.5% { transform:scale(1) }
+    }
+    @keyframes pop {
+      0%,36%,47%,100% { opacity:0;transform:scale(.6) }
+      38% { opacity:1;transform:scale(1) }
+      46% { opacity:0;transform:scale(1.52) }
+    }
+    @keyframes gulp {
+      0%,32%,36%,42%,57%,100% { transform:none }
+      34% { transform:translateY(4px) }
+      47% { transform:translateY(9px) }
+      52% { transform:translateY(-4px) }
+    }
+    @keyframes bob {
+      0%,37%,65%,100% { transform:none }
+      18%,81% { transform:translateY(-4px) rotate(-1deg) }
+      49% { transform:translateY(6px) rotate(1.5deg) }
+    }
+    @keyframes ripple {
+      0%,45%,100% { opacity:0;transform:scale(.78) }
+      52% { opacity:1 }
+      85% { opacity:0;transform:scale(1.18,1.34) }
+    }
+  </style>
+  <defs>
+    <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(27)">
+      <circle cx="3" cy="3" r="1.75" fill="#0e251e" stroke="none"/>
+    </pattern>
+    <pattern id="scratch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(41)">
+      <path d="M0 0V6" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="skin" x2=".25" y2="1">
+      <stop stop-color="#cce76a"/><stop offset=".48" stop-color="#8cb445"/><stop offset="1" stop-color="#3e7639"/>
+    </linearGradient>
+    <linearGradient id="honey" x2="0" y2="1">
+      <stop stop-color="#ffeda1"/><stop offset=".65" stop-color="#ffc239"/><stop offset="1" stop-color="#e57824"/>
+    </linearGradient>
+    <path id="blot" stroke="none" d="M0 1Q2 -5 8 -4L17 3Q19 9 11 9L2 6Z"/>
+    <g id="leg">
+      <path fill="#4c853e" d="M232 309Q184 248 148 285Q116 316 136 352L173 373Q131 370 129 383Q161 395 234 375L265 331Z"/>
+      <path fill="#89b445" stroke="none" d="M135 336Q126 309 152 285Q182 259 210 301L172 323L164 346Z"/>
+      <path fill="#d7ef76" stroke="none" d="M140 306L149 286Q168 272 184 281L162 286Z"/>
+      <path fill="url(#dots)" stroke="none" d="M135 342L180 307L204 358L168 363Z"/>
+      <g fill="#315635">
+        <use href="#blot" transform="translate(147 313) rotate(-43)"/><use href="#blot" transform="translate(167 292) scale(.66)"/>
+      </g>
+      <path fill="#305336" d="M203 327Q149 321 146 351Q145 362 174 373L225 378Z"/>
+      <path fill="none" stroke-width="2.5" d="M162 339L178 333M137 379L160 379M158 387L177 381"/>
+    </g>
+    <g id="arm">
+      <path fill="#4e813a" d="M239 309Q184 285 186 345L200 366L199 376L223 381Q236 350 265 332Z"/>
+      <path fill="url(#skin)" d="M211 373Q189 356 211 332Q227 317 244 330Q259 349 221 378L215 383Z"/>
+      <path fill="#d5ec6e" stroke="none" d="M206 348Q208 330 228 329L223 335L212 342Z"/>
+      <path fill="url(#scratch)" stroke="none" d="M219 372L245 337Q246 353 219 372"/>
+      <path fill="#97bb4a" d="M209 366L193 372L178 379Q165 377 169 386Q172 392 181 385L199 381L190 390Q180 394 186 399Q193 403 198 394L211 385L209 393Q202 400 211 403Q218 405 218 395L224 383L233 389Q238 395 241 390Q245 384 234 380L223 372" stroke-width="3.6"/>
+      <path d="M181 382L198 376M194 391L207 380M214 392L219 381" stroke="#f4f798" stroke-width="2.7"/>
+    </g>
+    <g id="ear">
+      <path fill="#5e913c" d="M197 219Q165 213 160 250Q156 280 185 297L214 281Z"/>
+      <ellipse cx="184" cy="255" rx="19" ry="28" fill="#805432"/>
+      <path fill="#d49d51" stroke="none" d="M170 256Q174 219 198 241L183 241Z"/>
+      <path fill="none" stroke-width="2.4" d="M179 258Q181 241 191 250"/>
+    </g>
+    <path id="iris" d="M200 208Q202 240 230 243Q263 247 274 224L205 202Z"/>
+    <clipPath id="socket">
+      <use href="#iris"/><use href="#iris" transform="translate(640) scale(-1 1)"/>
+    </clipPath>
+    <g id="eye">
+      <path fill="url(#skin)" d="M198 267Q176 248 191 201Q202 162 246 169Q278 175 285 221L283 242"/>
+      <path fill="#d9ef75" stroke="none" d="M194 209Q203 168 245 172L262 184L235 179L237 183Q214 183 194 209Z"/>
+      <path fill="#2f582e" stroke="none" d="M195 217L281 230L272 248Q236 271 198 245Z"/>
+      <path fill="url(#dots)" stroke="none" d="M196 232L266 246L193 258Z"/>
+      <path fill="none" stroke-width="3" d="M205 234Q216 251 245 251M266 199L278 217M271 195L276 202"/>
+      <path d="M196 205Q224 204 275 228" fill="none" stroke-width="5"/>
+    </g>
+    <g id="glint">
+      <path fill="#102022" d="M217 210Q211 228 225 233Q246 240 256 221Z"/>
+      <ellipse cx="228" cy="219" rx="5.8" ry="4.2" fill="#fffde6" stroke="none"/>
+    </g>
+    <g id="brow">
+        <path fill="none" stroke-width="1.9" d="M210 224L213 223M219 235L221 231M228 237L229 235M252 236L250 232M260 229L256 227"/>
+        <path fill="#749c3c" d="M189 207Q188 189 210 192Q228 193 279 223L276 231Q216 205 189 207Z"/>
+        <path fill="none" stroke="#e9f788" stroke-width="3.8" d="M196 199Q214 193 256 217"/>
+      <path d="M196 205Q224 204 275 228" fill="none" stroke-width="5"/>
+    </g>
+    <g id="cheek">
+      <path fill="#567d38" stroke="none" d="M184 293Q209 257 253 251L231 267L241 268L221 278Z"/>
+      <path fill="url(#dots)" stroke="none" d="M198 293Q214 271 253 268L242 291Z"/>
+      <path fill="#224630" stroke-width="2.6" d="M270 250Q281 239 291 250Q280 256 270 250Z"/>
+      <path fill="none" stroke-width="2.5" d="M266 252L270 247M262 254L258 259M249 267L239 276"/>
+      <path fill="none" stroke="#e6f984" stroke-width="5" d="M274 243Q282 238 290 243"/>
+      <use fill="#58813a" href="#blot" transform="translate(229 265) rotate(-37) scale(.76)"/>
+      <use fill="#376438" href="#blot" transform="translate(223 270) scale(.38)"/>
+    </g>
+  </defs>
+
+  <!-- The water stays level as the pad rocks. -->
+  <g fill="none" stroke="#76e0bb" stroke-width="2.6">
+    <path opacity=".46" d="M120 373C50 382 22 405 124 420M509 369C586 376 622 394 573 404L536 412M181 434Q241 443 299 440M363 439Q431 438 462 431"/>
+    <path class="wave" d="M236 361C34 371 48 412 202 423M453 424C578 414 607 381 444 363"/>
+    <path stroke="#bbf6cd" d="M39 398H62M75 409L94 412M149 426L173 428M564 385L587 388M509 421L535 417M317 447H354"/>
+    <path stroke="#31887a" d="M60 425H114M168 439H202M278 457H323M496 427H530M549 402H598M80 380H99"/>
+  </g>
+  <ellipse cx="320" cy="401" rx="216" ry="28" fill="#051d24" opacity=".74" stroke="none"/>
+  <g class="pad">
+    <path fill="#1d583f" d="M104 384Q96 405 148 412L210 418Q281 430 373 421L341 402L420 416Q546 412 536 384Z"/>
+    <path fill="#76b840" d="M104 384Q114 363 228 356Q327 343 467 364L498 366L488 371Q548 374 533 393Q514 405 418 412L341 399L373 416Q238 422 148 405Q107 401 104 384Z"/>
+    <path stroke="#cced60" stroke-width="3" fill="none" d="M113 387Q123 399 176 401M210 407L251 412L319 412M427 408L485 401L518 394"/>
+    <path stroke="#376c32" stroke-width="2.5" d="M120 390L194 385M213 404L250 391M289 394L266 409M416 391L481 398M474 386L523 383"/>
+    <path fill="#12372d" stroke="none" d="M151 382L262 369L393 363L490 380L441 395L350 395L304 403L226 391Z"/>
+    <use href="#leg"/><use href="#leg" transform="translate(640) scale(-1 1)"/>
+    <path fill="#396039" d="M226 287L414 287L438 361L389 379Q330 403 249 375L221 362Z"/>
+    <ellipse cx="320" cy="349" rx="82" ry="36" fill="#ffe595"/>
+    <g class="sac">
+      <path fill="url(#honey)" d="M237 303L402 303Q402 371 331 375Q250 379 237 303Z"/>
+      <path fill="#af6427" opacity=".53" stroke="none" d="M244 316L394 308Q389 323 368 327L375 320Q329 333 264 328L271 334Z"/>
+      <path fill="url(#dots)" stroke="none" opacity=".38" d="M265 342L283 356L358 361L390 338Q334 405 265 342Z"/>
+      <path fill="none" stroke="#ffe99a" stroke-width="6" d="M344 342L362 336M332 344H335"/>
+      <path fill="none" stroke="#aa632e" stroke-width="2.2" d="M281 347L287 354M289 348L295 354M301 352L305 356"/>
+    </g>
+    <use href="#arm"/><use href="#arm" transform="translate(640) scale(-1 1)"/>
+    <g class="gulp">
+      <use href="#ear"/><use href="#ear" transform="translate(640) scale(-1 1)"/>
+      <path fill="#69993e" d="M184 276Q198 198 320 211Q442 198 456 276L446 300L195 305Z"/>
+      <path fill="#aed04c" stroke="none" d="M269 228L277 214Q320 204 363 214L369 227Z"/>
+      <use href="#eye"/><use href="#eye" transform="translate(640) scale(-1 1)"/>
+      <g class="eyes">
+        <g fill="url(#honey)">
+          <use href="#iris"/><use href="#iris" transform="translate(640) scale(-1 1)"/>
+        </g>
+        <g clip-path="url(#socket)">
+          <g class="pupil">
+            <use href="#glint"/><use href="#glint" transform="translate(640) scale(-1 1)"/>
+          </g>
+        </g>
+        <use href="#brow"/><use href="#brow" transform="translate(640) scale(-1 1)"/>
+      </g>
+      <path fill="url(#skin)" d="M180 301Q187 268 240 257Q267 249 283 231Q320 213 357 231Q373 249 400 257Q453 268 460 301L357 310L270 308Z"/>
+      <path fill="#cfe569" stroke="none" d="M205 290L262 252L282 243L304 229L337 225L368 249L383 267L427 287L316 277Z"/>
+      <path fill="#f4f895" stroke="none" d="M305 233L323 226L347 233L334 233L348 241Z"/>
+      <use href="#cheek"/><use href="#cheek" transform="translate(640) scale(-1 1)"/>
+      <path fill="#ffecac" d="M178 301Q208 283 272 279Q389 272 462 301Q451 320 363 321Q217 329 178 301Z"/>
+      <path fill="#af8848" stroke="none" d="M188 307L232 303Q334 317 448 308L427 314L351 320L235 318Z"/>
+      <path fill="url(#scratch)" opacity=".65" stroke="none" d="M189 303L221 293L283 291L208 312Z"/>
+      <path fill="none" d="M179 302Q320 263 461 302" stroke-width="6"/>
+      <path fill="none" stroke="#faf498" d="M213 288L257 279L326 274M384 279L422 287"/>
+      <path class="mouth" fill="#502235" d="M219 292Q323 247 403 292Q306 324 219 292"/>
+    </g>
+    <g class="tongue">
+      <path fill="#e8656e" d="M314 280Q236 238 132 211Q81 183 92 215Q96 223 128 220Q218 244 307 293Q328 296 314 280Z"/>
+      <path fill="none" stroke="#ffb2a1" stroke-width="4" d="M99 208L108 208M127 212L166 224L225 243"/>
+    </g>
+  </g>
+  <g class="insect" stroke-width="3">
+    <g class="wings" fill="#c8f6e7">
+      <path d="M-3 -3Q-23 -8 -21 -19Q-12 -27 -3 -3Z"/>
+      <path d="M-1 -4Q-9 -25 3 -23Q13 -21 -1 -4Z"/>
+    </g>
+    <path d="M-6 3L-11 10M-3 6L0 11M1 3L8 8"/>
+    <ellipse rx="11" ry="7.5" fill="#2e3942" stroke-width="2"/>
+    <circle cx="6" cy="-3" r="5" fill="#ff6644" stroke-width="1.6"/>
+    <path stroke="#ffe8b6" stroke-width="2" d="M4 -4L6 -5"/>
+  </g>
+  <g class="pop" fill="#ffdd61" stroke-width="2.6">
+    <path d="M89 194L69 157L82 153ZM81 201L47 186L49 196ZM79 218L62 244L53 234ZM102 225L103 251L110 244ZM112 190L122 167L114 164Z"/>
+  </g>
+  <!-- Inked lettering keeps the first frame independent of web fonts. -->
+  <defs>
+    <path id="H" d="M0 1L7 0L7 10L13 9L14 0H20L19 27L12 28L13 16L7 17V28L0 27Z"/>
+    <path id="O" fill-rule="evenodd" d="M10 0Q21 -2 20 13Q20 28 9 28Q-2 29 0 13Q0 2 10 0ZM10 6Q7 6 7 14Q6 23 10 22Q13 22 13 13Q14 5 10 6Z"/>
+    <path id="L" d="M1 0L8 1L7 21L17 20L16 27L0 28Z"/>
+    <path id="D" fill-rule="evenodd" d="M1 1Q22 -4 20 14Q18 29 0 28ZM7 7V21Q13 20 13 13Q13 6 7 7Z"/>
+    <path id="Y" d="M0 1L7 0L11 10L15 0L22 1L14 17L13 28H6L7 17Z"/>
+    <path id="U" d="M1 1H8Q5 23 10 22Q14 22 13 0H20Q22 29 9 28Q-3 29 1 1Z"/>
+    <path id="R" fill-rule="evenodd" d="M1 1Q20 -4 19 8Q19 14 14 16L21 26L14 28L7 17L6 28L0 27ZM7 6L7 12Q13 11 12 8Q12 5 7 6Z"/>
+    <path id="S" d="M17 2L15 8Q6 4 7 9L15 15Q22 22 12 27Q7 29 0 27L1 20Q9 24 10 20L2 13Q-5 5 5 1Q11 -1 17 2Z"/>
+    <path id="E" d="M1 1L17 0V6L8 7L7 11L15 10V16L7 17V22L17 21L16 27L0 28Z"/>
+  </defs>
+  <g class="quote">
+    <g transform="rotate(-4 320 81)">
+      <path fill="#0e211e" stroke-width="6" d="M148 51Q174 18 329 26Q513 21 522 70Q535 126 403 126L418 158Q382 148 363 128Q180 134 145 99Q124 79 148 51Z"/>
+      <path fill="#fff9dd" stroke-width="4" d="M143 48Q174 17 325 19Q508 16 518 64Q530 117 392 120Q393 135 412 151Q373 139 360 121Q181 128 140 93Q121 74 143 48Z"/>
+      <path fill="#eeca74" stroke="none" d="M158 101Q192 114 279 115Q507 118 515 69Q512 111 390 118L391 127L378 117L360 119Q199 126 158 101Z"/>
+      <path d="M149 80L142 70L154 52L170 44ZM462 108L509 68L503 90L483 101Z" stroke="none" fill="url(#scratch)"/>
+      <path d="M186 40Q204 34 229 34M167 46L174 43M455 103L470 99" fill="none" stroke-width="2"/>
+      <g fill="#142526" stroke="none" transform="translate(162 55) skewX(-9)">
+        <use href="#H"/><use x="22" href="#O"/><use x="44" href="#L"/><use x="63" href="#D"/>
+        <use x="94" href="#Y"/><use x="116" href="#O"/><use x="138" href="#U"/><use x="160" href="#R"/>
+        <use x="192" href="#H"/><use x="214" href="#O"/><use x="236" href="#R"/><use x="259" href="#S"/><use x="279" href="#E"/><use x="298" href="#S"/>
+        <path d="M318 22L324 21L323 28H317ZM327 22L333 22L332 28H326ZM336 23L342 21L341 28H335Z"/>
+      </g>
+      <path fill="#ffdb61" stroke-width="3" d="M121 68L84 52L91 42ZM126 54L104 23L116 20ZM528 57L550 25L560 33ZM533 68L574 56L574 68Z"/>
+    </g>
+  </g>
+</svg>

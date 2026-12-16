@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig, loadEnv } from 'vite'
 import type { PGlite } from '@electric-sql/pglite'
 import { habitat } from './src/world/habitat.ts'
@@ -17,6 +18,14 @@ export default defineConfig({
     watch:{ignored:['**/tmp/**']},
   },
   plugins:[{
+    // The first paint needs no script or image request. Inline SVG also
+    // shares the document's reduced-motion setting in every browser.
+    name:'loading-illustration',
+    transformIndexHtml(html){
+      return html.replace('<!-- loading illustration -->',
+        readFileSync(new URL('./src/gus-loading.svg',import.meta.url),'utf8'))
+    },
+  },{
     name:'habitat-development-api',
     apply:'serve',
     async configureServer(server){

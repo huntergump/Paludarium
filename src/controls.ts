@@ -321,7 +321,7 @@ export function controls(clock:HabitatClock) {
   document.addEventListener('pointerdown',wake)
   document.addEventListener('focusin',wake)
   document.addEventListener('keydown', e=>{
-    if(guide.open || get('#station').hasAttribute('open'))return
+    if(get('main').inert || guide.open || get('#station').hasAttribute('open'))return
     if(e.key==='Escape' && e.target===get('#fish-select')){state.dismiss();return}
     if(e.target instanceof Element && e.target!==document.body){
       if(!e.target.closest('main') || e.target.closest('#user-button, input[type=text], select, textarea, [contenteditable]'))return

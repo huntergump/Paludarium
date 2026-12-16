@@ -1,0 +1,69 @@
+/* The splash paints from the document, before the Three.js bundle runs. */
+#arrival {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  grid-template-columns: 100%;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fffbea;
+  background: radial-gradient(ellipse at 50% 46%, #296959, #0e423d 42%, #072826 75%, #051f20);
+}
+#arrival::before, #arrival::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+#arrival::before {
+  background: radial-gradient(#82e4a95c 1px, transparent 1.5px) 0 0 / 7px 7px;
+  mask-image: radial-gradient(ellipse closest-side, #0007 26%, transparent 94%);
+}
+#arrival::after {
+  background: url('./pool-edge.svg') center / 100% 100% no-repeat;
+}
+#arrival .gus {
+  display: block;
+  width: min(100vw, 83vh, 744px);
+  height: auto;
+  margin-top: -3vh;
+}
+#arrival .signature {
+  display: flex;
+  align-items: center;
+  font: 480 clamp(24px, 4.1vh, 38px) / 1 Fraunces, Georgia, serif;
+  letter-spacing: -.045em;
+}
+#arrival .signature img { width: 1.32em; height: 1.32em; margin-right: .29em }
+#arrival strong { font-weight: 735; color: #d2ffa2 }
+#arrival .loading {
+  margin-top: clamp(7px, 1.4vh, 17px);
+  font: 750 clamp(10px, 1.34vh, 13px) / 1.4 Manrope, sans-serif;
+  letter-spacing: .27em;
+  text-transform: uppercase;
+  color: #bcdfc9;
+}
+#arrival i {
+  display: inline-block;
+  width: .36em;
+  height: .36em;
+  margin-left: .34em;
+  border-radius: 50%;
+  background: #d2ffa2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #arrival i { animation: skip .98s ease-in-out infinite }
+  #arrival i:nth-of-type(2) { animation-delay: .13s }
+  #arrival i:nth-of-type(3) { animation-delay: .26s }
+  @keyframes skip {
+    0%, 55%, 100% { transform: translateY(0); opacity: .5 }
+    26% { transform: translateY(-.48em); opacity: 1 }
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  #arrival::after { background-size: 122% 100% }
+  #arrival .gus { width: 108vw }
+}
