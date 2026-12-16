@@ -37,6 +37,9 @@ export class Sergeant {
   spent?:Station
   failures=0
   failedLane?:Lane
+  setbacks:NonNullable<Save['setbacks']>=[]
+  watching=false
+  feint:'ready'|'sent'|'bit'='ready'
   reports=0
   meals=0
   readonly position=new Vector3()
@@ -103,6 +106,8 @@ export class Sergeant {
     if(this.caged)return this.underwater?'Awaiting shrimp':'Awaiting air support'
     if(this.shock)return 'Regain composure'
     if(this.moving)return 'Move HQ'
+    if(this.watching)return 'Time the crossing'
+    if(this.feint!=='ready' && this.approaching)return 'Draw the guard away'
     if(this.job==='scout')return 'Find their base'
     if(this.job==='guard' || this.job==='patrol' || this.job==='set')return 'Defend the base'
     if(this.job==='brief')return 'New orders'
@@ -114,6 +119,12 @@ export class Sergeant {
   }
   get away(){return this.position.x*this.side<0}
   get underwater(){return this.position.y<0}
+  get outbound(){return this.job==='raid' || this.job==='scout'}
+  get approaching(){
+    return this.outbound && !this.away && !this.dive && this.failures>=3 &&
+      Math.abs(this.position.x)<17 && this.route.some(l=>l.edge===bridge(this.lane))
+  }
+  get atCrossing(){return this.route[0]?.edge===bridge(this.lane)}
   get hiding(){return this.pause>0 || this.job==='guard' && this.route.length===0}
   get flanking(){return this.failures>=2 && (this.job==='raid' || this.job==='scout' || this.job==='haul')}
   get sneaking(){return this.flanking && Math.abs(this.position.x)<9}
@@ -131,6 +142,8 @@ export class Sergeant {
       return 'Moving to '+sites[this.destination]
     }
     if(this.dive)return this.underwater?'Sinking to the sand':'Overboard!'
+    if(this.watching)return 'Watching the patrol'
+    if(this.feint==='bit' && this.atCrossing)return 'Slipping past the guard'
     if(this.hiding)return this.peek>.65?'Scouting':'Under cover'
     if(this.job==='guard')return this.wait?'Arming the trap':'Moving to cover'
     return jobs[this.job]
@@ -159,11 +172,25 @@ export class Sergeant {
     this.say(this.caged?'I have a plan.':this.side<0?'Classified.':'At ease, civilian.',0,true)
   }
   go(job:Job,goal:Station,lane?:Lane){
+    if(!this.outbound || (job!=='raid' && job!=='scout'))this.feint='ready'
+    this.watching=false
     this.job=job
     this.goal={...goal}
     this.lane=lane??this.paths.edges[goal.edge].lane
     this.pause=this.age=this.wait=0
-    this.route=this.paths.route(this.site,goal,lane,job==='raid'||job==='scout'?this.lastTrap:-1)
+    // Penalise a repeatedly intercepted approach even when we change
+    // crossings. A dangerous edge is still usable if it's the only way in.
+    let risk:Map<number,number>|undefined
+    if(this.flanking){
+      risk=new Map()
+      for(const loss of this.setbacks){
+        if(loss.edge===bridge(loss.lane))continue
+        const weight=loss.by==='crab'?17:loss.by==='trap'?3:9
+        const penalty=weight*(loss.haul===(job==='haul')?1:.55)
+        risk.set(loss.edge,Math.min(38,(risk.get(loss.edge)??0)+penalty))
+      }
+    }
+    this.route=this.paths.route(this.site,goal,lane,this.outbound?this.lastTrap:-1,false,risk)
   }
   homeward(job:Job,lane?:Lane){this.go(job,this.paths.station(this.home),lane)}
   private pose(dt:number){
@@ -244,6 +271,7 @@ export class Sergeant {
     }
     if(this.dive){this.fall(dt,ripple);return false}
     this.pause=Math.max(0,this.pause-dt)
+    if(!this.pause)this.watching=false
     const hiding=this.hiding
     this.cover=damp(this.cover,hiding?1:this.sneaking?.38:0,10,dt)
     this.peek=damp(this.peek,hiding && Math.sin(this.age*3.45)>.04?1:0,14,dt)
@@ -283,7 +311,7 @@ export class Sergeant {
       trapKind:this.trapKind,caged:this.caged,shock:this.shock,
       dive:this.dive,base:this.base,known:this.known,checked:this.checked,moves:this.moves,
       intel:{...this.intel},intelLeft:{...this.intelLeft},spent:this.spent,
-      failures:this.failures,failedLane:this.failedLane,reports:this.reports,meals:this.meals}
+      failures:this.failures,failedLane:this.failedLane,setbacks:this.setbacks.slice(),reports:this.reports,meals:this.meals}
   }
   restore(save:Save){
     Object.assign(this.site,save.site)
@@ -300,6 +328,8 @@ export class Sergeant {
     Object.assign(this.intelLeft,save.intelLeft)
     this.failures=save.failures??0
     this.failedLane=save.failedLane
+    this.setbacks=save.setbacks?.slice()??[]
+    this.feint='ready'
     this.reports=save.reports??0
     this.meals=save.meals??0
     this.go(save.job,save.goal,save.lane)
@@ -323,6 +353,8 @@ export class Sergeant {
 const turn=new Quaternion().setFromAxisAngle(up,Math.PI)
 export class ShellGame {
   report:Reporter=()=>{}
+  airGuard?:(team:number)=>Vector3|undefined
+  waterGuard?:(team:number)=>Vector3|undefined
   readonly pair:[Sergeant,Sergeant]
   readonly paths:CrabPaths
   private random:()=>number
@@ -354,6 +386,17 @@ export class ShellGame {
     if(owner.caged || !rival.away || rival.underwater===air || rival.dive || rival.job==='retreat')return false
     this.tag(owner,rival,false,tagger)
     return true
+  }
+  sendScout(c:Sergeant){
+    c.feint='sent'
+    c.signal=1.15
+    c.say(c.side<0?['Give them a show.','Decoy. On my mark.']:['Make it convincing.','Send them sightseeing.'])
+  }
+  drawGuard(c:Sergeant,scout:Recruit){
+    c.feint='bit'
+    this.report('decoy',scout,c.major)
+    c.say(c.side<0?['Heh. Took the bait.','A masterstroke. Mine.','Steady. Now move.']:
+      ['Right on cue.','Do enjoy the detour.','No applause. Yet.'],.5)
   }
   brief(team:number,intel:Report,scout?:Recruit){
     const c=this.pair[team],foe=this.pair[1-team]
@@ -416,16 +459,22 @@ export class ShellGame {
       c.say(c.side<0?'Target acquired.':'Found you, Major.')
     }
   }
-  private flank(c:Sergeant,preferred:Lane){
+  private flank(c:Sergeant,preferred:Lane,haul=false){
     // Repeated tags justify a detour. Work from the last report, without
     // consulting a live enemy position. Keep a dry crab's route to water.
-    const choices=lanes.filter(l=>bridge(l)!==c.lastTrap && (l!=='sand' || c.balance>6))
+    const choices=lanes.filter(l=>bridge(l)!==c.lastTrap && (l!=='sand' || c.balance>(c.failures>=4?-6:6)))
     if(c.balance>20 && choices.includes('sand'))return 'sand'
     const sentry=c.intel.airDefence
     const cost=(lane:Lane)=>{
       const guarded=lane==='sand'?!!c.intel.defence:
         sentry && (sentry[1]>4?'tree':'bank')===lane
-      return (guarded?3:0)+(lane===preferred?0:1)+(lane===c.failedLane?5:0)
+      let risk=0
+      for(const [i,loss] of c.setbacks.entries()){
+        const weight=(1-i*.12)*(loss.haul===haul?1:.55)
+        if(loss.lane===lane)risk+=weight*(loss.edge===bridge(lane)?5:2)
+        if(typeof loss.by==='object' && ('shrimp' in loss.by)===(lane==='sand'))risk+=weight
+      }
+      return risk+(guarded?3:0)+(lane===preferred?0:1)+(lane===c.failedLane?4:0)
     }
     return choices.sort((a,b)=>cost(a)-cost(b))[0]??preferred
   }
@@ -547,7 +596,7 @@ export class ShellGame {
           c.loot='stolen'
           c.say(c.side<0?'Borrowing this.':'Mine now.')
           const lane=c.balance< -5 && c.lane==='sand'?'bank':c.plan===3?this.draw(c):c.lane
-          c.homeward('haul',lane)
+          c.homeward('haul',c.failures>=2?this.flank(c,lane,true):lane)
           c.wait=.67
         }else{
           c.homeward('retreat')
@@ -577,6 +626,7 @@ export class ShellGame {
             c.captures++
             c.failures=0
             c.failedLane=undefined
+            c.setbacks=[]
             c.say(c.side<0?'Another for Vlad.':'Read it and weep.',0,true)
             foe.release('One shell. Expensed.')
           }else c.say('Base secure.')
@@ -604,6 +654,9 @@ export class ShellGame {
     defender.tagger=tagger
     raider.failures++
     raider.failedLane=raider.lane
+    raider.setbacks.unshift({edge:raider.site.edge,lane:raider.lane,
+      by:trapped?'trap':tagger??'crab',haul:raider.loot==='stolen'})
+    raider.setbacks.length=Math.min(6,raider.setbacks.length)
     if(trapped){
       raider.spent=defender.trap
       delete raider.intel.trap
@@ -652,6 +705,26 @@ export class ShellGame {
       this.pursue(d,r)
     }
   }
+  // Peek out from the last junction on our bank. A live patrol has to be
+  // visible from cover. Leave on a clear sighting or when patience runs out.
+  private patrolled(c:Sergeant,foe:Sergeant){
+    const crossing=c.route[0]
+    if(!crossing || !c.atCrossing)return false
+    const gate=this.paths.edges[crossing.edge].sample(.5,this.point)
+    this.eye.copy(c.position).addScaledVector(up,.13)
+    const visible=(p:Vector3)=>p.distanceToSquared(gate)<42 &&
+      this.eye.distanceToSquared(p)<144 && !this.sight.blocked(this.eye,p)
+    if(!foe.detained && !foe.dive && !foe.hiding && foe.job!=='retreat' && visible(foe.position))return true
+    const team=c.side<0?1:0
+    const guard=c.lane==='sand'?this.waterGuard?.(team):this.airGuard?.(team)
+    return !!guard && visible(guard)
+  }
+  private clearToGo(c:Sergeant,foe:Sergeant){
+    if(!c.watching || this.patrolled(c,foe))return
+    c.watching=false
+    c.pause=0
+    if(!c.speech.text)c.say(c.side<0?'Now.':'Coast clear.')
+  }
   private fork(c:Sergeant,foe:Sergeant){
     const node=this.paths.node(c.site)
     if(node<0)return
@@ -661,12 +734,19 @@ export class ShellGame {
       return
     }
     if(c.job!=='raid' && c.job!=='haul' && c.job!=='scout')return
+    if(c.outbound && !c.away && c.flanking && this.patrolled(c,foe)){
+      c.watching=true
+      c.pause=c.feint==='sent'?5.5:3.6
+      if(!c.speech.text)c.say(c.side<0?'Wait for it…':'Watch the patrol.')
+      return
+    }
     const danger=c.away && !foe.away && c.position.distanceTo(foe.position)<6
     if((node===5 || node===6) && c.away && (danger || c.plan===3 && this.random()<.32)){
       c.beginDive(node)
       return
     }
-    if(node<12 && (node%4===1 || node%4===2)){
+    // After repeated losses a runner who found an opening keeps moving.
+    if(!c.flanking && node<12 && (node%4===1 || node%4===2)){
       if(danger || this.random()<(c.away?.42:.24)){
         c.pause=1.6+this.random()*2.7
         if(!c.speech.text)c.say(c.side<0?'Just moss.':'Nobody here.')
@@ -688,6 +768,8 @@ export class ShellGame {
         this.scan=.21
         this.observe(a,b)
         this.observe(b,a)
+        this.clearToGo(a,b)
+        this.clearToGo(b,a)
       }
       this.encounter(a,b,check)
       this.encounter(b,a,check)

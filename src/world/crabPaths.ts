@@ -164,14 +164,14 @@ export class CrabPaths {
   }
   // Dijkstra from any point along a support, including a dropped shell.
   // A plan specifies the preferred crossing of the territorial boundary.
-  route(from:Station,to:Station,prefer?:Lane,avoid=-1,groundOnly=false){
+  route(from:Station,to:Station,prefer?:Lane,avoid=-1,groundOnly=false,risk?:ReadonlyMap<number,number>){
     type Option={id:number,cost:number,legs:Leg[]}
     const open:Option[]=[],seen=new Set<number>()
     const add=(state:Option,id:number,edge:number,start:number,t:number)=>{
       const p=this.edges[edge]
       const length=p.length*Math.abs(start-t)
       const toll=prefer && this.nodes[p.a].x*this.nodes[p.b].x<0 && p.lane!==prefer?70:0
-      const cost=state.cost+(length?length+toll+(edge===avoid?95:0):0)
+      const cost=state.cost+(length?length+toll+(edge===avoid?95:0)+(risk?.get(edge)??0):0)
       open.push({id,cost,legs:length?[...state.legs,{edge,from:start,t}]:state.legs})
     }
     const entry={id:-1,cost:0,legs:[]},start=this.edges[from.edge]

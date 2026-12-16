@@ -1,6 +1,8 @@
 // Run with node --experimental-strip-types tools/review-habitat.mjs [days] [ticks/second] [seeds ...]
 // Set NO_MANTIS=1 for the paired fly competition control run.
+// CRAB_REVIEW=full, no-tags or no-lure adds traces for tools/summarize-raids.mjs.
 // The real residents and collision geometry, with no user input, GPU or database.
+import { traceRaids } from './trace-raids.mjs'
 import { schoolReview } from './school-review.mjs'
 import { banks, crabPaths, layout, make, sight } from '../tests/residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
@@ -86,6 +88,8 @@ function run(seed){
   const academy=new Academy(school,book,sight,fashion.seed,undefined,fashion)
   const derby=new Derby(drain,academy,1)
   const stage=process.env.NO_MANTIS==='1'?undefined:new Theatre(drain,sight,1)
+  const mode=process.env.CRAB_REVIEW
+  const raids=mode?traceRaids(game,flies,stage,mode):undefined
   const review=ambientReview(g,fashion,drain,academy)
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
@@ -135,6 +139,7 @@ function run(seed){
     const count=(key,x=1)=>totals[key]=(totals[key]??0)+Number(x)
     let biggestGap=0,maxCage=0,peakBubbles=0,waterTags=0,airTags=0,frogAttempts=0,climberAttempts=0
     for(let i=0;i<hz*n;i++){
+      if(raids && i%hz===0)raids.step((cycle-1)*n+i/hz)
       clock.update(dt)
       const {day,hour,isNight}=clock
       book.newDay(day)
@@ -263,7 +268,7 @@ function run(seed){
       .map(([k,v])=>[k,pct(v,['cricketAlone','cricketChat','nightBuds'].includes(k)?totals.night:n)]))
     // Cycles start at dawn. Keep the journal's midnight result separate.
     const lastScore=book.last && [book.last.gus,book.last.gandalf]
-    console.log(JSON.stringify({seed,cycle,hz,mant,playbill:stage?.previous,derby:{...track,previous:derby.previous,meals:derby.racers.map(r=>r.meals)},frog,climber,frogAttempts,climberAttempts,lastScore,
+    console.log(JSON.stringify({seed,cycle,hz,raids:raids?.finish(),mant,playbill:stage?.previous,derby:{...track,previous:derby.previous,meals:derby.racers.map(r=>r.meals)},frog,climber,frogAttempts,climberAttempts,lastScore,
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),school:sample.result(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,

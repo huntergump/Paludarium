@@ -66,6 +66,68 @@ test('a failed raider remembers the spent trap and picks a different viable cros
   assert.equal(raider.detectionScale,1)
 })
 
+test('repeated interceptions change the actual approach to Reed Island and survive a reload',()=>{
+  const g=game(),[v,c]=g.pair
+  c.base=3
+  const start=paths.station(v.home),goal=paths.station(c.home)
+  v.go('raid',goal,'bank')
+  assert.ok(v.route.some(l=>l.edge===25))
+  for(let i=0;i<7;i++){
+    at(v,{edge:25,t:.7},'raid')
+    g.tag(c,v,false,i===6?{dragonfly:73}:undefined)
+  }
+  const save=g.snapshot(),restored=game()
+  restored.restore(save)
+  const a=restored.pair[0]
+  assert.equal(a.setbacks.length,6)
+  assert.deepEqual(a.setbacks[0],{by:{dragonfly:73},edge:25,lane:'bank',haul:false})
+  at(a,start)
+  a.go('raid',goal,'bank')
+  assert.ok(a.route.some(l=>l.edge===1))
+  assert.ok(!a.route.some(l=>l.edge===25))
+  assert.equal(paths.node(a.route.at(-1)),c.home)
+  a.loot='stolen'
+  at(a,{edge:7,t:.7},'haul')
+  restored.tag(restored.pair[1],a,false,{shrimp:65})
+  assert.ok(a.setbacks[0].haul)
+  assert.deepEqual(a.setbacks[0].by,{shrimp:65})
+  assert.equal(save[0].setbacks[0].edge,25)
+  delete save[0].setbacks
+  restored.restore(save)
+  assert.deepEqual(a.setbacks,[])
+})
+
+test('a lookout waits only for a visible patrol, leaves on a gap, and cannot wait forever',()=>{
+  let blocked=true
+  const g=new ShellGame(paths,{blocked:()=>blocked},()=>{},randomSource(25))
+  const [v,c]=g.pair
+  const post=paths.point({edge:1,t:.7})
+  g.airGuard=team=>team===1?post:undefined
+  v.failures=3
+  at(v,paths.station(1))
+  v.go('raid',paths.station(c.home),'bank')
+  g.fork(v,c)
+  assert.equal(v.watching,false)
+  blocked=false
+  g.fork(v,c)
+  assert.ok(v.watching && v.hiding)
+  const start=v.position.clone()
+  g.update(.85)
+  assert.equal(paths.node(v.site),1)
+  assert.ok(v.cover>.9)
+  post.y+=11
+  g.update(.65)
+  assert.ok(!v.watching && v.position.distanceTo(start)>.1)
+  post.y-=11
+  at(v,paths.station(1))
+  v.go('raid',paths.station(c.home),'bank')
+  g.fork(v,c)
+  assert.ok(v.watching)
+  c.wait=8
+  g.update(6)
+  assert.ok(!v.watching && v.position.distanceTo(start)>1)
+})
+
 test('each crossing connects both forts, including a change of route halfway home',()=>{
   for(const [lane,edge] of [['bank',1],['tree',4],['sand',7]]){
     let last=paths.nodes[0]

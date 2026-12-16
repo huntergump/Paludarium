@@ -243,6 +243,7 @@ export function story(fact:EventFact,seed:number,filter=''):Report{
     case 'extract':return ['shrimp' in id?'shrimp':'dragonfly',visitorName(id)+' gets '+residents[detail]+' out of the cage!',id,detail]
     case 'discovery':return ['shrimp' in id?'shrimp':'dragonfly',visitorName(id)+' brings '+residents[rival(detail)]+'’s HQ location back to '+residents[detail]+'.',id,detail]
     case 'guard':return ['shrimp' in id?'shrimp':'dragonfly',visitorName(id)+' tags '+residents[rival(detail)]+' defending '+residents[detail]+'’s turf.',id,detail,rival(detail)]
+    case 'decoy':return ['shrimp' in id?'shrimp':'dragonfly',visitorName(id)+' leads '+residents[rival(detail)]+'’s guard away for '+residents[detail]+'’s raid.',id,detail,rival(detail)]
     case 'loss':return [detail==='octa'?'octa':'crab',residents[detail]+' makes a meal of '+visitorName(id)+'.'+
       (extra?' '+residents[extra]+' salutes.':''),detail,id,...(extra?[extra]:[])]
     case 'runway':{

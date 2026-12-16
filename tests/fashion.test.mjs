@@ -421,8 +421,8 @@ test('arrivals crawl from the pipe, graze on regrowing patches and stay within t
   for(const side of [-1,1])assert.ok(f.snails.filter(s=>s.position.x*side>28).length>=3)
 })
 
-test('a full day stays grounded, favours water, reaches banks and changes real shells',()=>{
-  const {f,gus,o,game,lagoon}=family()
+function wardrobeDay(seed){
+  const {f,gus,o,game,lagoon}=family(seed)
   const times=f.hermits.map(()=>({wet:0,land:0})),ids=new Set()
   for(let i=0;i<7200;i++){
     // Opinions now come from passing residents. Let them travel and
@@ -444,11 +444,18 @@ test('a full day stays grounded, favours water, reaches banks and changes real s
     if(i%30===0)assert.equal(allIds(f).length,new Set(allIds(f)).size)
   }
   assert.ok(times.every(row=>row.wet>3600 && row.land>0))
-  assert.ok(ids.size>0)
   assert.ok(f.hermits.every(h=>h.changes && h.heard.length && h.meals))
   const snapshot=f.snapshot()
   const other=family(90).f
   other.restore(snapshot,1)
   assert.deepEqual(other.snapshot(),snapshot)
   assert.deepEqual(other.hermits.map(h=>h.votes),f.hermits.map(h=>h.votes))
+  return ids
+}
+
+test('a full day stays grounded, favours water, reaches banks and changes real shells',()=>{
+  // Everyone can change shells without ever wanting another hermit's
+  // outfit. Check all five walkers on both schedules and exercise envy too.
+  const days=[wardrobeDay(75),wardrobeDay(3)]
+  assert.ok(days.some(ids=>ids.size>0))
 })

@@ -22,6 +22,7 @@ const orders={
   flee:'Tail-flipping away',watch:'Watching the crossing',charge:'Going for the tag',
   scout:'Scouting enemy waters',deliver:'Returning with intel',meet:'Approaching a crab',
   tail:'Shadowing the rival',
+  bait:'Drawing attention',decoy:'Leading the guard astray',inspect:'Investigating a decoy',
   bargain:'Making a deal with Octa',stakeout:'Waiting by the bank',
   stalk:'Sneaking up on Gus',poke:'Tickling Gus',
 }
@@ -81,6 +82,7 @@ export class Shrimp {
   team:Team=-1
   role:Role='wild'
   order:Order='rest'
+  feintLeft=0
   alive=false
   hunger=0
   fear=0
@@ -164,6 +166,10 @@ export class Lagoon {
   constructor(space:SwimSpace,sight:Sight,game:ShellGame,octa:Octopus,random=Math.random){
     this.nav=new Navigation(space,.11,[])
     this.game=game
+    game.waterGuard=team=>{
+      const s=this.crew(team,'defence')
+      return s && !s.onMission && !s.alert && !s.cool && !s.hidden?s.position:undefined
+    }
     this.sight=sight
     this.octa=octa
     this.prank=new MudPrank(octa,this.nav,sight,random)
@@ -494,6 +500,32 @@ export class Lagoon {
     if(s.order==='rescue'){s.order='roam';s.path=[]}
     return false
   }
+  private divert(s:Shrimp,c:Sergeant){
+    if(s.role!=='recon' || s.hunger>80 || !c.approaching || c.lane!=='sand')return false
+    const guard=this.crew(1-s.team,'defence')
+    if(!guard || guard.onMission || guard.shot || guard.alert || guard.cool || guard.order==='rescue')return false
+    // A conspicuous excursion above the sand pulls attention up towards
+    // the roots. Both participants must have a navigable path.
+    const x=-c.side
+    if(c.feint==='ready' && Math.abs(s.position.x)<21){
+      const start=this.water(V(x*1.8,-6.3,6.3))
+      if(start && this.go(s,'bait',start)){
+        s.feintLeft=11
+        this.game.sendScout(c)
+      }
+    }
+    if(c.feint!=='sent' || s.order!=='bait' || !s.feintLeft)return false
+    if(Math.abs(s.position.x)>5 || !this.visible(guard.position,s.position,guard.vision))return true
+    const away=this.water(V(x*6.8,-1.3,7)),follow=this.water(V(x*6.2,-1.8,7))
+    if(away && follow && this.go(s,'decoy',away) && this.go(guard,'inspect',follow)){
+      s.feintLeft=guard.feintLeft=6
+      s.greeting=guard.greeting=0
+      s.say(['Urgent kelp meeting!','Free algae upstairs!','Reef audit. This way!'])
+      guard.say(['Was I copied?','On my way.','There goes lunch.'],.7)
+      this.game.drawGuard(c,{shrimp:s.seed})
+    }
+    return true
+  }
   private decide(s:Shrimp){
     const p=s.position,{octa:o,game}=this
     const nervous=s.deal?.state==='failed'
@@ -508,6 +540,8 @@ export class Lagoon {
     if(s.team!==-1){
       const foe=game.pair[1-s.team]
       const threat=foe.underwater && !foe.dive && foe.job!=='retreat'
+      // Still intercept a crab that passes within tag range.
+      if(s.order==='inspect' && s.feintLeft && !s.onMission && (!threat || p.distanceTo(foe.position)>1.68))return
       // A scout watching the crossing can miss a claw coming up behind
       // it. Experienced scouts check their rear more often on patrol.
       const behind=(foe.position.x-p.x)*s.velocity.x+(foe.position.z-p.z)*s.velocity.z<0
@@ -570,6 +604,11 @@ export class Lagoon {
     if(s.hunger>=(s.team<0?41+.29*s.fear:59+s.loyalty*.23) && this.graze(s))return
     if(s.team!==-1){
       const c=game.pair[s.team],foe=game.pair[1-s.team]
+      if(s.order==='decoy' && s.feintLeft)return
+      if(this.divert(s,c))return
+      if(s.order==='decoy'||s.order==='inspect'||s.order==='bait'){
+        s.order='roam';s.path=[]
+      }
       if(s.role==='recon')this.scout(s,c,foe)
       else this.defence(s,c,foe)
       return
@@ -598,6 +637,7 @@ export class Lagoon {
     s.greeting=Math.max(0,s.greeting-dt)
     if(!s.colleague?.alive)s.greeting=0
     s.cool=Math.max(0,s.cool-dt)
+    s.feintLeft=Math.max(0,s.feintLeft-dt)
     s.alert=Math.max(0,s.alert-dt)
     s.flip=Math.max(0,s.flip-dt)
     if((s.onMission || s.jab) && this.prank.update(s,dt))return

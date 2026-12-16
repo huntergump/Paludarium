@@ -33,6 +33,48 @@ function spring({v,c,game},edge,kind='cage'){
   assert.equal(c.trap,undefined)
 }
 
+test('a recon agent draws a visible defender onto a real detour once per raid',()=>{
+  for(const wet of [false,true]){
+    const {game,v,c,air,lagoon}=round()
+    const crew=wet?lagoon:air
+    const [scout,guard]=wet?lagoon.shrimp:air.members
+    Object.assign(scout,{team:0,role:'recon',wait:0,cool:0,hunger:0})
+    Object.assign(guard,{team:1,role:'defence',wait:0,cool:0,hunger:0,order:'watch'})
+    const mark=wet?lagoon.water(new Vector3(1.8,-6.3,6.3)):new Vector3(1.7,3.9,4.4)
+    scout.position.copy(mark)
+    guard.position.copy(mark).x+=.25
+    const start=guard.position.clone(),facts=[]
+    game.report=(...entry)=>facts.push(entry)
+    v.go('raid',paths.station(c.home),wet?'sand':'bank')
+    assert.equal(crew.divert(scout,v),false)
+    v.failures=3
+    guard.order='rescue'
+    assert.equal(crew.divert(scout,v),false)
+    guard.order='watch'
+    guard.position.x+=20
+    assert.ok(crew.divert(scout,v))
+    assert.equal(v.feint,'sent')
+    assert.equal(guard.order,'watch')
+    assert.equal(facts.length,0)
+    guard.position.copy(start)
+    // Draw the guard during the approach, before reaching the crossing.
+    assert.equal(v.atCrossing,false)
+    assert.ok(crew.divert(scout,v))
+    assert.equal(v.feint,'bit')
+    assert.equal(guard.order,'inspect')
+    assert.ok(guard.path.length && scout.path.length)
+    assert.deepEqual(guard.position,start)
+    assert.ok(guard.path.at(-1).distanceTo(start)>4)
+    if(wet)lagoon.followPath(guard,.05)
+    else air.fly(guard,.05)
+    assert.ok(guard.position.distanceTo(start)>0 && guard.position.distanceTo(start)<.4)
+    assert.deepEqual(facts,[['decoy',wet?{shrimp:scout.seed}:{dragonfly:scout.seed},v.major]])
+    assert.equal(crew.divert(scout,v),false)
+    v.homeward('retreat')
+    assert.equal(v.feint,'ready')
+  }
+})
+
 test('a cage holds on reload, then opens only after a rescue in the correct medium',()=>{
   for(const edge of [1,4,7]){
     const r=round()

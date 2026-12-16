@@ -13,7 +13,8 @@ export const dragonflyName=(seed:number)=>names[seed%names.length]
 const colours=[['Malachite',0x38d892],['Cobalt',0x479cff],['Saffron',0xffb122],['Carmine',0xff4936],
   ['Azure',0x56e2fa],['Iris',0xad87ff],['Rose',0xff68ae]] as const
 const orders={patrol:'On patrol',watch:'On overwatch',meet:'Interviewing',scout:'Surveying the far bank',
-  report:'Delivering field notes',swoop:'Making a tag',rescue:'On extraction duty',hunt:'Tracking a fly',evade:'Breaking contact'}
+  report:'Delivering field notes',swoop:'Making a tag',rescue:'On extraction duty',hunt:'Tracking a fly',evade:'Breaking contact',
+  bait:'Drawing attention',decoy:'Leading the guard astray',inspect:'Investigating a decoy'}
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 const above=(p:Vector3,y:number)=>p.clone().setY(p.y+y)
 const ranks=['Recruit','Private','Sergeant','Officer']
@@ -48,6 +49,7 @@ export class Dragonfly {
   speech=new Speech()
   path:Vector3[]=[]
   order:keyof typeof orders='patrol'
+  feintLeft=0
   time=0
   wait=0
   check=0
@@ -82,6 +84,10 @@ export class AirCrew {
   private exchange=0
   constructor(game:ShellGame,sight:Sight,food:FlyPopulation,random=Math.random){
     this.game=game;this.sight=sight;this.food=food;this.random=random
+    game.airGuard=team=>{
+      const d=this.crew(team,'defence')
+      return d && !d.cool && (d.perch || d.order==='swoop' || d.order==='inspect')?d.position:undefined
+    }
     for(let i=0;i<3;i++)this.spawn(this.members[i],i<2?V(i?14:-14,2.8,5.85):V(28,3,7))
   }
   crew(team:number,role:Row['role']){return this.members.find(s=>s.alive && s.team===team && s.role===role)}
@@ -236,6 +242,29 @@ export class AirCrew {
     const site={edge:this.random()<.55?4:1,t}
     this.go(d,'watch',above(this.game.paths.point(site),.093))
   }
+  private divert(d:Dragonfly,c:Sergeant){
+    if(d.role!=='recon' || d.hunger>76 || !c.approaching || c.lane==='sand')return false
+    const guard=this.crew(1-d.team,'defence')
+    if(!guard || guard.cool || guard.passenger || guard.watchingPlay ||
+      guard.order==='swoop' || guard.order==='rescue' || guard.order==='hunt')return false
+    // Signal between the branches and the bank, then break to the OTHER
+    // height. No response unless the sentry sees the scout in the open.
+    const x=-c.side
+    if(c.feint==='ready' && Math.abs(d.position.x)<29 && this.go(d,'bait',V(x*1.7,3.9,4.4))){
+      this.game.sendScout(c)
+      d.feintLeft=10
+    }
+    if(c.feint!=='sent' || d.order!=='bait' || !d.feintLeft)return false
+    if(Math.abs(d.position.x)>5 || !this.visible(guard,d.position,guard.vision))return true
+    const away=V(x*7.8,c.lane==='tree'?1.4:9.8,6.5)
+    if(this.go(d,'decoy',away) && this.go(guard,'inspect',away.clone().add(V(0,.45,0)))){
+      d.feintLeft=guard.feintLeft=5
+      d.say(['False alarm. Billable.','Eyes on me. Move.','A textbook diversion.'],true)
+      guard.say(['Checking a lead.','Contact. Investigating.','I have visual.'],false,.6)
+      this.game.drawGuard(c,{dragonfly:d.seed})
+    }
+    return true
+  }
   private decide(d:Dragonfly){
     if(this.rescue(d))return
     if(d.wait && !(d.perch && d.role==='defence'))return
@@ -261,6 +290,19 @@ export class AirCrew {
         }
         d.fear=85
         if(this.go(d,'evade',above(p,2.8)))return
+      }
+    }
+    if(d.team!==-1){
+      if(d.feintLeft && d.order==='decoy')return
+      if(d.feintLeft && d.order==='inspect'){
+        const foe=this.game.pair[1-d.team]
+        if(!foe.away || foe.underwater || foe.dive || !this.visible(d,foe.position,1.6))return
+        this.go(d,'swoop',above(foe.position,.126))
+        return
+      }
+      if(this.divert(d,this.game.pair[d.team]))return
+      if(d.order==='bait'||d.order==='decoy'||d.order==='inspect'){
+        d.path=[];d.order='patrol'
       }
     }
     if(d.order==='hunt'){
@@ -323,6 +365,7 @@ export class AirCrew {
       d.loyalty=Math.min(100,d.loyalty+(d.team<0?0:dt*.09))
       d.fear=Math.max(0,d.fear-dt*.23)
       d.wait=Math.max(0,d.wait-dt);d.cool=Math.max(0,d.cool-dt)
+      d.feintLeft=Math.max(0,d.feintLeft-dt)
       d.check-=dt
       if(d.check<=0){
         d.check=d.order==='swoop' || d.order==='hunt'?.057:.22+this.random()*.12

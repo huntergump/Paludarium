@@ -367,9 +367,9 @@ test('a shrimp stays in the mapped water, keeps its identity across a save, and 
   const {l,o,g}=setup(44)
   const model=shrimpModels(l,makeUniforms(new Texture(),new Texture()))
   let hired=0
-  // Include four minutes of roaming. The whitewall detour puts this
-  // seed's first recruitment just after the three-minute mark.
-  for(let i=0;i<4800;i++){
+  // A flanking crab may take the outer bank before it meets a recruit.
+  // Observe half a habitat day and keep checking the real swimming path.
+  for(let i=0;i<habitatDay/2/.05;i++){
     g.update(.05)
     o.update(.05,false)
     l.update(.05)

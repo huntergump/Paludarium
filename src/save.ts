@@ -152,7 +152,7 @@ const eventFact=z.union([
   z.tuple([z.enum(['moveHQ','escort','free']),major]),
   z.tuple([z.literal('hire'),recruit,major,z.enum(['recon','defence'])]),
   z.tuple([z.literal('promotion'),recruit,major,z.int().check(z.gte(1),z.lte(3))]),
-  z.tuple([z.enum(['extract','guard','discovery']),recruit,major]),
+  z.tuple([z.enum(['extract','guard','discovery','decoy']),recruit,major]),
   z.tuple([z.literal('loss'),recruit,z.enum(['vlad','carmilla','octa']),z.nullable(major)]),
   z.tuple([z.literal('critique'),designer,z.enum(['gus','gandalf','octa']),z.boolean()]),
   z.tuple([z.literal('rivalry'),designer,designer]).check(z.refine(([,a,b])=>a!==b)),
@@ -232,6 +232,9 @@ const sergeant=z.strictObject({
   intel:z.optional(report),reports:z.optional(count),meals:z.optional(count),
   intelLeft:z.optional(intelLeft),spent:z.optional(station),
   failures:z.optional(count),failedLane:z.optional(lane),
+  setbacks:z.optional(z.array(z.strictObject({
+    edge,lane,by:z.union([z.literal('crab'),z.literal('trap'),recruit]),haul:z.boolean(),
+  })).check(z.maxLength(6))),
   lane,loot:z.enum(['none','stolen','own','new']),
   shells:count,captures:count,tags:count,sprung:count,plan:z.int().check(z.gte(0),z.lte(5)),
   balance:range(-60,60),wait:range(0,10),pause:range(0,6),dive:range(0,4),lastTrap:z.int().check(z.gte(-1),z.lte(16)),

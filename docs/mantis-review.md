@@ -46,7 +46,7 @@ At 1440 × 900 the Ambient director framed 297 of 507 mantis events (59%). A pla
 
 The simulation sampled the save schema every five seconds and found no invalid snapshots. The largest serialized request grew from 22,921 to 23,754 bytes. The two actors’ update averaged about 0.07 ms per simulation tick on this machine. Browser spot checks of the previous live build and the local production build at 1440 × 900 and 3440 × 1260 on an RTX 2080 Ti gave 16.7 ms median and 16.8 ms at the 95th percentile across 200 frames per case. Short samples at a 60 Hz display limit can miss intermittent stalls.
 
-**Follow-up.** Check the crab game on more seeds. Shell captures went from 56 to 37, Octa’s pokes from 14 to nine and cricket disappearances from three to four. The mantises share visitors and food with other routines. This comparison cannot isolate a cause for the change in captures.
+**Follow-up.** Shell captures went from 56 to 37, Octa’s pokes from 14 to nine and cricket disappearances from three to four. The [crab game review](crab-captures.md) repeats the shell comparison on 12 more starts and tests the effects of teammate tags and fly lures separately.
 
 ## Reproduce in PowerShell
 
