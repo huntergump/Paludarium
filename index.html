@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#092724" />
-    <title>Paludarium</title>
+    <title>Paldarium</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
   </head>
   <body>
@@ -16,6 +16,7 @@
       </svg>
       <div id="dialogue"></div>
       <svg hidden aria-hidden="true">
+        <path id="history-drawing" d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>
         <g id="radio-drawing">
           <rect x="4" y="9" width="28" height="17" rx="4"/>
           <path d="M7 9 26 2M21 15h7m-7 5h4"/><circle cx="13" cy="17.5" r="4.5"/>
@@ -27,7 +28,7 @@
       </svg>
       <aside id="activity-panel" aria-label="Habitat events">
         <button id="activity-toggle" aria-controls="activity" aria-expanded="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#history-drawing"/></svg>
           Event log
           <span>History</span>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg>
@@ -43,7 +44,7 @@
           <span id="activity-count" role="status"></span>
         </div>
         <ol id="activity" aria-label="Recent events" role="log" aria-live="polite" aria-relevant="additions"></ol>
-        <p id="activity-empty">No events for this creature in the last 100.</p>
+        <p id="activity-empty">No events yet.</p>
       </aside>
       <template id="balloon">
         <div class="balloon" hidden role="img">
@@ -57,7 +58,7 @@
       </template>
       <header>
         <div class="brand">
-          <h1><img src="/mark.svg" width="42" height="42" alt="" />Paludarium</h1>
+          <h1><img src="/mark.svg" width="42" height="42" alt="" /><span><strong>Pal</strong>darium</span></h1>
           <button id="habitat-clock" title="Daily standings and quests" aria-controls="journal" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9.5"/>
@@ -392,7 +393,13 @@
           </button>
         </div>
         <p id="bio"></p>
-        <div id="favourite" hidden><span></span>Today's favourite <strong></strong></div>
+        <div class="resident-tools">
+          <div id="favourite" hidden><span></span>Today's favourite <strong></strong></div>
+          <button id="resident-history" type="button" aria-controls="activity-panel" title="View this creature’s event history">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#history-drawing"/></svg>
+            History
+          </button>
+        </div>
         <div class="vitals">
           <div class="need" id="hunger">
             <span>Hunger</span><output></output>

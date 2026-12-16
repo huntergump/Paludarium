@@ -1,31 +1,40 @@
 import { eventRow } from './journalView'
 import { eventLimit, type LogEntry } from './save'
+import type { controls } from './controls'
 import type { Drain } from './world/drain'
-import { resolveSubject, story, subjectKey, subjectLabel } from './world/events'
+import { inspectedSubject, resolveSubject, story, subjectKey, subjectLabel, type Subject } from './world/events'
 import type { Resident } from './world/view'
 
-export function activityLog(d:Drain,follow:(who:Resident)=>void){
+export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:Resident)=>void){
   const panel=document.querySelector<HTMLElement>('#activity-panel')!
   const toggle=document.querySelector<HTMLButtonElement>('#activity-toggle')!
   const list=document.querySelector<HTMLOListElement>('#activity')!
   const filter=document.querySelector<HTMLSelectElement>('#activity-filter')!
   const count=document.querySelector<HTMLElement>('#activity-count')!
+  const empty=document.querySelector<HTMLElement>('#activity-empty')!
+  const shortcut=document.querySelector<HTMLButtonElement>('#resident-history')!
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   const {book,fashion}=d
   const rows:ReturnType<typeof row>[]=[]
   const order=new Intl.Collator(undefined,{numeric:true})
   let expanded=false
+  let fromCard=false
+  const moving=new Set<Animation>()
 
-  function updateChoices(){
+  function updateChoices(requested?:Subject){
     const options=new Map<string,string>()
     for(const {participants} of rows){
       for(const subject of participants)options.set(subjectKey(subject),subjectLabel(subject))
     }
-    // Keep the selection if its last event just rolled out of the log.
-    const active=filter.value
-    if(active && !options.has(active))options.set(active,filter.selectedOptions[0].text)
+    // Include the inspected creature even before it has a first event.
+    const active=requested?subjectKey(requested):filter.value
+    if(requested)options.set(active,subjectLabel(requested))
+    else if(active && !options.has(active))options.set(active,filter.selectedOptions[0].text)
     const sorted=Array.from(options).sort((a,b)=>order.compare(a[1],b[1]))
-    if(sorted.length===filter.length-1 && sorted.every(([key],i)=>filter.options[i+1].value===key))return
+    if(sorted.length===filter.length-1 && sorted.every(([key],i)=>filter.options[i+1].value===key)){
+      if(requested)filter.value=active
+      return
+    }
     filter.replaceChildren(new Option('All creatures',''))
     sorted.forEach(([key,label],i)=>{
       const duplicate=sorted[i-1]?.[1]===label || sorted[i+1]?.[1]===label
@@ -36,6 +45,7 @@ export function activityLog(d:Drain,follow:(who:Resident)=>void){
   function tally(){
     const total=rows.filter(r=>!r.item.hidden).length
     count.textContent=total===1?'1 event':total+' events'
+    if(!total)empty.textContent=filter.value?'No recent events for '+filter.selectedOptions[0].text+'.':'No events yet.'
   }
   function applyFilter(){
     for(const row of rows)row.show(expanded?filter.value:'')
@@ -44,23 +54,36 @@ export function activityLog(d:Drain,follow:(who:Resident)=>void){
       list.scrollTop=list.scrollHeight
     }
   }
-  function expand(open:boolean){
+  function expand(open:boolean,subject?:Subject){
+    for(const animation of moving)animation.finish()
     expanded=open
+    fromCard=!!subject
     toggle.setAttribute('aria-expanded',String(open))
     toggle.querySelector('span')!.textContent=open?'Collapse':'History'
-    if(open)updateChoices()
+    if(open)updateChoices(subject)
+    else if(!rows.some(r=>!r.item.hidden))filter.value=''
     applyFilter()
   }
+  function close(){
+    const source=fromCard?shortcut:toggle
+    expand(false)
+    if(source.offsetWidth)source.focus({preventScroll:true})
+  }
+  shortcut.onclick=()=>{
+    const subject=inspectedSubject(fashion,ui)
+    if(!subject)return
+    expand(true,subject)
+    filter.focus({preventScroll:true})
+  }
   filter.onchange=applyFilter
-  toggle.onclick=()=>expand(!expanded)
+  toggle.onclick=()=>expanded?close():expand(true)
   document.addEventListener('pointerdown',e=>{
-    if(expanded && !panel.contains(e.target as Node))expand(false)
+    if(expanded && !panel.contains(e.target as Node) && !shortcut.contains(e.target as Node))expand(false)
   })
   panel.onkeydown=e=>{
     if(expanded && e.key==='Escape'){
       e.stopPropagation()
-      expand(false)
-      toggle.focus()
+      close()
     }
   }
 
@@ -104,36 +127,46 @@ export function activityLog(d:Drain,follow:(who:Resident)=>void){
     return {item,participants,show}
   }
 
+  // Animate the actual row boxes so the panel, separators and neighbouring
+  // lines share one motion, including when a two-line event replaces one line.
+  function roll(item:HTMLElement,outgoing:boolean){
+    const height=item.getBoundingClientRect().height+'px'
+    const opacity=getComputedStyle(item).opacity
+    if(outgoing){
+      for(const animation of item.getAnimations())animation.cancel()
+      item.inert=true
+    }
+    const animation=item.animate(outgoing?
+      [{height,opacity},{height:'0px',opacity:0}]:
+      [{height:'0px',opacity:0},{height}],
+      {duration:720,easing:'cubic-bezier(.35,0,.2,1)'})
+    moving.add(animation)
+    animation.oncancel=animation.onfinish=()=>{
+      moving.delete(animation)
+      if(outgoing)item.inert=false
+    }
+  }
+
   function append(entry:LogEntry,animate=true){
     const next=row(entry)
-    const motion=animate && !expanded && !reduce.matches && !document.hidden
+    const motion=animate && !reduce.matches && !document.hidden
     // Never pull the reader back to the bottom while browsing earlier events.
     const atEnd=expanded && list.scrollHeight-list.scrollTop-list.clientHeight<4
-    const oldest=list.children[list.children.length-(expanded?eventLimit:3)]
+    const oldest=rows.at(expanded?-eventLimit:-3)?.item
     if(oldest?.contains(document.activeElement))toggle.focus({preventScroll:true})
-    if(oldest && motion){
-      const rect=oldest.getBoundingClientRect()
-      const ghost=oldest.cloneNode(true) as HTMLElement
-      ghost.className='fading-event'
-      ghost.inert=true
-      Object.assign(ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px'})
-      panel.after(ghost)
-      const fade=ghost.animate([{opacity:.53},{transform:'translateY(-17px)',opacity:0}],{duration:230})
-      fade.onfinish=()=>ghost.remove()
-    }
+    if(oldest && motion && !expanded && panel.offsetHeight)roll(oldest,true)
     if(rows.length===eventLimit)rows.shift()!.item.remove()
     rows.push(next)
     list.append(next.item)
     if(expanded){updateChoices();tally()}
     if(atEnd)list.scrollTop=list.scrollHeight
-    if(motion){
-      const rise=next.item.offsetHeight
-      for(const visible of list.querySelectorAll('li:nth-last-child(-n+3)')){
-        visible.animate([{transform:'translateY('+rise+'px)'},{transform:'translateY(0)'}],
-          {duration:320,easing:'cubic-bezier(.18,.7,.25,1)'})
-      }
-      next.item.animate([{opacity:0},{opacity:1}],{duration:290})
-    }
+    if(!motion || next.item.hidden || !panel.offsetHeight)return
+    if(expanded){
+      if(atEnd)next.item.animate([{opacity:0},{}],{duration:480,easing:'ease-out'})
+    }else if(rows.length===1){
+      panel.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],
+        {duration:520,easing:'ease-out'})
+    }else roll(next.item,false)
   }
 
   for(const entry of book.history)append(entry,false)

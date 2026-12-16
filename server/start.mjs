@@ -17,7 +17,7 @@ try {
 }
 const app = createApp(db, process.env.RENDER === 'true', clerkAuth(process.env))
 const server = app.listen(Number(process.env.PORT ?? 3000), '0.0.0.0', () => {
-  console.log('Paludarium ready')
+  console.log('Paldarium ready')
 })
 function stop() {
   server.close(() => void db.end())

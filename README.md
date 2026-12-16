@@ -1,4 +1,4 @@
-# Paludarium
+# Paldarium
 
 An explorable tropical lagoon built with Three.js. The waterfall cove sits between a fallen tree to the west and two submerged stone arches to the east. Look for Grandpa Gus, a grumpy bullfrog, Octa, a mischievous algae octopus, and Gandalf, a shy old chameleon who would prefer you hadn't spotted him. Two tiny vampire crabs, Vlad and Carmilla, are quietly stealing each other's shells.
 
@@ -75,7 +75,7 @@ Consider letting several people care for the same habitat from separate accounts
 - Tap underwater to release bubbles or touch the surface to generate waves. In Aquarium view, click one of the three loose stones on the central sandy patch to roll it. Three more are scattered along the banks.
 - Sound defaults to on. If the browser blocks autoplay, click or tap the habitat to start playback. Press **M** to mute or unmute, **F** for fullscreen or **Space** with the scene focused to pause. Pan past the falls to hear the stereo position change. A low, wavering rumble carries through the water even when the falls are off screen. Listen for a splash when Gus or a crab jumps in.
 - With the scene focused, use the arrow keys to pan, **Q** or **E** to turn, **+** or **−** to zoom and **1** to reset.
-- The little clock beneath **Paludarium** shows the habitat day and 24-hour time, even with fixed lighting. It fades with the other controls in Ambient and fullscreen. Choose the 12-minute cycle (default) or local time in **Settings → World**. Daily events, creature routines and ambient calls follow that clock.
+- The little clock beneath **Paldarium** shows the habitat day and 24-hour time, even with fixed lighting. It fades with the other controls in Ambient and fullscreen. Choose the 12-minute cycle (default) or local time in **Settings → World**. Daily events, creature routines and ambient calls follow that clock.
 - Click the clock to open [Daily standings](docs/standings.jpg). Follow Gandalf and Gus’s fly race, Vlad and Carmilla’s shell captures, all five hermits ranked by confidence, and personal quests. The panel also tracks Octa’s latest shrimp deal, including the time left to earn immunity. Press **Esc** or click outside to close.
 - **Yesterday** shows results saved at habitat midnight. After several days away, the tab shows the last day actually played. Streaks carry across midnight and each day records its highest value. Daily shell captures start when tracking starts for an existing habitat. Older saves may have only the previous fashion winner.
 - Choose **Dawn**, **Day**, **Dusk** or **Night** to hold the lighting while time continues. **Fixed** in World holds the current light, even partway through dawn or dusk. Select **Auto** on the bottom bar or **Follow clock** in World to return to the current habitat light.
@@ -101,7 +101,7 @@ Press **T** to cycle through Milo, Ditto, Leto and Riff or **S** for Splint. The
 - The turtles tuck their heads into their shells in the eastern drain at night. On longer trips they paddle through open water between six shoreline roots. A save keeps their position mid-swim.
 - Splint sleeps inside the torn cereal carton. The old pirate keeps losing his wooden front leg, Lefty. His next outing is a search followed by supper. Crossing midnight does not give him a second outing.
 - The lower-right **Event log** shows the latest three events. Open **History** for the last 100 events saved with your habitat, newest at the bottom. Older saves start with their available journal highlights.
-- Choose a creature from **All creatures** to see its own events and shared interactions. Clicking a shared event follows the selected participant at 1×. With no filter, it follows the main character. Close the creature card to restore the previous view. The compact feed always includes everyone.
+- Select **History** on a creature’s card to see its events and shared interactions. You can also choose a creature from **All creatures** in the expanded log. Clicking a shared event follows the selected participant at 1×. With no filter, it follows the main character. Close the creature card to restore the previous view. The compact feed always includes everyone.
 
 ## Radio games
 

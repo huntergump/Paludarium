@@ -13,7 +13,7 @@ import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
 import { Drain, porch } from '../src/world/drain.ts'
-import { resolveSubject, story, subjectKey, subjectLabel } from '../src/world/events.ts'
+import { inspectedSubject, resolveSubject, story, subjectKey, subjectLabel } from '../src/world/events.ts'
 import { at, box, radio, sewer } from '../src/world/drainData.ts'
 import { drainModel } from '../src/world/drainModel.ts'
 import { eligible, ranking, leader } from '../src/world/broadcast.ts'
@@ -216,6 +216,19 @@ test('the creature filter includes both participants and ignores names in rumour
   assert.deepEqual(participants('shell',3,87),['hermit-3'])
   assert.equal(subjectLabel({shrimp:2}),subjectLabel({shrimp:34}))
   assert.notEqual(subjectKey({shrimp:2}),subjectKey({shrimp:34}))
+})
+
+test('each inspection opens history for the exact resident under the camera',()=>{
+  const {f}=family()
+  for(const camera of ['gus','octa','gandalf','pumpkin','vlad','carmilla']){
+    assert.equal(inspectedSubject(f,{camera}),camera)
+  }
+  for(const [kind,index] of [['family',0],['family',4],['hermit',3],['snail',1],['cricket',2],
+    ['dragonfly',1],['shrimp',2],['fly',0]]){
+    const subject=inspectedSubject(f,{camera:kind,[kind]:index})
+    assert.deepEqual(resolveSubject(f,subject).who,{kind,index})
+  }
+  assert.equal(inspectedSubject(f,{camera:'ambient'}),undefined)
 })
 
 test('event subjects stay linked to individuals, even when a slot is reused',()=>{

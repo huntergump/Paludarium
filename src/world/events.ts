@@ -1,3 +1,4 @@
+import type { controls } from '../controls.ts'
 import type { Fashion } from './fashion.ts'
 import type { EventFact, Visitor } from '../save.ts'
 import { dragonflyName } from './dragonfly.ts'
@@ -12,7 +13,22 @@ const residents={gus:'Gus',octa:'Octa',gandalf:'Gandalf',pumpkin:'Pumpkin',vlad:
 // Report the actor separately from the drawing and the words. The same
 // radio, for example, can feature Riff, Ditto or Leto.
 export type Subject=keyof typeof residents | Name | 'crickets' |
-  {hermit:number} | Visitor | {snail:number}
+  {hermit:number} | Visitor | {snail:number} | {fly:number}
+
+// The camera uses array slots, but history must keep following the same
+// individual if a slot is later occupied by a different resident.
+export function inspectedSubject(f:Fashion,ui:ReturnType<typeof controls>):Subject|undefined{
+  switch(ui.camera){
+    case 'gus':case 'octa':case 'gandalf':case 'pumpkin':case 'vlad':case 'carmilla':return ui.camera
+    case 'family':return names[ui.family]
+    case 'hermit':return {hermit:ui.hermit}
+    case 'snail':return {snail:f.snails[ui.snail].shell}
+    case 'cricket':return {cricket:f.garden!.crickets[ui.cricket].id}
+    case 'dragonfly':return {dragonfly:f.air!.members[ui.dragonfly].seed}
+    case 'shrimp':return {shrimp:f.lagoon.shrimp[ui.shrimp].seed}
+    case 'fly':return {fly:f.lagoon.octa.gus.flies.flies[ui.fly].id}
+  }
+}
 
 // The first participant is followed in the unfiltered feed. Other participants
 // are genuine interactions, not names mentioned in rumours or dialogue.
@@ -21,6 +37,7 @@ export type Report=[icon:string,line:string,subject:Subject,...others:Subject[]]
 export function subjectKey(subject:Subject){
   if(typeof subject==='string')return subject
   if('hermit' in subject)return 'hermit-'+subject.hermit
+  if('fly' in subject)return 'fly-'+subject.fly
   if('cricket' in subject)return 'cricket-'+subject.cricket
   if('dragonfly' in subject)return 'dragonfly-'+subject.dragonfly
   if('shrimp' in subject)return 'shrimp-'+subject.shrimp
@@ -40,6 +57,7 @@ export function subjectLabel(subject:Subject){
   }
   if('hermit' in subject)return designers[subject.hermit]
   if('snail' in subject)return 'Snail '+subject.snail
+  if('fly' in subject)return 'Shore fly '+subject.fly
   const species='cricket' in subject?'Cricket':'dragonfly' in subject?'Dragonfly':'Shrimp'
   return visitorName(subject)+' · '+species
 }
@@ -116,6 +134,9 @@ export function resolveSubject(f:Fashion,subject:Subject):{name:string,who:Resid
   }else if('hermit' in subject){
     const h=f.hermits[subject.hermit]
     return {name:h.name,who:{kind:'hermit',index:h.index}}
+  }else if('fly' in subject){
+    const index=f.lagoon.octa.gus.flies.flies.findIndex(fly=>fly.alive && !fly.carried && fly.id===subject.fly)
+    if(index>=0)return {name:subjectLabel(subject),who:{kind:'fly',index}}
   }else if('cricket' in subject){
     const c=f.garden?.crickets.find(c=>c.alive && c.id===subject.cricket)
     if(c)return {name:c.name,who:{kind:'cricket',index:c.index}}
