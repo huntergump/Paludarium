@@ -178,6 +178,7 @@
               <button data-view="pumpkin" title="Follow Pumpkin (0)">Pumpkin <kbd>0</kbd></button>
               <button data-view="cricket" title="Follow crickets (C)">Crickets <kbd>C</kbd></button>
               <button data-view="family" title="Follow turtles (T)">Turtles <kbd>T</kbd></button>
+              <button data-view="fish" title="Follow fish (I)">Fish <kbd>I</kbd></button>
               <button id="find-splint" title="Follow Splint (S)">Splint <kbd>S</kbd></button>
             </div>
             <label class="row" for="zoom">Zoom <output for="zoom" id="level">1.0×</output></label>
@@ -327,6 +328,11 @@
             <h3>Ditto’s radio games</h3>
             <p>Use the radio at top right to call a lava or ice drill. Race to safety and win a crown. Nothing ever freezes or melts, but try telling Ditto that.</p>
           </section>
+          <section>
+            <svg viewBox="0 0 36 30" aria-hidden="true" style="color:#a1eddb"><use href="#fish-drawing"/></svg>
+            <h3>The school of fish</h3>
+            <p>Press <strong>I</strong> to follow a student or a teacher. Try catching Topsy the right way up, or watch Capers back away from a challenge. Principal Stillwater stays up past the last teacher.</p>
+          </section>
         </div>
         <div class="guide-footer">
           <p>Right-click or long-press <strong>Octa</strong> to play hide &amp; seek or hide a food jar. Choose <strong>Gandalf</strong> to challenge him to reach a perch unseen.</p>
@@ -351,6 +357,10 @@
             <path d="M10 16C6 9 9 2 16 2S26 9 22 16Q25 21 29 17M10 16Q7 21 3 17M12 17Q8 29 3 23M20 17Q24 29 29 23M15 18Q16 26 11 27M17 18Q16 26 21 27"/>
             <path d="M12 11h1.5m5 0H20M14 14q2 2 4 0"/>
           </g></svg>
+          <svg id="fish-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="fish-drawing">
+            <path d="M3 15Q13 0 27 14L34 9L33 21L27 16Q13 30 3 15ZM13 8L15 4L23 7L22 10M12 10Q17 15 12 20M17 14L21 14L20 17Z"/>
+            <circle cx="9" cy="14" r="1" fill="currentColor"/></g>
+          </svg>
           <svg id="crab-icon" viewBox="0 0 36 30" aria-hidden="true" hidden><g id="crab-drawing">
             <path d="M8 14Q18 10 28 14C28 26 8 26 8 14ZM8 15Q-1 12 4 4L6 9L11 6Q13 10 8 13M28 15Q37 12 32 4L30 9L25 6Q23 10 28 13M9 17L5 16L2 20M11 20L6 21L5 25M27 17L31 16L34 20M25 20L30 21L31 25M14 12V10M22 12V10"/>
             <circle cx="14" cy="8" r="1.6"/><circle cx="22" cy="8" r="1.6"/>
@@ -408,6 +418,14 @@
           <div class="need" id="personality">
             <span id="trait"></span><output></output>
             <div role="meter" aria-labelledby="trait" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+        </div>
+        <div id="fish-card" hidden>
+          <strong id="fish-label"></strong>
+          <div>
+            <button id="fish-prev" aria-label="Previous fish"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+            <select id="fish-select" aria-label="Choose a fish to follow"></select>
+            <button id="fish-next" aria-label="Next fish"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
           </div>
         </div>
         <div id="family-card" hidden>

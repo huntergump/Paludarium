@@ -43,6 +43,9 @@ import { nightModel } from './world/nightModel'
 import { nightView } from './nightView'
 import { AirCrew } from './world/dragonfly'
 import { dragonflyModels } from './world/dragonflyModel'
+import { FishSchool, schoolWater } from './world/fish'
+import { fishModels } from './world/fishModel'
+import { fishView } from './fishView'
 import { shrimpView } from './shrimpView'
 import { Fashion } from './world/fashion'
 import { fashionModels } from './world/fashionModel'
@@ -115,6 +118,10 @@ async function start() {
   const space=new SwimSpace(layout,[...banks.roots,pipe])
   const shore=new Shore(layout,space,surfaces)
   const population=new FlyPopulation(layout,surfaces,Math.random,shore.banks,lastFlyId(session?.state?.journal?.events))
+  const school=new FishSchool(schoolWater(layout,banks,pipe),session?.state?.fish,729,population.flies)
+  const swimmers=fishModels(school,uniforms)
+  scene.add(swimmers.group)
+  const pupils=fishView(school,ui)
   const insects=flyModel(population.flies,uniforms)
   const bake = sunlight(land,uniforms,renderer)
   const reflect = reflections(renderer,land,uniforms)
@@ -219,7 +226,7 @@ async function start() {
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===10?crew.focus:i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
+  const view = viewpoint(canvas,ui,i=>i===11?pupils.focus:i===10?crew.focus:i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
@@ -233,7 +240,15 @@ async function start() {
           crab=i?'carmilla':'vlad'
         }
       })
-      let tiny:{kind:'family'|'fly'|'cricket'|'dragonfly'|'shrimp'|'hermit'|'snail',index:number}|undefined
+      let tiny:{kind:'fish'|'family'|'fly'|'cricket'|'dragonfly'|'shrimp'|'hermit'|'snail',index:number}|undefined
+      for(const f of school.fish){
+        const contact=smallHit(ray,f.position,Math.max(.115,f.type.length*.41))
+        if(contact && contact.distance<closest && ((ui.camera==='fish' && ui.fish===f.type.index) ||
+          !sight.blocked(ray.ray.origin,contact.point))){
+          closest=contact.distance
+          tiny={kind:'fish',index:f.type.index}
+        }
+      }
       for(const a of family.crew){
         const contact=smallHit(ray,a.position,.44)
         if(contact && contact.distance<closest && ((ui.camera==='family' && ui.family===a.index) ||
@@ -290,7 +305,9 @@ async function start() {
         return moved
       }
       if(typeof who==='object'){
-        if(who.kind==='family'){
+        if(who.kind==='fish'){
+          school.fish[who.index].startle()
+        }else if(who.kind==='family'){
           crew.tap(who.index)
           edited?.()
         }else if(who.kind==='hermit'){
@@ -352,7 +369,7 @@ async function start() {
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
     dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),
-    journal:journal.snapshot(),drain:family.snapshot(),
+    journal:journal.snapshot(),drain:family.snapshot(),fish:school.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
   window.addEventListener('resize',size)
@@ -373,6 +390,7 @@ async function start() {
     seek.update(document.hidden?0:Math.min(realTime,.5))
     uniforms.time.value=clock.seconds
     const markersChanged=paths.update(ui.paths,elapsed,clock.isNight)
+    school.update(elapsed,clock.isNight,clock.hour)
     family.update(elapsed,clock.day,clock.hour)
     ui.broadcast=radio.busy
     if(!radio.holding){
@@ -384,7 +402,7 @@ async function start() {
     }
     const crewZoom=crew.update()
     const smallZoom=little.update(width/height)
-    const close=style.update(width/height)??crewZoom??nightWatch.update()??smallZoom??watch.update(width/height)
+    const close=pupils.update(width/height)??style.update(width/height)??crewZoom??nightWatch.update()??smallZoom??watch.update(width/height)
     const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),close)
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
@@ -429,6 +447,7 @@ async function start() {
     }
     journal.observe(clock.minutes)
     standings()
+    swimmers.update()
     brood.update()
     shoal.update()
     wings.update()
@@ -457,7 +476,8 @@ async function start() {
     if(water.visible)reflect.render()
     land.clip(projection)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
-      ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot)
+      ui.camera==='fish'?pupils.focus:ui.camera==='family'?crew.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
+      ui.camera==='fish'?school.fish[ui.fish].radius:undefined)
   })
 }
 

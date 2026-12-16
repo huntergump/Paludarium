@@ -40,7 +40,7 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
 }
 
 export type Resident='gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|
-  {kind:'family'|'cricket'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}
+  {kind:'fish'|'family'|'cricket'|'shrimp'|'dragonfly'|'fly'|'hermit'|'snail',index:number}
 
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
     follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
@@ -130,7 +130,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   function manual(){
     if(ui.camera!=='manual')ui.select('manual')
   }
-  function smallResident(){return ui.camera==='family' || ui.crab>=0 || ui.camera==='shrimp' || ui.camera==='dragonfly' || ui.camera==='fly' || ui.onFoot || ui.onWatch}
+  function smallResident(){return ui.camera==='fish' || ui.camera==='family' || ui.crab>=0 || ui.camera==='shrimp' || ui.camera==='dragonfly' || ui.camera==='fly' || ui.onFoot || ui.onWatch}
   function tracking(){return smallResident() || ui.camera==='gus' || ui.camera==='octa' || ui.camera==='gandalf'}
   function closeUp(on:boolean){
     if(ui.closeUp===on)return
@@ -279,11 +279,11 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       rotate(6*Math.sin(tour*.049))
     }else if(following){
       // Compensate for the target's depth in the shifted perspective lens.
-      const p=follow(mode==='family'?10:ui.onWatch?9:ui.onFoot?8:mode==='shrimp'||mode==='dragonfly'||mode==='fly'?7:crab?5+ui.crab:mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
+      const p=follow(mode==='fish'?11:mode==='family'?10:ui.onWatch?9:ui.onFoot?8:mode==='shrimp'||mode==='dragonfly'||mode==='fly'?7:crab?5+ui.crab:mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius
       if(resident && mode!=='gandalf')lift=2.94*MathUtils.smoothstep(p.y,-4,-.35)
       // Look over the foreground sand ridge when following Octa home.
       if(mode==='octa')lift+=4.65*(1-MathUtils.smoothstep(p.y,-8.1,-5.1))
-      if(mode==='shrimp')lift=.56+3*MathUtils.smoothstep(-p.y,1.2,5)
+      if(mode==='shrimp'||mode==='fish')lift=.56+3*MathUtils.smoothstep(-p.y,1.2,5)
       else if(crab)lift=3.6+MathUtils.smoothstep(p.y,-3,4)*3.9
       // Look over the foreground foliage into the deeper hiding spots.
       if(mode==='octa' && openingJar){
@@ -316,7 +316,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     yaw=clamp(yaw,-maxYaw,maxYaw)
     const bottom=!resident?-9+8/desired:narrow?-15:MathUtils.lerp(-2,crab?-14:-9,MathUtils.smoothstep(desired,1,3))
     focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,bottom,22-12/desired))
-    const pace=drag?32:crab && ui.closeUp?(crabZoom<4?30:14):ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
+    const pace=drag?32:mode==='fish' && ui.closeUp?24:crab && ui.closeUp?(crabZoom<4?30:14):ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
     pan.lerp(focus,1-Math.exp(-dt*pace))
     pan.x=clamp(pan.x,frame.left,frame.right)
     if(motion)gaze.lerp(pointer,1-Math.exp(-dt*3.1))

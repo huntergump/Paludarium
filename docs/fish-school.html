@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>The class book · Paldarium</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#123c38;--deep:#082f30;--gold:#e6a744;--mint:#96e7be;--paper:#f6f2e5;--line:#d3d6c5}
+body{margin:0;color:var(--ink);font:15px/1.46 system-ui,sans-serif;background:var(--paper);background-image:radial-gradient(#63794713 .85px,transparent .85px);background-size:5px 5px}
+button,a{touch-action:manipulation}
+button{cursor:pointer;font:inherit;color:inherit;border:0;background:none}
+a{color:#1b6457;text-underline-offset:3px}
+button:focus-visible,a:focus-visible{outline:3px solid #e18828;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,.brand,.name,blockquote{font-family:Georgia,serif;letter-spacing:-.04em;line-height:1.08}
+header{background:var(--deep);color:#fff9dd;border-bottom:4px solid var(--gold)}
+main,.top{max-width:1340px;padding:0 clamp(18px,4.2vw,64px);margin:auto}
+.top{display:flex;align-items:center;padding-block:14px;gap:20px}
+.brand{font-size:27px;font-weight:bold}
+.brand span{color:var(--mint)}
+.kicker,.top small,dt{font-weight:800;font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.top small{margin-left:auto;color:var(--mint)}
+.top svg{width:38px;margin-right:-11px}
+.heading{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:28px 0 23px}
+h1{font-size:clamp(37px,4.5vw,60px)}
+h1 em{font-weight:400}
+.heading p{margin-top:6px;color:#46655e;font-size:14px}
+.controls{display:flex;gap:15px;align-items:center}
+#draw{letter-spacing:.06em;font-weight:700;font-size:11px;color:#45665e;text-transform:uppercase}
+#shuffle{padding:12px 20px;border:2px solid var(--ink);border-radius:50px;display:flex;align-items:center;gap:10px;font-weight:720;background:#fffcf2;box-shadow:0 3px 0 var(--ink)}
+#shuffle:active{transform:translateY(2px);box-shadow:none}
+#shuffle:hover,.select:hover{background:#fff1bc}
+#shuffle svg{width:18px}
+[hidden]{display:none!important}
+#all{display:inline-flex;align-items:center;gap:7px;font-weight:720;font-size:14px;min-height:42px}
+#all:hover{text-decoration:underline;text-underline-offset:4px}
+#all svg{width:16px;height:16px}
+#overview{background:var(--paper);border-radius:12px}
+#posterHead{background:var(--deep);color:#fffbeb;padding:22px 30px;display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;border-bottom:4px solid var(--gold)}
+#posterHead small{color:var(--mint);font-weight:bold;letter-spacing:.1em}
+#portraits{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:15px}
+#portraits button{display:flex;gap:9px;align-items:center;text-align:left;background:#fffdf4;border:1px solid var(--line);border-radius:12px;padding:7px 9px;min-height:102px}
+#portraits button:hover{border-color:var(--ink);background:#fdeaae}
+#portraits svg{width:43%;flex:none}
+#portraits .name{font-size:21px}
+#portraits .caption{margin:4px 0}
+#portraits .job{color:#246b58;font-size:12px;font-weight:660;line-height:1.2;display:block}
+#portraits button:nth-last-child(-n+4){background:#e3ead6;border-color:#afc3aa}
+@media(max-width:1140px){#portraits{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:900px){#portraits{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:650px){#portraits button{flex-direction:column;text-align:center;padding:6px}#portraits{padding:8px;gap:6px}#portraits svg{height:66px;width:94%}#portraits .name{font-size:16px}#posterHead{padding:12px}#posterHead h2{font-size:24px}}
+.book{display:grid;grid-template-columns:1.15fr 1fr;gap:clamp(20px,3.3vw,48px);align-items:start}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:17px}
+nav button{flex:auto;padding:9px;border:1px solid #bfcbba;border-radius:25px;font-size:14px;font-weight:760}
+nav button[aria-pressed=true]{background:var(--ink);color:#fffbee}
+nav button[aria-pressed=false]:hover{background:#e5e9d8}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.select{position:relative;display:flex;align-items:center;gap:8px;min-height:111px;border-radius:15px;background:#fffdf4;border:1px solid var(--line);text-align:left;padding:11px;box-shadow:0 2px 1px #122c2210;min-width:0}
+.select[aria-pressed=true]{border:2px solid var(--ink);padding:10px;background:#f6e9b6;box-shadow:0 3px 0 var(--ink)}
+.select[aria-pressed=true]:after{content:'✓';position:absolute;top:4px;right:10px;font-weight:bold}
+.select>svg{width:46%;flex:none;overflow:visible}
+.name{display:block;font-size:clamp(18px,1.62vw,24px)}
+.caption{display:block;font-size:12px;line-height:1.27;color:#476259;margin-top:6px;font-weight:560}
+.plate{background:#fffdf5;border:2px solid var(--ink);border-radius:22px;overflow:hidden;box-shadow:0 4px 0 var(--ink)}
+.art{position:relative;background:radial-gradient(ellipse at 49% 2%,#297b75,#0a4647 60%,#0a3439);isolation:isolate;height:226px;color:#fffcec;display:flex;justify-content:center;overflow:hidden}
+.art:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(112deg,#94fce206 0%,transparent 5%,#94fce20b 12%,transparent 18%);mask-image:linear-gradient(180deg,#000,transparent)}
+.art>svg{height:88%;width:75%;position:absolute;top:1%;filter:drop-shadow(0 7px 0 #052c3199)}
+.art .kicker{position:absolute;top:14px;left:19px;color:#c0f1d6;font-size:10px}
+#quote{position:absolute;bottom:13px;right:15px;display:flex;align-items:center;gap:12px;max-width:89%;text-align:left;border:2px solid #142f31;border-radius:21px 12px 22px 17px;background:#fff8d6;padding:8px 15px;color:#143933;box-shadow:0 3px 0 #071e20;transform:rotate(-1deg)}
+#quote:before{content:"";position:absolute;left:18px;top:-10px;width:18px;height:14px;background:inherit;clip-path:polygon(0 0,100% 100%,46% 100%)}
+#quote svg{height:16px;width:16px;flex:none}
+blockquote{font-size:18px;font-style:italic;margin:0;font-weight:bold;letter-spacing:-.02em}
+.bio{padding:18px 24px 20px}
+.title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2{font-size:34px}
+.badge{display:inline-block;font-size:11px;font-weight:bold;border-radius:7px;padding:4px 7px;background:#e3ecd9;white-space:nowrap}
+.sub{font-size:12px;line-height:1.35;color:#425c50;margin-top:5px}
+.role{font-size:17px;margin:14px 0 6px;font-weight:760}
+.bio p{font-size:14px}
+dl{margin:15px 0 0;border-top:1px solid var(--line);padding-top:12px;font-size:13px}
+dt{color:#2e6755;margin-bottom:4px}
+dd{margin:0 0 4px}
+dd:last-child{margin:0;color:#685542}
+footer{padding:20px 0 40px;color:#50675d;font-size:13px;display:flex;gap:15px;justify-content:space-between;flex-wrap:wrap}
+.timetable{margin-top:23px;border-top:1px solid #9eb3a6;padding-top:15px}
+.timetable h3{font-size:22px}
+#periods{display:flex;align-items:center;gap:8px;margin:9px 0}
+#periods div{flex:1}
+#periods div+div{border-left:1px solid #b6c6b3;padding-left:13px}
+#periods b{display:block;font-size:14px}
+#periods small{font-size:12px;color:#456259}
+.timetable p{font-size:12px;color:#405f52}
+@media(max-width:1120px){.select{flex-direction:column;justify-content:center;gap:0;text-align:center;min-height:136px}.caption{margin-top:3px}.select>svg{height:73px;width:98%}.book{grid-template-columns:1fr 1fr}.timetable{margin-top:20px}#draw{display:none}}
+@media(max-width:820px){.book{display:flex;flex-direction:column;gap:18px}.register,.plate{width:100%}.heading{flex-wrap:wrap;margin:17px 0;gap:13px}#shuffle{font-size:13px;padding:8px 13px}.caption{font-size:11px}.top{gap:16px}.top small{font-size:9px}.select>svg{height:57px}.select{min-height:108px}.bio{padding:16px}#cards{gap:8px}.art{height:210px}.top svg{width:30px}.brand{font-size:22px}#draw{display:block;order:2}.title{flex-wrap:wrap}}
+@media(max-width:490px){.top small{letter-spacing:.05em;max-width:110px;text-align:right}.controls{gap:12px}#all{font-size:13px}#draw{display:none}.select .caption{display:none}nav{gap:4px}nav button{font-size:12px;padding:9px 5px}.select{min-height:91px}.name{font-size:17px}.bio h2{font-size:29px}.art>svg{width:90%}.art .kicker{font-size:9px;top:10px;left:12px}#periods small{font-size:11px}#periods div+div{padding-left:8px}}
+@media print{body{background:white}.plate{break-inside:avoid}.controls{display:none}}
+</style>
+</head>
+<body>
+<header><div class="top">
+<svg aria-hidden="true" viewBox="0 0 42 38" fill="none" stroke="#f8f4d5" stroke-width="1.8" stroke-linejoin="round">
+<path d="M21 27C10 27 5 19 3 10Q19 12 21 24Q25 11 39 7Q37 24 21 27V33M20 20Q10 13 16 2Q27 8 22 18M8 15L21 26 33 13M15 28C-9 31 17 37 34 32C41 29 33 28 27 28M8 36Q19 39 30 36"/>
+</svg><div class="brand"><span>Pal</span>darium</div><small>Field notes · Fish school</small>
+</div></header>
+<main>
+<div class="heading">
+ <div><h1>The <em>class book</em></h1><p>24 juveniles · Three classes of eight · Four adults</p></div>
+ <div class="controls"><button id="all" aria-controls="overview" aria-expanded="false"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z"/></svg><span>All 28 fish</span></button><span id="draw" aria-live="polite"></span><button id="shuffle"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5H5Q7 5 10 10T15 15H18M15 12L18 15 15 18M2 15H5Q6 15 8 13M12 7Q14 5 15 5H18M15 2L18 5 15 8"/></svg>Reshuffle classes</button></div>
+</div>
+<section id="overview" aria-label="Full register" hidden>
+ <div id="posterHead"><h2>Paldarium · <em>The school</em></h2><small>24 STUDENTS &nbsp; / &nbsp; 3 TEACHERS &nbsp; / &nbsp; 1 PRINCIPAL</small></div>
+ <div id="portraits"></div>
+</section>
+<div class="book">
+ <section class="register" aria-label="Class lists">
+  <nav id="groups" aria-label="Choose a class or the faculty"></nav>
+  <div id="cards"></div>
+  <div class="timetable"><h3 id="classTitle"></h3><div id="periods"></div>
+   <p id="breaks"></p>
+  </div>
+ </section>
+ <article class="plate" id="profile" aria-label="Selected fish" aria-live="polite"></article>
+</div>
+<footer><span>Design preview · Select a fish, then tap its speech bubble for another line.</span><a href="fish-school.md">Read the school plan ↗</a></footer>
+</main>
+<script>
+const fish = [
+  [1,"Ticker","Clown killifish","Epiplatys annulatus",2.2,"Surface","Cream and ink hoops, bright blue eye, stubby ember tail","The unpaid commentator","Scorecard","Turns History into a running commentary on the Gus–Gandalf fly race. Keeps two columns of bubbles.","Patrols the underside of the surface for real tongue strikes. Will interrupt Riff to correct a dubious score.","Witness a catch and call the new leader correctly. A denial from Gus earns a bonus.","A missed lead change leaves a hole in the scorecard.","Gus takes the lead! Quietly!","That one was a yawn.","https://www.aquariumcoop.com/blogs/aquarium/clown-killifish"],
+  [8,"Latch","Reticulated hillstream loach","Sewellia lineolata",3.5,"Rock","Flat ray-like fins, golden maze on bottle green","The double agent","Intel","Sticks to the side of the lectern facing the crab border. Draws two different maps in the sand.","Trails a returning scout from cover. Keeps observations private so neither army gets free information.","Witness a real trap, tag or delivery, then confirm a second clue from a different angle.","A moved HQ invalidates the old map.","Both sides think I’m a rock.","New address. Same war.","https://www.seriouslyfish.com/species/sewellia-lineolata"],
+  [22,"Docket","Elephantnose fish","Gnathonemus petersii",5.4,"Bed","Velvet charcoal, pale tail brackets, curved chin probe","The amateur detective","Evidence","Files every answer under motive, opportunity or salad. Points at the speaker with a very serious chin.","Compares a cricket’s voluntary statement with a public sighting of Pumpkin eating. Never sees private hunt data.","Cross-check two public clues. On a quiet day, clear an innocent suspect of a missing spring.","An unverified tip from Riff wastes a line of notes.","A salad proves lunch.","When did the salad happen?","https://www.seriouslyfish.com/species/gnathonemus-petersii"],
+  [0,"Skiff","Marbled hatchetfish","Carnegiella strigata",2.8,"Surface","Silver hatchet belly, cocoa marble slashes, high wings","The would-be pilot","Excitement","Sits just under the surface, timing the bell against dragonfly shadows. Fins spread before a launch.","Practises short breaches. A sloping bank can turn a landing into a rescue for Leto. One extraordinary flight changes the goal forever.","Before the ride, land two different jumps. Afterwards, line up a safe fly-by with a free dragonfly.","Repeating a safe jump pays less. Waiting through an entire break drains the thrill.","How high is outside?","I need a boarding pass.","https://www.aquariumcoop.com/blogs/aquarium/hatchetfish"],
+  [7,"Slink","Banded kuhli loach","Pangio semicincta",4.8,"Bed","Long apricot ribbon with dark saddles and tiny whiskers","The lone explorer","Solitude","Chooses the last seat, then slowly threads out of it. An empty desk can make a teacher halt the lesson.","Uses root tunnels to find a quiet nook. Will share the route with Loop if asked privately.","Find a new nook, stay alone for a count of ten, then return before anyone has to come looking.","A search party or noisy gathering makes the nook useless.","Present. Technically.","I liked it before the tour.","https://www.seriouslyfish.com/species/pangio-semicincta"],
+  [9,"Pell","Glass catfish","Kryptopterus vitreolus",4.6,"Midwater","Translucent wedge, bright spine and two long barbels","The disappearing act","Elusiveness","Sits perfectly still in a column of bubbles. Cannot resist waving when somebody counts the empty seats.","Plays hide-and-seek with Octa’s camouflage as inspiration. Leaves one whisker visible to tempt a seeker.","Survive two real searches in different hiding places and reveal at the whistle.","A seeker gets a clean view or the same cover is reused.","You found my spine. Try again.","The seat is occupied.","https://www.aquariumcoop.com/blogs/aquarium/30-gallon-oddball-fish"],
+  [12,"Jinks","Tiger barb","Puntigrus tetrazona",3.7,"Midwater","Four broad ink bars on amber, tangerine snout","The lift operator","Mischief","Offers a forbidden elevator service behind the teacher. Becomes conspicuously studious when the principal approaches.","Gently lifts a tiny snail or willing hermit by its shell and drops it just above a safe patch. Must undo a bad ride.","Complete a surprise round trip with a happy passenger before the bell.","Getting caught or upsetting a passenger cancels the fare.","Going up?","Ground floor. Mostly ground.","https://dssaquatics.com/resources/species-profiles/puntigrus-tetrazona/"],
+  [14,"Topsy","Upside-down catfish","Synodontis nigriventris",4.1,"Rock","Mottled cocoa, belly up, wide whiskers and a forked tail","The deadpan literalist","Comic timing","Answers from beneath a root. When asked to turn around, rolls upright and looks terribly uncomfortable.","Times a perfectly serious upside-down imitation of a teacher just as another group swims past.","Get a delayed laugh from two different classes with the same setup and different punchlines.","An early punchline or an explanation kills the joke.","The ceiling is filthy.","I am facing the board.","https://www.seriouslyfish.com/species/synodontis-nigriventris"],
+  [10,"Capers","Pea puffer","Carinotetraodon travancoricus",1.9,"Midwater","Pea-green bead, irregular olives, large swivelling eyes","The relentless challenger","Chase fever","Locks one eye on the board and one on a passing shrimp. Starts the countdown before asking to play.","Offers a single chase to a relaxed free shrimp. A tail flip can make the shrimp the chaser. Stops at cover.","Play both roles in one accepted tag match. A fish can take the second role if every shrimp is busy.","Bullying a reluctant partner earns a timeout. An unanswered challenge goes cold.","You get a head start. Three—","Wait. I’m it?","https://www.aquariumcoop.com/blogs/aquarium/pea-puffer"],
+  [3,"Zip","Zebra danio","Danio rerio",3.1,"Midwater","Thin cobalt and ivory racing stripes through a forked tail","The front-row scholar","Mastery","Raises a fin before the question and finishes the teacher’s sentences. At full mastery must let somebody else answer.","Runs a two-fish quiz for Topsy, who insists that every answer is “up”.","Answer once in each subject, earning the final mark by explaining an answer to a classmate.","A confident wrong answer or blurting over a peer costs a mark.","I know! What’s the question?","Would you like the long proof?","https://www.seriouslyfish.com/species/danio-rerio"],
+  [19,"Sift","Bolivian ram","Mikrogeophagus altispinosus",3.9,"Bed","Cream oval, one flank coin, eye slash and coral fin edges","The field archaeologist","Provenance","Challenges History to prove which object really came first. Draws careful rings around finds in the sand.","Reconstructs where a loose shell travelled before Octa tidied it. Leaves it in place and takes a sand impression.","Connect a visible artefact to a real journal event. Present it now or keep the evidence for tomorrow.","Losing track of the original location makes a claim weaker.","That dent predates lunch.","It belongs in a lesson.","https://www.seriouslyfish.com/species/mikrogeophagus-altispinosus"],
+  [23,"Aster","Celestial pearl danio","Danio margaritatus",2.1,"Midwater","Midnight blue, bright star dots, small red-edged fins","The pattern hunter","Prediction streak","Sees constellations in bubble clusters. Announces which bubble will burst first, then refuses to change the prediction.","Tests a second prediction at the waterfall with Zip keeping time. Streaks require a new sample.","Make two consecutive predictions before the experiment releases its bubbles.","A wrong or retroactively changed guess breaks the streak.","That one is due.","The stars have revised their answer.","https://aquaticarts.com/products/celestial-pearl-danios"],
+  [11,"Velour","Peacock gudgeon","Tateurndina ocellicauda",3.4,"Rock","Turquoise flank, raspberry dashes, gold trim, false tail eye","The fashion columnist","Trend sense","Surveys the class on colours, discreetly turning the tail spot towards anyone who disagrees.","Predicts which two-tone shell will get compliments. Trades a prediction for a runway turn from Bijou.","Commit to a colour before lunch and witness two judges praise it, or call a split vote on a divided day.","Contradictory reviews erode the forecast.","Chartreuse. I called it.","I called chartreuse.","https://www.seriouslyfish.com/species/tateurndina-ocellicauda/"],
+  [20,"Kazoo","Sparkling gourami","Trichopsis pumila",2.6,"Surface","Bronze leaf, blue pinpricks, dark broken stripe, two feelers","The sound-effects department","Repertoire","Recreates the last sound in every story. Accidentally does the school bell halfway through Science.","Collects a croak, cricket chirp or crackle from Ditto’s radio. Plays a short imitation without sending a real alarm.","Perform two sounds heard today and get a classmate to identify the original.","An overplayed sample loses its audience.","Krrr— That was me.","I do an excellent Gus.","https://www.aquariumcoop.com/blogs/aquarium/top-5-gouramis"],
+  [13,"Vera","Black skirt tetra","Gymnocorymbus ternetzi",3.3,"Midwater","Silver shoulder, twin bars and a flowing black skirt","The corridor correspondent","Inside scoop","Maintains perfect eye contact with the principal. Saves the exact last thing she said for the trip out.","Trades first-hand hallway observations with Riff. Corrects the record when he turns a raised eyebrow into an expulsion.","Hear one real instruction, wait for the principal to leave and collect two independent reactions.","Repeating stale news or being overheard dries up the scoop.","She said “briefly.” Twice.","That was her quiet fin.","https://www.seriouslyfish.com/species/gymnocorymbus-ternetzi"],
+  [16,"Marshal","Red-tailed black shark","Epalzeorhynchos bicolor",5.1,"Bed","Black torpedo with a high dorsal and scarlet tail flag","The self-appointed referee","Fair play","Measures desk spacing by tail length. Files an appeal against personal detention using the wrong fin.","Officiates tag at a root arch. Can award the point against a best friend or concede a missed call.","Resolve a disputed tag fairly, then play a round under someone else’s rules.","A disputed call left unresolved or a biased ruling costs trust.","The tail counts. See clause two.","I withdraw my whistle.","https://www.seriouslyfish.com/species/epalzeorhynchos-bicolor"],
+  [17,"Loop","Dwarf chain loach","Ambastaia sidthimunki",3.6,"Bed","Gold lozenge with a dark linked ladder along the sides","The inclusive captain","Belonging","Checks for empty desks before the teacher does. Pairs students from different groups for practicals.","Turns tag into a relay. Leaves a gap for Slink, who can decline without a search party.","Complete a relay with one willing student from each group.","Excluding a joiner or crowding a reluctant fish breaks the chain.","There’s space by my tail.","You can just watch, too.","https://www.seriouslyfish.com/species/ambastaia-sidthimunki"],
+  [5,"Kite","Harlequin rasbora","Trigonostigma heteromorpha",3.2,"Midwater","Copper diamond with an enormous black rear wedge","The formation choreographer","Synchrony","Copies the teacher’s turns a beat late until the whole row follows. Pretends it was a practical exercise.","Persuades passing classmates to mirror a figure eight through the arches. A shoal crossing can become a dance.","Complete three matched turns with a student from another group without losing spacing.","Crowding or a missed turn breaks the rhythm.","Five, six, fin, turn!","Nobody freestyle yet.","https://aquaticarts.com/collections/freshwater-fish/products/harlequin-rasbora"],
+  [15,"Buttons","Dwarf snowball pleco","Hypancistrus sp. L471",4.2,"Rock","Armoured black teardrop with big chalk dots and a sail fin","The keeper of lost property","Order","Clings beneath the teacher’s desk, arranging loose props by size. Considers the prop shelf a sacred place.","Looks for the owners of abandoned show-and-tell items. Can point Splint towards Lefty without moving it.","Check in two items and reunite one with the correct owner.","An unclaimed loan or misfiled prop makes the shelf feel chaotic.","Has anyone lost a left?","Please sign with a fin.","https://aquaticarts.com/products/l471-dwarf-hypancistrus-aka-mini-snowball-pleco-hypancistrus-sp-tank-raised"],
+  [6,"Rivet","Panda cory","Hoplisoma panda",3.3,"Bed","Ivory armour, panda mask, ink dorsal, black tail patch","The junk inventor","Ingenuity","Whiskers through the sand under the Science table. Turns every demonstration into a noisy prototype.","Asks Ditto for scrap, then assembles an unreasonably elaborate bubble catcher from a coil and a seed cup.","Combine two different loan props and demonstrate a working device.","A jam or repeating yesterday’s design stalls progress.","It only leaks bubbles.","That rattle is a feature.","https://www.seriouslyfish.com/species/hoplisoma-panda/"],
+  [2,"Postie","African butterflyfish","Pantodon buchholzi",4.6,"Surface","Broad mottled wings, upturned mouth and hanging fin ribbons","The air-mail courier","Delivery streak","Hovers flat beneath a floating leaf, slipping messages between classes. Salutes passing dragonflies.","Takes a leaf slip to a named recipient on the opposite bank. Refuses to read even Vera’s juiciest note.","Deliver a sealed note and carry a reply back before the next lesson.","An undelivered or waterlogged slip resets the run.","Post for the far arch!","I did not read the margins.","https://www.seriouslyfish.com/species/pantodon-buchholzi"],
+  [4,"Lumi","Neon tetra","Paracheirodon innesi",2.5,"Midwater","Electric cyan rail and a red half-stripe on a narrow body","The shy signal operator","Connection","Answers by flashing a flank instead of talking. Knows a private two-turn greeting with a friend in another group.","Trades glints across dark roots with a prearranged partner. Lights are reflected, with no glowing spotlight.","Get the correct return signal from three different meeting points.","A blocked sightline or missed rendezvous fades the link.","Two flashes means hello.","Was that you or the jar?","https://aquaticarts.com/collections/shrimp-safe-fish-all-shrimp/products/neon-tetras"],
+  [18,"Halo","Discus","Symphysodon spp.",5.2,"Midwater","Round warm coral disk, soft juvenile bars, turquoise rim","The theatrical understudy","Stage presence","Turns History into a one-fish play. Uses the whole body as a curtain and invites a second student to take a bow.","Rehearses Gandalf’s disappearing act. The body vanishes edge-on, then turns broadside for the big reveal.","Get an audience from a different group to stay through the reveal and applaud.","Turning too early or losing the audience spoils the finale.","Behold! A very thin rock.","My good side is both sides.","https://aquaticarts.com/products/assorted-discus"],
+  [21,"Plumb","Hockeystick pencilfish","Nannostomus eques",3.6,"Surface","Oblique quill, dark rule to lower tail, pale gold top","The conscientious surveyor","Precision","Hovers nose-up like a protractor. Refuses to round up a single distance, even for a friend.","Watches Milo climb from just below the surface. Compares an estimate with the height of the actual fall.","Measure a new climb within one body length. If Milo stays home, use the height of a rising leaf.","A wild guess or a moving reference spoils calibration.","From the root or the moss?","Gravity confirms my estimate.","https://www.aquariumcoop.com/blogs/aquarium/pencilfish"],
+  [24,"Ms. Marigold","Pearl gourami","Trichopodus leerii",10.8,"Far left","Pearl flecks, black seam, peach throat and long feelers","History · the incurable optimist","Class spirit","Makes yesterday’s real events into oral history. Introduces every mistake as a discovery somebody made first.","At lunch turns each complaint into a tiny victory. Invites students to put a new exhibit in the archive.","Hear two students independently reconstruct an event and credit the witness.","A class that repeats Riff’s version as fact needs a new source.","We were there for history!","A record number of almosts!","https://www.seriouslyfish.com/species/trichopodus-leerii"],
+  [25,"Mr. Standish","Clouded archerfish","Toxotes blythii",12,"Middle","Silver wedge, dark clouds and a long upward jaw","Science · the permanent substitute","Lab integrity","Still says “your regular teacher left instructions” on day 300. Tests predictions with a floating target and a tiny water jet.","Counts borrowed washers at lunch, then mourns the missing one. Always has a second experiment ready.","Finish a controlled trial and put every prop back, even when the prediction fails.","Missing kit or changing two variables at once ruins the trial.","I’m only here until Friday.","Which Friday is confidential.","https://www.practicalfishkeeping.co.uk/features/clouded-archerfish-toxotes-blythii/"],
+  [26,"Coach Pike","Freshwater angelfish","Pterophyllum scalare",10.2,"Far right","Tall striped diamond, swept sails, long trailing threads","Survival · the exhausted drill coach","Readiness","Stops the stopwatch to count heads. Can spot a visible whisker through the entire hide drill.","Sneaks in a practice roll call during recess and complains that even the rocks need supervision.","Have all eight students demonstrate a safe exit and regroup with no one left behind.","A broken buddy pair or missed roll call means another drill.","Cover hides the whole fish.","I counted that rock twice.","https://www.aquariumcoop.com/blogs/aquarium/angelfish-care-guide"],
+  [27,"Principal Stillwater","Female betta","Betta splendens",6,"Office and patrol","Short plum fan tail, jade scales, crimson lower fin, silver brow","The feared, quietly fair principal","Candour","Arrives without a bell. Students sit perfectly straight. In the office she lets them tell the story before showing the evidence.","Patrols the passing lanes, pauses just out of view, then sometimes doubles back on the gossip.","See a student own a mistake and make it right without needing a second reminder.","An excuse contradicted by a witness or a broken promise erodes trust.","I’ll wait for the true version.","Remarkably straight rows.","https://www.seriouslyfish.com/species/betta-splendens"]
+]
+
+// Side studies. Coordinates face left except the inverted catfish.
+// Each fish has a silhouette, a distinct pattern clipped to that shape,
+// and secondary fins. Prefix SVG IDs for the roster and the large plate.
+const ink='#112835'
+function path(d,c,w=1.7,stroke=ink){
+  return '<path d="'+d+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>'
+}
+const line=(d,c=ink,w=1.4)=>path(d,'none',w,c)
+function dot(x,y,r,c,ratio=1){
+  return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+r*ratio+'" fill="'+c+'"/>'
+}
+function scatter(n,c,r=1.4,dy=0){
+  let marks=''
+  for(let i=0;i<n;i++){
+    const x=48+(i*43%94),y=36+(i*17%42)+dy
+    marks+=dot(x,y,r*(.74+(i%4)*.16),c)
+  }
+  return marks
+}
+function bars(xs,c,w,lean=0){
+  return xs.map((x,i)=>path('M'+x+' 16l'+w+' 0 '+lean+' 90h-'+(w+(i%2)*2)+'Z',c,0)).join('')
+}
+function portrait(f,prefix){
+  const [id,name,,,,,look]=f
+  const key=prefix+id, fill='url(#'+key+'-body)',fin='url(#'+key+'-fin)'
+  let skin='#70b6a2',dark='#23746a',accent='#e89b4b',eye='#f2cc61',x=36,y=52,r=7
+  let shape='M17 56Q24 43 50 37Q78 24 113 40L141 51L142 63Q119 64 102 74Q53 92 17 60Z'
+  let tail='M134 52Q157 50 182 31L171 57L183 83Q157 67 134 62Z'
+  let top='M68 38Q79 24 101 16L113 45Z',bottom='M85 73L109 92L122 66ZM49 72L70 87L69 73Z'
+  let band='',extras='',turn='',wing='',bodyAlpha=1,plain=false
+  switch(id){
+    case 0: // marbled hatchet
+      skin='#e9dcca';dark='#806455';accent='#efb973';x=30;y=43
+      shape='M13 36Q35 35 77 39Q111 42 143 48L143 58Q111 62 87 83Q55 111 27 78Q15 64 13 36Z'
+      top='M96 44L123 24L130 48Z';bottom='M70 89L98 84L128 61Z'
+      band=path('M28 64L67 87L35 48L89 74L67 44L99 59L124 47L144 59H119L94 82L47 101Z','#4a3236',0)+line('M14 49L143 54','#fff3d4',3)+line('M26 57L146 55','#392934',2)
+      wing=path('M46 53Q53 23 96 9L84 32L67 47Z',fin)+line('M49 50L86 18M50 50L73 33','#5a483d',1.2)
+      break
+    case 1: // killifish
+      skin='#ffe5a0';dark='#b08e51';accent='#eb7041';eye='#5ce3f2';turn='rotate(6 100 55)'
+      shape='M12 43Q50 33 92 43L144 46L145 63Q60 80 28 63Z';x=29;y=49
+      top='M93 44L126 29L139 49Z';bottom='M81 67L123 78L135 61Z'
+      tail='M138 48Q155 34 172 39L186 54L172 73Q153 72 138 62Z'
+      band=bars([42,72,104,134],'#252739',13,-6)
+      extras=line('M148 55L177 54','#fff3a8',4)+line('M150 48L169 44M150 62L169 67','#45405c',2)
+      break
+    case 2: // butterfly
+      skin='#b99b64';dark='#4b423a';accent='#d79952';eye='#e5b561';x=31;y=44
+      shape='M8 32L51 35Q99 38 145 47L143 62Q73 87 31 62L11 44Z'
+      tail='M137 49L171 35L185 48L181 72L137 61Z'
+      top='M100 43L127 27L139 49Z';bottom='M55 64L92 103L81 71L116 98L102 66Z'
+      band=scatter(65,'#2f2b26',2)+line('M20 49Q48 49 80 59T143 55','#483931',4)
+      wing=path('M39 57Q34 17 110 6L102 24L119 24L107 32L118 37Q75 57 39 57Z',fin)+line('M43 53Q67 21 101 12M45 54L103 29M47 55L115 37','#533f2a',2)+dot(88,25,5,ink)+dot(88,25,2,'#ffcb70')
+      extras=line('M51 65Q80 95 74 105M51 66Q58 92 46 98M54 63Q90 92 114 105',ink,2)
+      break
+    case 3: // zebra
+      skin='#f0e4ac';dark='#aa9e70';accent='#d6bd71';x=30;y=53;r=6
+      shape='M11 55Q47 33 100 44L146 50L145 62Q35 79 11 55Z'
+      top='M87 46Q99 27 129 29L116 49Z';bottom='M82 65L116 84L124 63Z'
+      band=[43,50,57,64,71].map((a,i)=>line('M24 '+a+'Q82 '+(a-4)+' 150 '+(44+6*i),'#203863',4)).join('')
+      extras=line('M141 52L173 41M142 60L172 72','#233f65',2)
+      break
+    case 4: // neon
+      skin='#86a1bb';dark='#34557e';accent='#69c4d1';eye='#7ff8ff';x=29;y=53
+      shape='M13 54Q34 32 85 39L145 53L145 63Q54 85 13 57Z'
+      top='M70 42L91 19L107 45Z';bottom='M91 71L112 83L132 67Z'
+      band=path('M78 54L152 55V76H61Z','#f3403f',0)+line('M17 52Q78 45 118 55','#083f76',11)+line('M14 51Q78 44 118 54','#33fffd',6)+line('M22 49Q77 43 116 52','#d6ffff',1.8)
+      break
+    case 5: // harlequin
+      skin='#ffb877';dark='#b04846';accent='#ec6445';x=38;y=54
+      shape='M15 57Q44 36 68 29Q92 34 116 44L144 53L144 63L69 86Q32 78 15 57Z'
+      top='M65 32L93 10L112 46Z'
+      band=path('M76 39L147 57L88 78Q90 60 76 39','#202236',0)+line('M52 48L73 39L127 51','#ffd489',3)
+      break
+    case 6: // panda cory
+      skin='#fff1ce';dark='#b7947d';accent='#d4b495';x=38;y=58;eye='#a3dee2'
+      shape='M12 73Q34 31 65 32L111 46L134 52L134 68L82 81L12 79Z'
+      tail='M126 52L171 33L163 59L173 83L129 68Z'
+      top='M50 37L62 10Q91 25 95 48Z';bottom='M49 77L85 96L84 74ZM105 72L134 80L126 64Z'
+      band=bars([35,111],'#303140',17,-14)+line('M53 48L65 63L55 79M65 44L77 62L68 83M78 44L90 62L81 81','#ab927c',1)
+      extras=path('M56 29L62 10Q85 20 89 37Z','#252436',0)+line('M18 74L4 83M19 77L13 89M22 78L24 91',ink,1.8)
+      break
+    case 7: // kuhli
+      skin='#f6ad56';dark='#c96c47';accent='#e8a554';x=26;y=66;r=5;plain=true
+      shape='M9 74Q18 44 49 48C81 50 96 90 120 54Q138 28 165 39L166 50C133 42 136 80 106 81C76 86 47 50 28 77Z'
+      top='M112 63Q120 31 136 28L135 52Z';bottom='M112 76L137 76L129 60Z'
+      tail='M157 42Q185 24 190 40L183 58L163 49Z'
+      band=bars([30,49,68,87,107,127,145,161],'#452632',10,-7)
+      extras=line('M14 74L5 81M17 74L13 85')
+      break
+    case 8: // hillstream, seen from above
+      skin='#ab9945';dark='#425e47';accent='#ccad47';x=38;y=39;r=5;plain=true
+      shape='M21 57Q23 18 74 20Q104 23 126 44L151 50V62L127 68Q99 94 67 91Q25 90 21 57Z'
+      tail='M143 50L179 34Q188 57 179 78L143 62Z'
+      top='M45 35Q37 2 84 7L92 18Q115 7 127 24L122 49Z'
+      bottom='M45 78Q37 110 84 105L92 94Q115 106 127 87L122 66Z'
+      band=Array.from({length:10},(_,i)=>line('M'+(34+i*12)+' 12q-17 9 0 15t0 15t0 15t0 15t0 15t0 15','#364234',5)).join('')+line('M34 56H147','#e8bb52',3)
+      extras=dot(38,73,5,ink)+dot(39,72,2,eye)+line('M49 49L67 26M49 63L67 86',ink,2)
+      break
+    case 9: // glass
+      skin='#c6f4f7';dark='#92aabd';accent='#86bbc9';x=44;y=43;r=5;bodyAlpha=.68
+      shape='M29 43Q39 30 69 37L150 51V63L77 69Q41 68 29 43Z'
+      top='M77 38L81 27L86 40Z';bottom='M62 59Q110 92 151 62L135 55Z'
+      band=Array.from({length:14},(_,i)=>line('M'+(59+6*i)+' 50l6 -12M'+(59+i*6)+' 50l9 19','#385363',1.7)).join('')+line('M41 48L152 55','#fff9da',3.2)
+      extras=line('M36 46Q14 42 4 16M37 47Q7 64 2 93',ink,2.5)+line('M36 45Q14 41 4 16M37 46Q7 63 2 93','#f5ffe6',1)
+      break
+    case 10: // puffer
+      skin='#dfd962';dark='#879245';accent='#e6c846';eye='#51d6c5';x=56;y=47;r=13
+      shape='M32 56C28 19 87 12 115 38L144 51V64L117 73Q95 96 62 88Q28 82 32 56Z'
+      tail='M139 51L170 38Q185 58 170 76L139 64Z';top='M92 34L112 17L122 45Z';bottom='M102 75L117 89L124 69Z'
+      band=dot(84,33,14,'#535c33',.74)+dot(111,50,11,'#394837')+dot(72,65,8,'#788240')+dot(135,58,5,ink)+scatter(26,'#5c6236',1.3)
+      extras=path('M36 57Q22 55 28 62L38 65Z','#ffc671')
+      break
+    case 11: // peacock gudgeon
+      skin='#75e1d7';dark='#4485a1';accent='#ffb644';eye='#f9915f';x=33;y=53
+      tail='M136 50L164 33Q193 48 174 77L137 63Z'
+      top='M47 41L58 20Q82 18 84 35Q98 14 130 29L132 51Z'
+      bottom='M75 76Q98 97 133 80L135 61Z'
+      band=Array.from({length:15},(_,i)=>line('M'+(51+i*5)+' '+(38+9*(i%4))+'l8 2','#d94752',4)).join('')+dot(132,57,10,'#ffca50')+dot(132,57,7,ink)
+      extras=line('M63 26L79 30M96 29L126 32M98 84L128 79M158 45Q175 56 164 68','#ba4854',3)
+      break
+    case 12: // tiger barb
+      skin='#ffba48';dark='#d66c33';accent='#ff5431';eye='#f55a2c'
+      shape='M13 56Q43 21 75 26Q100 27 139 51L140 62Q66 113 13 59Z'
+      top='M59 31L82 8L105 37Z'
+      band=bars([40,63,96,128],'#262932',13,-14)+path('M11 42L27 60L19 76H1Z','#fc482b',0)
+      extras=path('M67 27L82 14L99 38Z',ink,0)
+      break
+    case 13: // black skirt
+      skin='#d0cada';dark='#625c79';accent='#4a4364';eye='#cabfe9';x=39;y=47
+      shape='M17 47Q65 9 107 36L138 49L137 62L100 67Q40 96 17 47Z'
+      top='M68 28Q77 10 100 5L102 39Z'
+      bottom='M55 65Q69 108 95 104Q98 93 112 94L138 61Z'
+      band=bars([54,76],'#302a43',9,-5)+path('M89 15H168V93H79Z','#282538',0)
+      extras=line('M71 79L84 97M85 74L94 94M96 73L104 89M109 67L116 82','#aaa4bb')
+      break
+    case 14: // upside-down catfish
+      skin='#bda684';dark='#715142';accent='#957259';x=44;y=58;turn='translate(0 112) scale(1 -1)'
+      shape='M20 65Q42 37 73 34L130 50L143 64L125 70Q62 95 20 70Z'
+      top='M57 41L69 9L92 40L104 28L135 52Z';bottom='M58 72L83 97L95 74Z'
+      band=scatter(64,'#4f3931',3)+line('M22 69Q67 87 134 68','#43312e',14)
+      extras=line('M29 66Q3 66 3 43M28 67Q6 80 29 94M28 67L52 92M14 76L6 87',ink,2)
+      break
+    case 15: // snowball
+      skin='#324451';dark='#101c2b';accent='#62777a';x=34;y=57;eye='#9ec3ec'
+      shape='M12 72Q26 44 58 36Q101 43 144 54L145 65L117 67L73 79L11 77Z'
+      top='M48 42L62 7Q103 7 132 51Z';bottom='M40 70Q60 104 86 96L74 71ZM99 68L120 83L129 62Z'
+      band=scatter(33,'#fff1cb',3.1)
+      extras=dot(28,66,2.8,'#f3f4dc')+dot(35,44,2.6,'#f3f4dc')+[0,1,2,3].map(i=>dot(66+12*i,19+5*i,3,'#fff8d4')).join('')
+      break
+    case 16: // red-tail
+      skin='#3b4255';dark='#111727';accent='#dd4136';eye='#f2a664'
+      shape='M12 64Q49 24 90 39L146 54L146 62Q92 76 50 74L13 68Z'
+      top='M65 37L87 6L108 44Z';bottom='M65 68L84 95L91 69ZM112 67L128 79L129 61Z'
+      band=line('M26 57Q66 49 141 59','#1a2431',6)
+      extras=path(top,'#253146')+path(bottom,'#242938')+path(tail,'#eb3928')+line('M146 57L173 43M147 59L173 72','#ff9a5e',2)
+      break
+    case 17: // chain loach
+      skin='#ffdd85';dark='#ad8558';accent='#f4bb57';x=34;y=60
+      shape='M11 68Q23 46 58 42Q87 38 142 55V65Q82 77 12 74Z'
+      top='M74 43Q96 20 109 28L110 50Z';bottom='M51 69L65 83L75 71ZM99 66L122 79L126 63Z'
+      band=line('M20 63Q46 54 142 60M43 41L144 52','#302938',4)+bars([41,58,77,94,111,127],'#302938',6,-5)
+      extras=line('M19 72L8 82M20 73L18 84')
+      break
+    case 18: // discus
+      skin='#ff9164';dark='#c44d4c';accent='#46c8c3';x=59;y=49;r=8
+      shape='M35 57C39 38 55 11 90 12Q127 11 141 47L151 52V64L138 71C122 109 55 113 35 57Z'
+      top='M45 36Q77 -13 137 19L142 54Z';bottom='M52 76Q88 122 138 96L142 65Z'
+      tail='M142 51Q158 46 175 38Q186 52 174 81L142 64Z'
+      band=bars([56,76,96,116,135],'#aa4342',7,-7)+Array.from({length:5},(_,i)=>line('M54 '+(22+15*i)+'q10 -5 20 0t20 1t24 0t22 0','#66ddd1',1.8)).join('')
+      extras=line('M52 73Q65 98 60 106M55 75Q72 96 74 103',ink)
+      break
+    case 19: // ram
+      skin='#ffe7a6';dark='#cf895b';accent='#fa7658';eye='#df5342'
+      top='M34 49L42 26L48 32L51 12L59 25L65 14L73 23L81 16Q119 17 133 40L115 49Z'
+      bottom='M51 69L71 102L74 74ZM85 70Q102 92 132 88L122 61Z'
+      band=bars([41],'#2b2531',10,-14)+dot(81,53,10,'#352c2d')+scatter(23,'#6adfd0',2)
+      extras=line('M45 36L51 17L61 30',ink,4)+line('M135 51L179 32M136 63L179 80','#f24736',3)
+      break
+    case 20: // sparkling
+      skin='#caa867';dark='#746046';accent='#71c1bc';eye='#71e7fa'
+      shape='M13 47Q45 28 78 34L143 51L141 63Q89 85 61 81Q31 74 13 47Z'
+      tail='M135 51Q178 19 180 58Q179 91 135 64Z'
+      top='M79 35L102 16Q123 20 127 52Z';bottom='M55 72Q88 104 135 77L137 60Z'
+      band=line('M16 47Q53 57 142 58','#473043',4)+line('M57 45L126 51','#4c3631',4)+scatter(47,'#60f7df',2)
+      extras=line('M51 73Q86 114 122 92M52 73Q81 101 109 99',ink,1.6)
+      break
+    case 21: // pencilfish
+      skin='#f7cf77';dark='#a7775a';accent='#ecb961';eye='#efc94e';turn='rotate(24 100 55)';x=32;y=54;r=5
+      shape='M16 51Q77 40 142 52L150 63Q51 72 16 55Z'
+      top='M79 50L99 30L114 51Z';bottom='M89 63L105 76L108 63Z';tail='M138 53L164 45L160 57L182 77L142 63Z'
+      band=line('M12 55L147 57','#312530',7)+line('M21 49L134 51','#fff1bb',2)
+      extras=line('M140 57L174 72','#36232f',6)
+      break
+    case 22: // elephantnose
+      skin='#564959';dark='#271f36';accent='#99816a';eye='#f2d180';x=47;y=45;r=5
+      shape='M25 57Q38 16 97 33Q119 45 146 50L149 61Q119 62 95 74Q42 81 30 65Q22 98 4 94Q19 82 17 60Z'
+      top='M90 33L116 15L142 48Z';bottom='M80 73L113 87L141 61Z'
+      band=line('M103 26Q129 52 106 80M120 28Q144 56 124 73','#fff4de',4)
+      break
+    case 23: // celestial pearl
+      skin='#3f6787';dark='#182b52';accent='#f15d42';eye='#faaf62';x=38;y=55
+      shape='M17 54Q52 27 97 38L144 53L141 66Q52 92 17 59Z'
+      band=scatter(42,'#f8df94',2.1)
+      extras=line('M69 35L97 22L104 37M95 76L109 85L116 72M150 52L176 39M148 62L175 74',ink,3)
+      break
+    case 24: // pearl gourami
+      skin='#e3ce82';dark='#d66333';accent='#b48f58';eye='#f29954'
+      shape='M13 47Q44 17 105 35L143 52V64Q110 69 83 82Q32 84 13 47Z'
+      top='M58 35Q80 14 135 14L129 47Z';bottom='M49 72Q85 100 134 91L138 61Z'
+      tail='M134 51L176 29L173 56L185 80L132 64Z'
+      band=path('M17 49L88 76L37 90Z','#fa7640',0)+scatter(113,'#fff0c7',1.5)+line('M18 49L139 58','#402633',3)+dot(137,57,6,ink)
+      extras=line('M48 70Q76 119 162 91M48 70Q86 109 172 98',ink,2.3)+line('M48 70Q76 118 162 91','#ffc963',1.1)
+      break
+    case 25: // archer
+      skin='#d4dcc5';dark='#738e86';accent='#dec156';eye='#e3b650';x=41;y=41
+      shape='M8 31Q54 32 100 35L143 52L142 65Q57 101 8 37Z'
+      top='M70 33L77 21L87 28L97 18L105 24L116 16L135 48Z'
+      band=path('M31 20L52 23L45 58L28 61ZM64 21L87 18L83 41L74 61L59 54ZM91 25L114 26L103 54L92 61L85 50ZM119 38H140L131 67L118 63Z','#2e393e',0)+dot(66,67,5,ink)
+      extras=line('M9 32L30 48',ink,2)
+      break
+    case 26: // angel
+      skin='#d6e5dc';dark='#719795';accent='#b6c9b9';eye='#fe8549';x=49;y=52
+      shape='M29 55Q61 31 87 20L141 50L141 62L82 91Q46 76 29 55Z'
+      top='M52 45L77 16L117 2L105 19L131 48Z';bottom='M63 70Q95 110 121 109L108 96L124 71L139 60Z'
+      tail='M135 51L176 22L170 56L176 87L137 62Z'
+      band=bars([45,73,108,137],'#273140',13,-4)+line('M40 38L104 25','#eab653',5)
+      extras=line('M60 69Q65 97 48 107M63 69Q82 96 74 106',ink,2.3)+line('M63 40L82 19L102 10M83 85L112 104',ink,3)
+      break
+    case 27: // female betta
+      skin='#49bab0';dark='#35254f';accent='#ad365d';eye='#e4db92';x=34;y=46
+      shape='M16 40Q55 30 91 40L131 47L129 63Q50 94 16 45Z'
+      tail='M114 48Q145 8 172 23Q193 51 180 69Q165 99 115 64Z'
+      top='M67 40Q99 4 133 23L135 51Z';bottom='M52 70Q93 94 147 94L128 63L64 60Z'
+      band=scatter(74,'#4cf2cc',2.4)+line('M18 43Q41 27 55 42','#fffae3',4)
+      extras=[-26,-17,-9,0,9,18,25].map(a=>line('M130 55Q145 '+(55+a*.3)+' '+(176-Math.abs(a)*.6)+' '+(55+a),'#622349',1.5)).join('')+line('M47 64L76 97M56 65L82 90','#c12951',4)
+      break
+  }
+  const iris=dot(x,y,r+2,ink)+dot(x,y,r,eye)+dot(x-1,y,r*.7,'#11162a')+dot(x-r*.4,y-r*.35,r*.25,'#fffbea')
+  const gill=plain?'':line('M'+(x+r+7)+' '+(y-7)+'q6 13 -3 20',ink,1.3)
+  const glint=path('M3 52Q62 20 124 41L188 54V-10H0Z','#fff9d6',0)
+  const shade=path('M3 52Q82 73 165 53L180 100H2Z','#12243e',0)
+  const side=wing||(!plain?path('M'+(x+12)+' '+(y+8)+'q7 -5 23 3q-15 12 -23 2Z',fin,1.3):'')
+  return '<svg viewBox="0 0 196 112" role="img" aria-label="'+name+' · '+look+'" stroke-linecap="round" stroke-linejoin="round">'+
+    '<defs><linearGradient id="'+key+'-body" x2="0" y2="1"><stop stop-color="'+skin+'"/><stop offset=".7" stop-color="'+skin+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient>'+
+    '<linearGradient id="'+key+'-fin" x2="1" y2=".25"><stop stop-color="'+dark+'"/><stop offset="1" stop-color="'+accent+'"/></linearGradient>'+
+    '<clipPath id="'+key+'"><path d="'+shape+'"/></clipPath></defs><g transform="'+turn+'">'+
+    path(tail,fin,2.4)+path(top,fin,2)+path(bottom,fin,2)+
+    '<g opacity="'+bodyAlpha+'">'+path(shape,fill,2.6)+'<g clip-path="url(#'+key+')">'+band+
+    '<g opacity=".23">'+glint+shade+'</g></g>'+path(shape,'none',2.5)+'</g>'+side+gill+extras+iris+'</g></svg>'
+}
+
+const groupNames=['Ripple','Pebble','Reedbed','Faculty']
+const courses=['History','Science','Survival']
+const students=fish.slice(0,24)
+const faculty=fish.slice(24)
+const get=id=>document.getElementById(id)
+const groups=get('groups'),cards=get('cards'),profile=get('profile')
+let roster,group=0,student=3,draw=0,voice=0
+function deal(){
+  roster=[[],[],[],faculty]
+  for(let pool=0;pool<students.length;pool+=3){
+    const trio=students.slice(pool,pool+3)
+    // Fixed opening spread, then independent random draws without replacement.
+    if(draw>0){
+      for(let i=2;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1))
+        const pick=trio[j]
+        trio[j]=trio[i]
+        trio[i]=pick
+      }
+    }
+    trio.forEach((f,i)=>roster[i].push(f))
+  }
+  group=roster.findIndex(members=>members.includes(fish[student]))
+  get('draw').textContent=draw?'Draw '+String(draw).padStart(2,'0'):'Sample draw'
+  draw++
+  if(group===3 && draw>1){group=0;student=fish.indexOf(roster[0][0])}
+  showClass()
+}
+function showClass(){
+  groups.replaceChildren()
+  for(const [i,label] of groupNames.entries()){
+    const b=document.createElement('button')
+    b.textContent=label
+    b.setAttribute('aria-pressed',String(i===group))
+    b.onclick=()=>{
+      group=i
+      student=fish.indexOf(roster[i][0])
+      showClass()
+      groups.children[i].focus({preventScroll:true})
+    }
+    groups.append(b)
+  }
+  cards.replaceChildren()
+  for(const f of roster[group]){
+    const b=document.createElement('button')
+    b.className='select'
+    b.setAttribute('aria-label',f[1]+' · '+f[2])
+    b.innerHTML=portrait(f,'tile')+'<span><b class="name">'+f[1]+'</b><span class="caption">'+f[2]+'</span></span>'
+    b.onclick=()=>{
+      student=fish.indexOf(f)
+      showFish()
+      if(matchMedia('(max-width:820px)').matches)profile.scrollIntoView({block:'nearest'})
+    }
+    cards.append(b)
+  }
+  get('classTitle').textContent=group===3?'Staff stations':groupNames[group]+' · Day one'
+  get('periods').innerHTML=courses.map((c,i)=>'<div><b>'+(group===3?c:courses[(group+i)%3])+'</b><small>'+
+    (group===3?['Far left','Middle','Far right'][i]:['07:30–09:00','11:15–12:45','16:00–17:30'][i])+'</small></div>').join('')
+  get('breaks').textContent=group===3?'Stillwater’s office sits between History and Science. The teachers meet for lunch.':
+    'Recess at 09:00 and 17:30 · Lunch from 12:45 to 14:45 · Lessons rotate daily.'
+  showFish()
+}
+function showFish(){
+  const f=fish[student]
+  const [id,name,species,latin,size,zone,look,role,trait,lesson,play,goal,loss,first,second,url]=f
+  Array.from(cards.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(roster[group][i]===f)))
+  voice=0
+  profile.innerHTML='<div class="art">'+portrait(f,'large')+
+    '<span class="kicker">'+(group===3?'Adult':'Juvenile')+' · '+groupNames[group]+'</span>'+
+    '<button id="quote" title="Another line" aria-label="Show another line"><blockquote>“'+first+'”</blockquote>'+
+    '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-2-5L17 7M17 2V7H12"/></svg></button></div>'+
+    '<div class="bio"><div class="title"><h2>'+name+'</h2><span class="badge">'+zone+' · '+size+' cm</span></div>'+
+    '<div class="sub"><a rel="noreferrer" target="_blank" href="'+url+'">'+species+' ↗</a> · <i>'+latin+'</i></div>'+
+    '<div class="role">'+role+'</div><p>'+lesson+' '+play+'</p>'+
+    '<dl><dt>'+trait+' · Daily goal</dt><dd>'+goal+'</dd><dd><b>Setback</b> · '+loss+'</dd></dl></div>'
+  get('quote').onclick=()=>{
+    voice=1-voice
+    profile.querySelector('blockquote').textContent='“'+(voice?second:first)+'”'
+  }
+}
+function overview(open){
+  get('overview').hidden=!open
+  document.querySelector('.book').hidden=open
+  get('shuffle').hidden=get('draw').hidden=open
+  get('all').setAttribute('aria-expanded',String(open))
+  get('all').querySelector('span').textContent=open?'Back to classes':'All 28 fish'
+  if(!open || get('portraits').childElementCount)return
+  for(const [index,f] of fish.entries()){
+    const button=document.createElement('button')
+    button.innerHTML=portrait(f,'year')+'<span><b class="name">'+f[1]+'</b><span class="caption">'+f[2]+'</span><span class="job">'+f[7].replace(/^The /,'').replace(/^.* · /,'')+'</span></span>'
+    button.onclick=()=>{
+      student=index
+      group=roster.findIndex(members=>members.includes(f))
+      overview(false)
+      showClass()
+      profile.tabIndex=-1
+      profile.focus({preventScroll:true})
+      profile.scrollIntoView({block:'nearest'})
+    }
+    get('portraits').append(button)
+  }
+}
+get('all').onclick=()=>overview(get('overview').hidden)
+get('shuffle').onclick=deal
+deal()
+</script>
+</body>
+</html>

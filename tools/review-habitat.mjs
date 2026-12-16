@@ -1,16 +1,17 @@
 // Run with node --experimental-strip-types tools/review-habitat.mjs [days] [ticks/second] [seeds ...]
 // The real residents and collision geometry, with no user input, GPU or database.
-import { crabPaths, layout, make, sight, water } from '../tests/residents.mjs'
+import { banks, crabPaths, layout, make, sight, water } from '../tests/residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
 import { HabitatClock } from '../src/world/clock.ts'
 import { Chameleon } from '../src/world/chameleon.ts'
 import { LandMap } from '../src/world/land.ts'
 import { survey } from '../src/world/scramble.ts'
 import { ShellGame } from '../src/world/shellGame.ts'
-import { Lagoon, sidelines } from '../src/world/shrimp.ts'
+import { Lagoon, pipe, sidelines } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Journal } from '../src/world/journal.ts'
+import { FishSchool, schoolWater } from '../src/world/fish.ts'
 import { Drain } from '../src/world/drain.ts'
 import { AmbientDirector } from '../src/world/ambient.ts'
 import { viewpoint } from '../src/world/view.ts'
@@ -55,6 +56,7 @@ function run(seed){
   const {flies,gus,o,stones}=make(seed)
   const g=new Chameleon(land,flies,gus,o,randomSource(seed+777))
   const game=new ShellGame(crabPaths,sight,()=>{},randomSource(seed))
+  const school=new FishSchool(schoolWater(layout,banks,pipe),undefined,seed,flies.flies)
   const lagoon=new Lagoon(water,sight,game,o,randomSource(seed+235))
   const air=new AirCrew(game,sight,flies,randomSource(seed+112))
   const fashion=new Fashion(lagoon,g,sight,1,randomSource(seed+653))
@@ -77,7 +79,7 @@ function run(seed){
     format:1,settings:{motion:true,paused:false,bubbles:true,waterfall:100,wildlife:100,quietTalk:false},
     camera:{mode:'habitat',x:0,y:6,turn:0,zoom:1,tour:0},stones:stones.snapshot(),clock:clock.snapshot(),
     gus:gus.snapshot(),gandalf:g.snapshot(),octa:o.snapshot(),crabs:game.snapshot(),shrimp:lagoon.snapshot(),
-    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),
+    dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),fish:school.snapshot(),
   })
   let last=records(),sinceCapture=0,captures=0
   for(let cycle=1;cycle<=days;cycle++){
@@ -91,6 +93,7 @@ function run(seed){
       clock.update(dt)
       const {day,hour,isNight}=clock
       book.newDay(day)
+      school.update(dt,isNight,hour)
       drain.update(dt,day,hour)
       const beforeV=vlad.captures,beforeC=carmilla.captures,pranks=o.pokes,alibi=p.alibi
       const bluff=p.bluff,hat=g.hat,contract=o.accomplice?.deal,phase=contract?.state

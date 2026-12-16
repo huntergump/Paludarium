@@ -51,6 +51,7 @@ export default defineConfig({
           groups: [
             { name: 'save-validation', test: /[\\/]node_modules[\\/]zod[\\/]|[\\/]src[\\/]save\.ts$/ },
             { name: 'habitat-layout', test: /[\\/]world[\\/](habitat|canopy|trails|terrain|mesh|space|patches|drainData|crabSites|fashionData)\.ts$/ },
+            { name: 'swimmers', test: /[\\/]src[\\/](fishView|world[\\/](fish|fishPaint|fishData|fishModel|navigation|swim|crabModel|trapModel))\.ts$/ },
             { name: 'soundscape', test: /[\\/]src[\\/](sound|world[\\/]acoustics)\.ts$/ },
             { name: 'three-core', test: /three\.core\.js$/ },
             { name: 'three-renderer', test: /three\.module\.js$/ },

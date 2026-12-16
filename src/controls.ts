@@ -3,10 +3,10 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='family'|'habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'dragonfly'|'pumpkin'|'cricket'|'fly'|'hermit'|'snail'
+export type CameraMode='fish'|'family'|'habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'dragonfly'|'pumpkin'|'cricket'|'fly'|'hermit'|'snail'
 
 const bios={
-  family:'',
+  fish:'',family:'',
   gus:'A grumpy bullfrog who guards his peace and counts every fly. Just don’t call it a competition.',
   gandalf:'A shy old chameleon trying to out-eat Gus without being spotted. A blush can spoil his best streak.',
   octa:'A mischievous algae octopus. She cracks jars and hides stray shells in the sand. She’ll spare a shrimp for one good prank on Gus.',
@@ -81,6 +81,7 @@ export function controls(clock:HabitatClock) {
     shrimp:0,dragonfly:0,fly:0,nextShrimp:()=>{},nextDragonfly:()=>{},
     hermit:0,snail:0,nextWalker:(_kind:'hermit'|'snail')=>{},
     cricket:0,nextCricket:()=>{},
+    fish:0,nextFish:(_index?:number)=>{},
     family:0,nextFamily:(_index?:number)=>{},broadcast:false,
     get onWatch(){return camera==='pumpkin' || camera==='cricket'},
     get onFoot(){return camera==='hermit' || camera==='snail'},
@@ -162,7 +163,10 @@ export function controls(clock:HabitatClock) {
     if(!inspection.hidden){
       inspection.scrollTop=0
       get('#bio').textContent=bios[camera as keyof typeof bios]
-      get('.vitals').hidden=crab || fly
+      get('.vitals').hidden=crab || fly || camera==='fish'
+      get('.resident-tools').hidden=camera==='fish'
+      get('#fish-card').hidden=camera!=='fish'
+      get('#fish-icon').toggleAttribute('hidden',camera!=='fish')
       get('#personality').hidden=camera==='snail' || camera==='pumpkin'
       get('#pumpkin-icon').toggleAttribute('hidden',camera!=='pumpkin')
       get('#cricket-icon').toggleAttribute('hidden',camera!=='cricket')
@@ -195,6 +199,7 @@ export function controls(clock:HabitatClock) {
   }
   all('view').forEach(button=>button.onclick=()=>{
     const view=button.dataset.view as CameraMode
+    if(view==='fish'){state.nextFish();return}
     if(view==='family'){state.nextFamily();return}
     if(view==='cricket'){state.nextCricket();return}
     if(view==='dragonfly'){state.nextDragonfly();return}
@@ -318,6 +323,7 @@ export function controls(clock:HabitatClock) {
   document.addEventListener('focusin',wake)
   document.addEventListener('keydown', e=>{
     if(guide.open || get('#station').hasAttribute('open'))return
+    if(e.key==='Escape' && e.target===get('#fish-select')){state.dismiss();return}
     if(e.target instanceof Element && e.target!==document.body){
       if(!e.target.closest('main') || e.target.closest('#user-button, input[type=text], select, textarea, [contenteditable]'))return
     }
@@ -342,6 +348,7 @@ export function controls(clock:HabitatClock) {
     if (e.key==='6')state.nextShrimp()
     if (e.key==='9')state.nextDragonfly()
     if (e.key==='0')select('pumpkin')
+    if (e.key.toLowerCase()==='i')state.nextFish()
     if (e.key.toLowerCase()==='c')state.nextCricket()
     if (e.key.toLowerCase()==='t')state.nextFamily()
     if (e.key.toLowerCase()==='s')state.nextFamily(4)

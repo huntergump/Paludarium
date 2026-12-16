@@ -1,4 +1,5 @@
 import * as z from 'zod/mini'
+import { fishTypes } from './world/fishData.ts'
 import { beats, parts, trees } from './world/drainData.ts'
 import { trailIds } from './world/trails.ts'
 import { landEdges, cricketCount, cricketName, patches } from './world/patches.ts'
@@ -254,6 +255,8 @@ export const snapshot=z.strictObject({
   drain:z.optional(drain),
   fashion:z.optional(fashion),
   journal:z.optional(journal),
+  fish:z.optional(z.array(z.tuple([area,range(-12,0),range(-16,8),range(-Math.PI,Math.PI),range(-1.2,1.2)]))
+    .check(z.length(fishTypes.length))),
   gandalf:z.optional(z.strictObject({
     trail:z.optional(climb),perch:range(0,37),left:z.boolean(),hunger:range(0,100),embarrassment:range(0,100),
     unseen:range(0,1e9),best:range(0,1e9),leaf:range(0,20),

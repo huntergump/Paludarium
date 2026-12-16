@@ -528,6 +528,18 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
 #watch-hq:hover, #watch-hq[aria-pressed=true] { background: #ffffff21 }
 #switch-crab { background: #fdfbed; color: #132a1f }
 #switch-crab:hover { background: #ffdfa4 }
+[data-view=fish], #inspection #fish-icon { color: #a1eddb }
+#fish-label { display: block; font-size: 12px; color: #a1eddb; margin: 10px 0 }
+#fish-card > div { display: flex; gap: 6px }
+#fish-card button, #fish-select {
+  min-width: 0; border-radius: 18px; height: 34px; background: #ffffff13; color: inherit;
+  border: 1px solid #ffffff26; font: inherit; font-size: 12px; cursor: pointer;
+}
+#fish-card button { flex: none; width: 34px; display: grid; place-items: center }
+#fish-card button:hover, #fish-select:hover { background: #ffffff26 }
+#fish-card button svg { width: 16px }
+#fish-select { flex: 1; padding-inline: 10px; color-scheme: dark }
+#fish-select :is(optgroup,option) { background: #102a24 }
 #bio { color: #d1e0d8; font-size: 12px; line-height: 1.47; margin: 12px 0 0 }
 #favourite, #outfit, .opinion, #swatches, #crown, #fashion-nav {
   display:flex; align-items:center; gap:7px; font-size:12px

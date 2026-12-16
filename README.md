@@ -10,6 +10,14 @@ An explorable tropical lagoon built with Three.js. The waterfall cove sits betwe
 
 [Grandpa Gus](docs/gus.jpg) · [Gus afloat](docs/gus-floating.jpg) · [Day](docs/day.jpg) · [Night](docs/night.jpg) · [Ultrawide](docs/wide.jpg) · [Aquarium](docs/aquarium.jpg) · [Rain](docs/rain.jpg) · [Swim lab](docs/paths.jpg) · [Fly close-up at 76× for inspection](docs/fly-closeup.jpg)
 
+## The school of fish
+
+Press **I** or choose **Fish** in the camera panel to follow any of the 24 juveniles, three teachers or Principal Stillwater. Right-click a fish to follow at the current zoom. The magnifier frames that individual. Tap a swimmer to startle it.
+
+Look for Slink threading through low cover, Topsy turning belly up, Ticker shadowing the flies and Capers reversing on quick fin strokes. Students settle after dusk. The teachers patrol until 21:00 and Stillwater until 22:00 on the habitat clock. Positions and headings carry over between visits.
+
+The [school design](docs/fish-school.md) and [illustrated class book](docs/fish-school.html) preview the next phase, including class draws, dialogue and daily goals.
+
 ## Run
 
 Use Node.js 24, npm and a WebGL 2 browser. Install with `npm ci`, then start with `npm run dev` and open the local URL. Habitat assets are local. Sign-in loads Clerk's JavaScript and UI from the configured instance.

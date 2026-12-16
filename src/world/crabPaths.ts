@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
-import { bed, randomSource, type Limb, type XYZ } from './habitat.ts'
+import { bed, randomSource, type Limb, type Stone, type XYZ } from './habitat.ts'
 import { BARK, MeshData, ROCK, V, sweep } from './mesh.ts'
 import { blade, frond, vine } from './plants.ts'
 import { boulder } from './terrain.ts'
@@ -199,12 +199,14 @@ export class CrabPaths {
 // Narrow ledges, knotted limbs and exit roots. The centre strip of every
 // upper face stays flush with the path while the mossy edges break up.
 export function crabTerrain(paths:CrabPaths){
-  const rng=randomSource(927),roots:Limb[]=[],sections=[]
+  const rng=randomSource(927),roots:Limb[]=[],rocks:Stone[]=[],sections=[]
   const leaves=new MeshData(),sprout=randomSource(879)
   let g=new MeshData()
   const rock=(p:Vector3,w:number,h:number,d:number)=>{
     const start=g.info.length
-    boulder(g,{center:p,radii:V(w,h,d),seed:Math.floor(rng()*1e6),moss:.96})
+    const slate={center:p,radii:V(w,h,d),seed:Math.floor(rng()*1e6),moss:.96}
+    rocks.push(slate)
+    boulder(g,slate)
     // Even the smallest pieces here are mossy slate, not pale gravel.
     for(let i=start;i<g.info.length;i+=4)g.info[i]=ROCK
   }
@@ -299,5 +301,5 @@ export function crabTerrain(paths:CrabPaths){
     sections.push(g.build())
     g=new MeshData()
   }
-  return {sections,roots,leaves:leaves.build()}
+  return {sections,roots,rocks,leaves:leaves.build()}
 }

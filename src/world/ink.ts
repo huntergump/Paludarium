@@ -101,7 +101,9 @@ export function painted(uniforms:Uniforms) {
           float ahead=(1.-t)*length(line);
           // Small shells sit down among the pebbles. Leave the sand in
           // place and allow a closer cut through the nearby slate and bark.
-          float clearance=climber.w>2.5?(leaf?-.16:kind>4.5?-.06:kind>.5?.26:.72):
+          // Swimmers can pass directly behind a rock face. Keep the
+          // scenery behind the fish and fade only what blocks this view.
+          float clearance=climber.w>3.5?(leaf?-.12:.065):climber.w>2.5?(leaf?-.16:kind>4.5?-.06:kind>.5?.26:.72):
             climber.w>1.5?(leaf?-.16:rock?1.3:kind>4.5?.08:.72):leaf?.12:(rock?1.65:.87);
           if(ahead>clearance)discard;
         }
@@ -278,7 +280,7 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     pixel.set(stroke/w,stroke/h)
   }
   const original=new Vector4()
-  function print(scene:Scene,following=false,crab?:Vector3,grounded=false){
+  function print(scene:Scene,following=false,crab?:Vector3,grounded=false,fishRadius?:number){
     focus.w=0
     target.scissorTest=false
     target.viewport.set(0,0,target.width,target.height)
@@ -296,7 +298,7 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     original.copy(c)
     if(crab)c.set(crab.x,crab.y,crab.z,0)
     projected.set(c.x,c.y,c.z).applyMatrix4(camera.matrixWorldInverse)
-    const depth=-projected.z,radius=grounded?.52:crab?.37:1
+    const depth=-projected.z,radius=fishRadius??(grounded?.52:crab?.37:1)
     if(depth<=camera.near+radius){c.copy(original);return}
     const scale=.5*h*camera.projectionMatrix.elements[5]/depth*radius
     projected.applyMatrix4(camera.projectionMatrix)
@@ -316,7 +318,7 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     cropCamera(camera,crop,target.viewport,w,h)
     land.clip(projection.multiplyMatrices(crop.projectionMatrix,crop.matrixWorldInverse))
     target.scissorTest=true
-    c.w=grounded?3:crab?2:1
+    c.w=fishRadius?4:grounded?3:crab?2:1
     renderer.setRenderTarget(target)
     renderer.render(scene,crop)
     c.copy(original)
