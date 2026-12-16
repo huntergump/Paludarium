@@ -18,12 +18,12 @@ The 24 high school students are drawn into three classes of eight. Their in-game
 
 - At the far left, Ms. Marigold teaches History [inside a wrecked plane](docs/history-plane.jpg). Watch for a student acting out an event in the aisle.
 - Left of centre, Mr. Standish sends a lab assistant through the shattered screen of the [old computer](docs/science-class.jpg). Classmates can argue over the result.
-- On the right, Coach Pike’s students practise finding cover through the crooked door of a [rusted cage](docs/survival-cage.jpg).
-- Principal Stillwater holds office hours in a [glass jar](docs/office.jpg) on the rock beside Science. Every one to three habitat days, when both are free, Octa may confuse it with lunch. Stillwater sets her straight.
+- On the right, Coach Pike’s students practise finding cover through the torn net of an [old lobster trap](docs/lobster-trap.jpg).
+- Principal Stillwater holds office hours in a [glass jar](docs/office.jpg) on a mossy rock below and to the right of Ditto’s radio. Every one to three habitat days, when both are free, Octa may confuse it with lunch. Stillwater sets her straight.
 
 At 09:00 and 17:30 look for students playing across classes. At 12:45 follow someone to lunch as they chase down a flake of algae. Try Ticker for fly scores from Gus, Velour for hermit shell reviews or Docket for a lead from Riff. Their encounters appear in both residents’ event histories.
 
-Your save keeps the class draw, meters, lesson progress, positions and headings. Open the [school notes](docs/fish-school.md) for the bell schedule and route checks, or browse the [illustrated class book](docs/fish-school.html) for character ideas.
+Your save keeps the class draw, meters, lesson progress, positions and headings. See [how often each personality appears in Ambient](docs/fish-performance-review.md). Open the [school notes](docs/fish-school.md) for the bell schedule and route checks, or browse the [illustrated class book](docs/fish-school.html) for character ideas.
 
 ## Run
 

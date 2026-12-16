@@ -28,7 +28,7 @@ const register = [
   ['Ms. Marigold','Pearl gourami',10.8,'Far left','History · the incurable optimist','lecture',0.72,1.92,0.095,-48,'Keeps a gentle orbit inside the old plane. Greets passers-by with a dip of the head.'],
   ['Mr. Standish','Clouded archerfish',12,'West lab','Science · the permanent substitute','aim',0.83,2.12,0.117,-20,'Leaves the lab for a careful upward sighting, then coasts back to the equipment.'],
   ['Coach Pike','Freshwater angelfish',10.2,'Far right','Survival · the exhausted drill coach','drill',0.82,2.25,0.093,46,'Inspects the eastern grounds in precise passes punctuated by sharp about-turns.'],
-  ['Principal Stillwater','Female betta',6,'Office and patrol','The feared, quietly fair principal','inspect',1.44,2.87,0.125,-24.72,'Glides past the office, stops for a long look, then doubles back when least expected.'],
+  ['Principal Stillwater','Female betta',6,'Office and patrol','The feared, quietly fair principal','inspect',1.44,2.87,0.125,22.38,'Glides past the office, stops for a long look, then doubles back when least expected.'],
 ] as const
 
 export const fishTypes=register.map(([name,species,cm,zone,role,style,pace,frequency,bend,home,habit],index)=>({

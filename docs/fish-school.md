@@ -144,10 +144,10 @@ Teacher and office positions in the current Three.js world use **(x, y, z)** wit
 
 | Station | Position | Landmark and lesson |
 | --- | --- | --- |
-| History · west | (−51.12, −3.08, 3.61) | The whole class fits [inside the fuselage](history-plane.jpg). Ms. Marigold quizzes them on the log, then calls someone into the aisle to act it out. [Octa sometimes sleeps here](flight-nap.jpg). |
+| History · west | (−51.07, −3.07, 3.54) | The whole class fits [inside the fuselage](history-plane.jpg). Ms. Marigold quizzes them on the log, then calls someone into the aisle to act it out. [Octa sometimes sleeps here](flight-nap.jpg). |
 | Science · left of centre | (−21.81, −2.54, 3.71) | The lab assistant swims through the [broken computer screen](science-class.jpg). Another pupil can make a competing prediction. Mr. Standish settles the debate with an experiment. |
-| Survival · east | (44.53, −2.54, 3.71) | Coach Pike sends a student through the [rusted cage door](survival-cage.jpg). The drill counts when they make it back to their seat. |
-| Office · by Science | (−24.72, −3.52, 2.32) | Stillwater enters her [glass jar](office.jpg) through the open top. Students meet her by the glass. Octa occasionally mistakes it for lunch, gets a reprimand and retreats. Her next visit is due in one to three habitat days, when both are available. |
+| Survival · east | (44.53, −2.54, 3.71) | Coach Pike sends a student through the [torn net of a lobster trap](lobster-trap.jpg). The drill counts when they make it back to their seat. |
+| Office · below the radio | (22.38, −3.86, −0.42) | Stillwater enters her [glass jar](office.jpg) through the open top. Students meet her by the glass. Octa occasionally mistakes it for lunch, gets a reprimand and retreats. Her next visit is due in one to three habitat days, when both are available. |
 
 **A 45-second lesson** starts with 5 seconds of roll call, 7 to set the problem, 18 for one or two students to act, 10 for a result and 5 to regroup. A missed roll pauses the task. Keep the bell fixed. If time runs short the teacher drops the optional second turn. A returning visitor never has to replay the start of a lesson.
 
@@ -246,14 +246,14 @@ The [route check](../tools/check-school-routes.mjs) uses the current underwater 
 
 | Empty-water probe | Routes checked | Longest in world units |
 | --- | ---: | ---: |
-| Every seat to every seat in each other room, both ways | 384 | 101.30 |
-| Seats to office and back | 48 | 78.01 |
-| Each seat to the aisle, screen or cage and back | 48 | 6.56 |
-| Adult routes between the four centres | 12 | 98.98 |
-| All teachers to lunch and back | 6 | 51.32 |
-| Seats and staff stations to the warm drain | 28 | 108.87 |
+| Every seat to every seat in each other room, both ways | 384 | 101.16 |
+| Seats to the visitor spot outside the jar and back | 48 | 73.58 |
+| Each seat to the aisle, screen or trap and back | 48 | 7.84 |
+| Adult routes between the four centres | 12 | 98.70 |
+| All teachers to lunch and back | 6 | 51.07 |
+| Seats and staff stations to the warm drain | 28 | 109.00 |
 
-All 526 routes cleared the terrain with 0.53 units of clearance for students and 0.70 for adults. At 3.46 units per second the longest seat change takes about 29.3 seconds before turns and braking. Passing periods last at least 37.5 seconds. The [simulation tests](../tests/academy.test.mjs) also check arrival times, jumps, lesson progress, save integrity and continuous motion.
+All 526 routes cleared the terrain with 0.53 units of clearance for students, 0.70 for teachers and 0.35 for Stillwater. At 3.46 units per second the longest seat change takes about 29.2 seconds before turns and braking. Passing periods last at least 37.5 seconds. The [simulation tests](../tests/academy.test.mjs) also check arrival times, jumps, lesson progress, save integrity and continuous motion.
 
 ### Further checks
 

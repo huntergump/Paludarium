@@ -98,7 +98,7 @@ export function story(fact:EventFact,seed:number):Report{
         extra:a+' asks '+b+' for extra homework. Voluntarily.',
         rumour:a+' and '+b+' share an implausible theory about the principal.',
         forecast:a+' predicts the next bell. '+b+' suspects a clock.',
-        survey:a+' inspects the '+(extra===24?'old plane':extra===25?'broken monitor':'cage')+' during break.',
+        survey:a+' inspects the '+(extra===24?'old plane':extra===25?'broken monitor':'lobster trap')+' during break.',
         recital:a+' puts on a show. '+b+' gets a front-row seat.',
         replay:a+' re-enacts a piece of history aboard the old plane.',
         relay:a+' hand-delivers the latest school news to '+b+'.',

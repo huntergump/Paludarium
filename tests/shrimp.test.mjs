@@ -280,14 +280,19 @@ test('a shrimp stalks a moving Gus, lands its own deciding poke, and waits for t
   gus.restore({...gus.snapshot(),site:'pool',spot:[-1,5,.3],crankiness:68,quiet:20},0)
   gus.nextMeal=Infinity
   catchFirst(world)
-  let previous=0,burial
+  let previous=0,burial,lastHit
   for(let i=0;i<20*(habitatDay+15);i++){
+    // Keep the contract test about tracking a real dive and resurfacing.
+    // A voluntary trip onto land can outlast the shrimp's chance to poke again.
+    gus.nextMove=Infinity
     const crankiness=gus.crankiness
     g.update(.05)
     l.update(.05)
     if(s.deal && s.deal.pokes!==previous){
       assert.equal(gus.crankiness,Math.min(crankiness+25,100))
       assert.ok(s.jab && s.position.distanceTo(gus.position)<.65)
+      if(lastHit)assert.ok(gus.position.distanceTo(lastHit)>2)
+      lastHit=gus.position.clone()
       assert.equal(s.deal.pokes,++previous)
     }
     if(s.deal?.state==='retreat' && !burial){

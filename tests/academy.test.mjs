@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Texture, Vector3 } from 'three'
-import { cabin, cage, monitor, office, hatch, screen, pen, bunk, boarding } from '../src/world/campus.ts'
+import { cabin, trap, monitor, office, hatch, screen, pen, bunk, boarding } from '../src/world/campus.ts'
 import { arch } from '../src/world/drain.ts'
 import { Outfall } from '../src/world/outfall.ts'
 import { banks, crabPaths, layout, make, sight } from './residents.mjs'
@@ -149,10 +149,11 @@ test('a live lab and the fish positions survive saving during a jump',()=>{
 
 test('the booths have real walls, navigable entrances and live lessons inside',()=>{
   const {academy:a,book}=setup()
-  for(const [p,offset] of [[cabin,[0,2,0]],[monitor,[0,-1,0]],[cage,[1.93,0,0]],[office,[1,0,0]]]){
+  for(const [p,offset] of [[cabin,[0,2,0]],[monitor,[0,-1,0]],[trap,[2.15,0,0]],[office,[.5,0,0]]]){
     assert.ok(water.obstacle(p.clone().add(new Vector3(...offset)),.3))
   }
-  assert.ok(water.clear(hatch,office,.7))
+  assert.ok(water.clear(hatch,office,a.fish[27].radius))
+  assert.ok(!water.clear(hatch,office,a.fish[25].radius))
   assert.ok(!water.clear(office,office.clone().add(new Vector3(0,0,2)),.32))
   assert.ok(!sight.blocked(office,office.clone().add(new Vector3(0,0,2))))
   assert.ok(sight.blocked(screen,screen.clone().add(new Vector3(0,0,-2))))

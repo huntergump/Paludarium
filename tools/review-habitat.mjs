@@ -1,5 +1,6 @@
 // Run with node --experimental-strip-types tools/review-habitat.mjs [days] [ticks/second] [seeds ...]
 // The real residents and collision geometry, with no user input, GPU or database.
+import { schoolReview } from './school-review.mjs'
 import { banks, crabPaths, layout, make, sight } from '../tests/residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
 import { HabitatClock } from '../src/world/clock.ts'
@@ -31,10 +32,10 @@ const dt=1/hz
 
 // Project the same events through both the free tour and the live director.
 // Only test framing here. A resident in frame may still be behind a leaf.
-function ambientReview(g,fashion,drain){
+function ambientReview(g,fashion,drain,academy){
   const field={toggleAttribute(){}}
   globalThis.document={querySelector:()=>field}
-  const views=[undefined,new AmbientDirector(g,fashion,drain)].map(director=>{
+  const views=[undefined,new AmbientDirector(g,fashion,drain,academy)].map(director=>{
     const ui={camera:'ambient',revision:1,crab:-1,paused:false}
     const view=viewpoint({addEventListener(){}},ui,()=>{}, {},()=>{},director)
     view.resize(1440,900)
@@ -43,6 +44,7 @@ function ambientReview(g,fashion,drain){
   delete globalThis.document
   let shots={}
   return {
+    directed:views[1],
     step(){for(const view of views)view.update(dt)},
     event(kind,p){
       const hit=shots[kind]??={tour:0,directed:0,total:0}
@@ -77,7 +79,7 @@ function run(seed){
   drain.school=school
   book.connect(drain,clock)
   const academy=new Academy(school,book,sight,fashion.seed,undefined,fashion)
-  const review=ambientReview(g,fashion,drain)
+  const review=ambientReview(g,fashion,drain,academy)
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
   const records=()=>[gus.meals,g.meals,o.meals,o.pokes,...game.pair.map(c=>c.captures),...game.pair.map(c=>c.tags),
@@ -92,7 +94,9 @@ function run(seed){
   for(let cycle=1;cycle<=days;cycle++){
     const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
     const eventCounts={},classroom={}
-    book.onEvent=([,,[kind,id,action]])=>{
+    const sample=schoolReview(academy,review.directed,sight,hz)
+    book.onEvent=([,,[kind,id,action,other]])=>{
+      sample.log(kind,id,action,other)
       eventCounts[kind]=(eventCounts[kind]??0)+1
       if(kind==='school'||kind==='classmate'){
         const key=kind==='school'?action:school.fish[id].type.name
@@ -106,7 +110,9 @@ function run(seed){
       clock.update(dt)
       const {day,hour,isNight}=clock
       book.newDay(day)
+      const tick=performance.now()
       academy.update(dt,day,hour)
+      const cost=performance.now()-tick
       drain.update(dt,day,hour)
       const beforeV=vlad.captures,beforeC=carmilla.captures,pranks=o.pokes,alibi=p.alibi
       const bluff=p.bluff,hat=g.hat,contract=o.accomplice?.deal,phase=contract?.state
@@ -120,6 +126,7 @@ function run(seed){
       garden.update(dt,day,hour)
       fashion.update(dt,day)
       review.step()
+      sample.update(cost)
       stones.update(dt)
       flies.update(dt,clock.rain,isNight)
       g.newDay(day)
@@ -192,7 +199,7 @@ function run(seed){
     // Cycles start at dawn. Keep the journal's midnight result separate.
     const lastScore=book.last && [book.last.gus,book.last.gandalf]
     console.log(JSON.stringify({seed,cycle,hz,frog,climber,frogAttempts,climberAttempts,lastScore,
-      octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),
+      octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),school:sample.result(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
       events:book.history.length,eventCounts,classroom,meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,

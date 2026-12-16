@@ -369,7 +369,7 @@ async function start() {
     if (p.y<0 && ui.bubbles) spray.emit(p)
     const delay = p.y<0 && ui.bubbles ? -p.y*.39 : 0
     rings[ripple++ % 5].set(p.x,p.z,clock.seconds+delay,.132)
-  },new AmbientDirector(gandalf,fashion,family))
+  },new AmbientDirector(gandalf,fashion,family,academy))
   journal.connect(family,clock)
   activityLog(family,ui,view.followEvent)
   const seek=hideAndSeek(octa,ui,view)

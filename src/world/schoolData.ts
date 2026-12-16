@@ -1,4 +1,4 @@
-import { office, cabin, monitor, cage } from './campus.ts'
+import { office, cabin, monitor, trap, onBoard } from './campus.ts'
 export { office } from './campus.ts'
 import { Vector3 } from 'three'
 import { randomSource } from './habitat.ts'
@@ -35,14 +35,14 @@ export const profiles=[
 ] as const
 export const classes=['Ripple','Pebble','Reedbed']
 export const subjects=['History','Science','Survival']
-export const halls=[cabin.x,monitor.x,cage.x,office.x]
+export const halls=[cabin.x,monitor.x,trap.x,office.x]
 export const desk=(room:number,seat:number)=>{
   const high=seat<4
-  if(room===0)return new Vector3(-49.88+.96*(seat%4)+(high?0:.12),high?-2.65:-3.79,high?3.57:4.44)
+  if(room===0)return onBoard(-.76+.92*(seat%4)+(high?0:-.24),high?.57:-.44,high?.13:1.18)
   return new Vector3(halls[room]-1.04+1.24*(seat%4)+(high?0:.26),high?-1.69:-3.42,high?4.8:5.83)
 }
-export const lectern=(room:number)=>room===0?new Vector3(-51.12,-3.08,3.61):new Vector3(halls[room]-1.87,-2.54,3.71)
-export const visitor=office.clone().add(new Vector3(1.92,.15,.48))
+export const lectern=(room:number)=>room===0?onBoard(-1.86,.14,.09):new Vector3(halls[room]-1.87,-2.54,3.71)
+export const visitor=office.clone().add(new Vector3(-1.29,.09,.82))
 export const lounge=[new Vector3(-1.68,-2.64,4.8),new Vector3(.13,-2.54,3.71),new Vector3(1.76,-2.84,5.18)]
 export const periods=[
   [6,'passing',0,'First bell'],[7.5,'lesson',0,'Morning class'],

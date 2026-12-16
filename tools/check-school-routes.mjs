@@ -1,7 +1,7 @@
 // Design check for docs/fish-school.md. Measures empty-water routes only.
 import assert from 'node:assert/strict'
 import { habitat } from '../src/world/habitat.ts'
-import { desk, lectern, office, lounge } from '../src/world/schoolData.ts'
+import { desk, lectern, office, visitor, lounge } from '../src/world/schoolData.ts'
 import { aisle, screen, pen } from '../src/world/campus.ts'
 import { gaps, schoolWater } from '../src/world/fish.ts'
 import { Navigation } from '../src/world/navigation.ts'
@@ -17,7 +17,8 @@ const water = schoolWater(habitat(), crabTerrain(paths), pipe,warm)
 const small = new Navigation(water, .53, [], gaps)
 const adult = new Navigation(water, .7, [], gaps)
 const [history, science, survival] = [0,1,2].map(lectern)
-const stations = [history, science, survival, office]
+const betta = new Navigation(water, .35, [], gaps)
+const stations = [history, science, survival, visitor]
 const lunch = lounge
 
 const desks = stations.slice(0, 3).map((centre,room) => {
@@ -48,11 +49,11 @@ for (const group of desks) {
     for (const other of desks) if (other !== group) {
       for (const next of other) crossings.push(distance(seat, next, small))
     }
-    referrals.push(distance(seat, office, small), distance(office, seat, small))
+    referrals.push(distance(seat, visitor, small), distance(visitor, seat, small))
   }
 }
 for (const from of stations) for (const to of stations) {
-  if (from !== to) patrols.push(distance(from, to, adult))
+  if (from !== to) patrols.push(from===visitor?distance(office,to,betta):to===visitor?distance(from,office,betta):distance(from,to,adult))
 }
 for (const [i, stop] of lunch.entries()) {
   if (stop === stations[i]) continue
@@ -68,5 +69,6 @@ report('Staff patrols', patrols)
 report('Lunch meet-up', lunches)
 report('Warm pipe', [
   ...desks.flat().map(p=>distance(p,warm.entrance,small)),
-  ...stations.map(p=>distance(p,warm.entrance,adult)),
+  ...stations.slice(0,3).map(p=>distance(p,warm.entrance,adult)),
+  distance(office,warm.entrance,betta),
 ])

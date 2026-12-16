@@ -307,7 +307,7 @@ export function printing(renderer:WebGLRenderer, camera:PerspectiveCamera,unifor
     const right=Math.min(w,Math.floor(x*w)+r),top=Math.min(h,Math.floor(y*h)+r)
     if(right<=l || top<=b){c.copy(original);return}
     renderer.setRenderTarget(target)
-    if(camera.zoom<1.1 && !blocked(camera,x,y,depth,radius)){
+    if((camera.zoom<1.1 || fishRadius!==undefined) && !blocked(camera,x,y,depth,radius)){
       renderer.setRenderTarget(null)
       c.copy(original)
       return

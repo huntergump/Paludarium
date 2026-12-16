@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3, Vector4 } from 'three'
 import { frameCamera, viewpoint } from '../src/world/view.ts'
+import { cabin, pen } from '../src/world/campus.ts'
+import { desk, lectern } from '../src/world/schoolData.ts'
 import { AmbientDirector } from '../src/world/ambient.ts'
 import { cropCamera } from '../src/world/cutaway.ts'
 import { balloonStyle, placeBalloon } from '../src/dialogue.ts'
@@ -19,6 +21,50 @@ test('a cropped follow pass aligns with the full image at any zoom, lens shift a
       assert.equal(a.z,b.z)
     }
   }
+})
+
+test('Ambient reaches both classrooms at habitat scale and sees through the torn hull',t=>{
+  globalThis.document={querySelector:()=>({toggleAttribute(){}})}
+  t.after(()=>{delete globalThis.document})
+  const seats=[lectern(0),...Array.from({length:8},(_,i)=>desk(0,i))]
+  for(const [w,h] of [[1280,800],[1440,900],[1920,1080],[3440,1260],[5120,1440]]){
+    const ui={camera:'ambient',revision:1,crab:-1,paused:false}
+    const director=new AmbientDirector({branch:{}},{lagoon:{octa:{},game:{pair:[]}}})
+    const view=viewpoint({addEventListener(){}},ui,()=>{}, {},()=>{},director)
+    view.resize(w,h)
+    let trapSeconds=0,cabinSeconds=0
+    for(let tick=0;tick<15*185;tick++){
+      view.update(1/15)
+      if(tick%15!==0)continue
+      const {camera}=view
+      assert.equal(camera.zoom,1)
+      const east=pen.clone().project(camera)
+      if(Math.abs(east.x)<.75 && east.y>-.5 && east.y<.9)trapSeconds++
+      if(Math.abs(cabin.clone().project(camera).x)<.8 &&
+          seats.every(p=>Math.abs(p.clone().project(camera).x)<.84 && p.clone().project(camera).y>-.75))cabinSeconds++
+    }
+    assert.ok(trapSeconds>=10,w+' missed the lobster pot')
+    assert.ok(cabinSeconds>=10,w+' missed the History class')
+  }
+})
+
+test('the director watches school plans without changing them and yields to the radio',()=>{
+  const point=new Vector3(8,-2,4),original=point.clone()
+  const school={phase:'recess',free:true,trips:{},school:{},seen:[],fish:Array.from({length:24},()=>({position:point})),
+    recess:{destination:id=>id===14?point:undefined}}
+  const d={mouse:{},milo:{},ditto:{},radio:{}}
+  const director=new AmbientDirector({branch:{}},{lagoon:{octa:{},game:{pair:[]}}},d,school)
+  assert.deepEqual(director.update(.05),original)
+  assert.deepEqual(point,original)
+  d.radio.focus=new Vector3(42,-6,3)
+  assert.equal(director.update(.05),d.radio.focus)
+  d.radio.focus=undefined
+  school.free=false
+  school.phase='lesson'
+  school.rooms=[{elapsed:23},{elapsed:23},{elapsed:23}]
+  school.day=1
+  school.bell=[11.25,'lesson',1]
+  assert.deepEqual(director.update(9),cabin)
 })
 
 test('Ambient anticipates the last poke and stays on Gus through his dive',()=>{

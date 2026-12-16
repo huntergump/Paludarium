@@ -17,7 +17,7 @@ const labels:Record<number,string>={
   7:'Looking for a quiet corner',8:'Shadowing a shell raid',9:'Trying out a hiding spot',
   11:'Reviewing the spring collection',13:'Trading corridor gossip',14:'Rehearsing a sight gag',
   15:'Checking lost property',17:'Starting a relay',18:'Taking the stage',19:'Digging for history',
-  20:'Practising a croak',21:'Measuring the doorway',22:'Cross-checking an alibi',23:'Predicting the next bell',
+  20:'Practising a croak',21:'Measuring the torn net',22:'Cross-checking an alibi',23:'Predicting the next bell',
 }
 const exhibits=[aisle,screen,pen]
 const lines:Record<number,readonly [string,string]>={
@@ -54,6 +54,10 @@ export class Playground {
   private queue:number[]=[]
   private next=0
   private hush=0
+  // Read-only camera hints while a plan is still in progress.
+  destination(id:number){
+    return this.plans.find(p=>p.id===id && !p.wait)?.goal
+  }
   reserved(id:number){return this.queue.includes(id)||this.busy(id)}
   busy(id:number){return this.plans.some(p=>p.id===id||p.friend===id)}
   reset(a:Academy){

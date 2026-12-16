@@ -296,7 +296,9 @@ export function habitat() {
   plant('lotus',-2.3,1.07,3.02,.54)
   plant('fern',4.16,2.53,2.4,.85)
   plant('vine',5.78,2.45,2.92,1.55)
-  // Keep the broken screen and the crooked cage door clear of tall swords.
+  // A mossy shelf extends the crown of the boulder beneath the radio.
+  rocks.push({center:new Vector3(22.4,-5.25,-1.03),radii:new Vector3(1.48,.82,1.76),moss:.87,seed:4472})
+  // Keep the broken screen and the lobster pot clear of tall swords.
   for(const plant of plants){
     const {x,y,z}=plant.p
     if(y< -5 && z>3.08 && (Math.abs(x+19.94)<2.08 || Math.abs(x-46.4)<2.06))plant.size=Math.min(plant.size,.73)

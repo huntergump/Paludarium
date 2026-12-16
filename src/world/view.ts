@@ -268,19 +268,27 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       lift=1.65
     }else if(mode==='ambient'){
       if(!ui.paused)tour+=dt
-      const limit=cameraBounds(width/pixelsHigh,1,0)
-      const x=Math.min(35,limit.right*.88)*Math.sin(tour*.027), y=homeY+.65*Math.cos(tour*.057)
-      const scene=director?.update(ui.paused?0:dt)
+      // Ease onto both banks at the current aspect ratio. Lower the lens
+      // at the ends to keep the trap and cabin above the HUD at 1x.
+      const reach=Math.min(32,cameraBounds(width/pixelsHigh,1,0).right*.84)
+      const edge=MathUtils.smoothstep(Math.abs(focus.x),.4*reach,reach)
+      const side=Math.sign(focus.x)
+      const low=side>0?-.81:1.34
+      if(!ui.paused)rotate(MathUtils.lerp(5*Math.sin(tour*.049),side*8,edge))
+      const limit=cameraBounds(width/pixelsHigh,1,turn)
+      const sweep=Math.sin(tour*.032)
+      const x=clamp(1.22*sweep*(.56+.44*sweep*sweep),-1,1)*(sweep<0?-limit.left:limit.right)
+      const y=MathUtils.lerp(homeY+.65*Math.cos(tour*.057),low,edge)
+      const scene=director?.update(ui.paused?0:dt,focus.x)
       // Ease toward the action and back onto the moving tour at 1×.
       // Limit the commanded travel as well as damping the actual camera.
       if(director && dt>0){
         const dx=(scene?.x??x)-focus.x
-        const dy=(scene?clamp(scene.y,1.2,7):y)-focus.y
+        const dy=(scene?clamp(scene.y,scene.y<0?MathUtils.lerp(.8,low,edge):1.2,7):y)-focus.y
         const step=ui.paused?0:Math.min(dt*1.25,dt*(scene?3.6:2.1)/Math.max(.01,Math.hypot(dx,dy)))
         focus.x+=dx*step
         focus.y+=dy*step
       }else if(!director)focus.set(x,y)
-      rotate(6*Math.sin(tour*.049))
     }else if(following){
       // Compensate for the target's depth in the shifted perspective lens.
       const p=follow(mode==='fish'?11:mode==='family'?10:ui.onWatch?9:ui.onFoot?8:mode==='shrimp'||mode==='dragonfly'||mode==='fly'?7:crab?5+ui.crab:mode==='gandalf'?4:mode==='octa'?3:mode==='gus'?2:mode==='amber'?0:1), z=p.z/radius

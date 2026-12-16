@@ -1,4 +1,4 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three'
+import { DoubleSide, Mesh, MeshBasicMaterial, Ray, Raycaster, Vector3, type BufferGeometry } from 'three'
 import { panels } from './campus.ts'
 import { bed, type Habitat } from './habitat.ts'
 import { MeshData } from './mesh.ts'
@@ -13,6 +13,7 @@ export class Sight {
   readonly field=new ContactField()
   private solids:Mesh[]=[]
   private ray=new Raycaster()
+  private localRay=new Ray()
   constructor(layout:Habitat,extra:BufferGeometry[]=[]) {
     const material=new MeshBasicMaterial({side:DoubleSide})
     const add=(geometry:BufferGeometry,name:string)=>{
@@ -66,10 +67,11 @@ export class Sight {
     // Opaque wreckage screens hiding fish. Bars and clear glass allow a
     // glimpse through to the other side.
     if(Math.min(from.y,to.y)<0){
-      for(const {name,box} of panels){
-        if(name==='Cage'||name==='Principal’s jar'||box.distanceToPoint(from)>distance)continue
-        const hit=this.ray.ray.intersectBox(box,dir)
-        if(hit && from.distanceToSquared(hit)<distance*distance)return true
+      for(const {name,box,local} of panels){
+        if(name==='Lobster trap'||name==='Principal’s jar'||box.distanceToPoint(from)>distance)continue
+        const ray=local?this.localRay.copy(this.ray.ray).applyMatrix4(local.inverse):this.ray.ray
+        const hit=ray.intersectBox(local?.box??box,dir)
+        if(hit && ray.origin.distanceToSquared(hit)<distance*distance)return true
       }
     }
     for(const solid of this.solids){

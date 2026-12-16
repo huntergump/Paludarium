@@ -299,7 +299,7 @@ export class Academy {
         this.log(presenter,'exhibit',teacher)
       }else if(r===0)this.say(teacher,room.question[0])
       else if(r===1)this.say(teacher,prompts[this.trial][0])
-      else this.say(teacher,'Through the door. Back on three!')
+      else this.say(teacher,'Mind the net! Back on three!')
     }
     const speaker=room.actor>=0?room.actor:pupil
     if(when(7,4)){
@@ -331,19 +331,19 @@ export class Academy {
     if(room.actor>=0 && !(room.flags&1024)){
       const id=room.actor,prop=[aisle,screen,pen][r]
       if(!room.inside && room.elapsed<(r===2?16:12)){
-        const label=['Taking the aisle','Starting the lab inside the screen','Through the cage door'][r]
+        const label=['Taking the aisle','Starting the lab inside the screen','Inside the lobster trap'][r]
         if(this.go(id,prop,2.88,r===0?left:0,label)){
           this.fish[id].perform(r===2?'peek':r===1?'drum':'bow')
           room.inside=room.elapsed
           if(r===1)this.log(id,'labDive',teacher)
-          if(r===2)this.say(id,['Door still open?','Counting the bars...','I can see you!'][(this.day+id)%3],0,true)
+          if(r===2)this.say(id,['Who cut the net?','Counting the knots...','I can see you!'][(this.day+id)%3],0,true)
         }
       }else if(room.elapsed>=(r===2?20:14))room.actor=-1
       else if(room.elapsed>=(r===2?room.inside+1.15:r===1?11:9)){
         if(this.go(id,this.seats[id],2.9,left,'Back to class')){
           if(r===2 && room.inside){
             this.reward(id);this.reward(teacher)
-            this.say(teacher,this.fish[teacher].speech.choose(['All fins accounted for.','That door was locked once.','Eight in. Eight out.']))
+            this.say(teacher,this.fish[teacher].speech.choose(['All fins accounted for.','That rope used to hold.','Eight in. Eight out.']))
             this.log(id,'drill',teacher)
           }
           room.actor=-1
@@ -466,7 +466,7 @@ export class Academy {
       this.log(27,'wrongJar')
     }
     if(looking){
-      this.go(27,office,3.45,0,'Conducting a food chain review')
+      this.go(27,office,3.45,left,'Conducting a food chain review')
       return
     }
     const id=this.visitor
@@ -482,8 +482,8 @@ export class Academy {
       }
       return
     }
-    const head=this.go(27,office,3.45,0,'Waiting for a visitor')
-    const arrived=this.go(id,visitor,3.55,left,'Sent to the office')
+    const head=this.go(27,office,3.45,left,'Waiting for a visitor')
+    const arrived=this.go(id,visitor,3.55,0,'Sent to the office')
     if(!head || !arrived)return
     if(!this.conference)this.say(27,'Your version. Slowly.',0,true)
     if(this.conference<2.8 && this.conference+dt>=2.8){

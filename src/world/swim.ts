@@ -1,9 +1,9 @@
-import { panels } from './campus.ts'
+import { panels, type Panel } from './campus.ts'
 import type { Outfall } from './outfall.ts'
 import { Box3, CatmullRomCurve3, Line3, Vector3 } from 'three'
 import { bed, bounds, burrow, type Habitat, type Limb, type XYZ } from './habitat.ts'
 
-type Solid = {box:Box3, axis?:Line3, radius:number, name:string}
+type Solid = Panel & {axis?:Line3}
 const cell=4
 const ceiling=-.18
 
@@ -68,6 +68,8 @@ export class SwimSpace {
         if(!bucket)continue
         for(const solid of bucket){
           if(solid.box.distanceToPoint(p)>r)continue
+          const local=solid.local
+          if(local && local.box.distanceToPoint(this.closest.copy(p).applyMatrix4(local.inverse))>r)continue
           if(!solid.axis)return solid.name
           solid.axis.closestPointToPoint(p,true,this.closest)
           if(p.distanceToSquared(this.closest)<=(r+solid.radius)**2)return solid.name

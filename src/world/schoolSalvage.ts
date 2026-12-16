@@ -1,10 +1,10 @@
 import { BoxGeometry, Group, Mesh, SphereGeometry, Vector3 } from 'three'
 import { MeshData, V, sweep } from './mesh.ts'
 import { bead } from './crabModel.ts'
-import { keepsake, metal, rubber, salvage } from './keepsakes.ts'
+import { card, keepsake, metal, rubber, salvage, thread } from './keepsakes.ts'
 import type { Uniforms } from './space.ts'
 import { randomSource } from './habitat.ts'
-import { cabin, cage, monitor, office } from './campus.ts'
+import { attitude, cabin, trap, monitor, office, jarScale } from './campus.ts'
 import { openJar } from './jarModel.ts'
 
 const {cos,sin,PI}=Math
@@ -119,35 +119,70 @@ function airframe(){
   return g
 }
 
-function ironwork(){
-  const g=new MeshData()
-  const rodColour=(i:number)=>i%3===0?crust:steel
-  for(const s of [-1,1]){
-    for(const y of [-1.9,-1.53,1.32,1.86]){
-      block(g,steel,0,y,s*1.16,4.03,.137,.122)
-      block(g,steel,s*1.93,y,0,.144,.14,2.35)
+// A half-round wooden lobster pot. Split laths leave a gap in the
+// near wall, with the remains of a twine funnel just inside the mouth.
+function lobsterPot(){
+  const g=new MeshData(),rope=0xb0955e,net=0x426554,tar=0x34352a
+  const wood=[0xa76837,0x784729,0xbb8652,0x946543]
+  const curve=(x:number,a:number)=>V(x,.14+1.38*sin(a),1.24*cos(a))
+  for(let i=0;i<5;i++)block(g,wood[i%4],0,-1.59,i*.51-1.02,4.68,.32,.49,card)
+  for(const x of [-2.17,-1.24,1.22,2.17]){
+    for(const s of [-1,1]){
+      block(g,wood[1],x,-.68,s*1.2,.18,1.81,.19,card)
+      for(let i=0;i<3;i++)block(g,i===1?tar:rope,x,-1.36+i*.061,s*1.22,.225,.054,.23,thread)
     }
-    for(let i=0;i<=6;i++)rod(g,rodColour(i),i%6?.057:.096,
-      V(s*1.94,-2.31,i*.386-1.16),V(s*1.94-.077*sin(i),.14,i*.386-1.15),V(s*1.94,1.88,i*.386-1.16))
-    for(const y of [-1.52,1.33,1.85])stud(g,V(s*1.94,y,1.25),.09)
-    block(g,crust,s*1.13,0,1.16,.14,3.81,.15)
-    for(const x of [1.43,1.69])block(g,steel,s*x,0,1.16,.074,3.66,.095)
+    const rib=Array.from({length:18},(_,j)=>curve(x,j*PI/17))
+    rod(g,crust,.108,...rib)
+    rod(g,wood[2],.072,...rib.map(p=>p.clone().setX(x-.053)))
   }
-  for(let j=-6;j<=6;j++){
-    const x=j*.291
-    rod(g,rodColour(j),.054,V(x,-1.89,-1.16),V(x+.055*cos(x*3),.4,-1.15),V(x,1.85,-1.16),V(x,1.85,1.16))
+  // Laths curve over the roof and run down the intact back.
+  for(let i=0;i<14;i++){
+    const a=i*PI/13
+    const p=curve(0,a)
+    if(i<4)continue
+    block(g,wood[i%4],0,p.y,p.z,4.67,.245,.155,card)
+    for(const x of [-2.18,2.18])stud(g,curve(x,a).add(V(0,.102*sin(a),.092*cos(a))),.053,tar)
   }
-  block(g,steel,0,-1.96,0,4.03,.33,2.44)
-  block(g,crust,0,-2.2,0,3.73,.38,2.26)
-  loop(g,V(0,2.13,0),.34,.086,crust)
-  block(g,brass,0,1.94,0,.4,.17,.41)
-  // Single surviving hinge and a twisted door, swung out toward the glass.
-  const door=(u:number,y:number)=>V(-1.16-.36*u+.04*y,y-.22*u,1.22+u*.89-.066*y)
-  for(const y of [-1.45,1.31])rod(g,crust,.088,door(0,y),door(2.26,y))
-  for(let i=0;i<=7;i++)rod(g,i%7?steel:crust,i%7?.057:.08,door(.32*i,-1.45),door(.32*i,1.31))
-  for(const y of [-1.14,1.12])block(g,brass,-1.16,y,1.21,.29,.27,.25)
-  loop(g,door(2.26,-.02),.146,.047,brass)
-  for(let i=0;i<5;i++)loop(g,door(2.26,-.24-i*.181),.122,.034,steel)
+  for(let i=0;i<4;i++)block(g,wood[i],0,-.18-i*.365,-1.24,4.66,.226,.16,card)
+  for(const s of [-1,1]){
+    for(let j=0;j<7;j++){
+      const angle=Math.max(0,j-3)*PI/13
+      const {y,z}=curve(0,angle)
+      const h=j<4?.14-(3-j)*.36:y
+      const end=.97+.22*sin(j*7.49+s)
+      block(g,wood[(j+1)%4],s*(2.33+end)/2,h,z,2.33-end,.223,.158,card)
+      stud(g,V(s*2.17,h,z+.09),.043,steel)
+      panel(g,wood[2],[V(s*end,h-.112,z+.077),V(s*(end-.12-.11*cos(j)),h-.072,z+.11),V(s*end,h+.11,z+.078)],card)
+    }
+    // Diamond meshes on the two end hoops.
+    for(let j=-5;j<=5;j++)for(const slope of [-1,1]){
+      const line:Vector3[]=[]
+      for(let i=0;i<=28;i++){
+        const z=i*.087-1.216,y=j*.49+slope*z
+        if(y> -1.51 && y<.14+1.38*Math.sqrt(1-(z/1.24)**2))line.push(V(2.15*s,y,z))
+      }
+      if(line.length>=2)rod(g,net,.017,line[0],line.at(-1)!)
+    }
+  }
+  for(const [y,z,c] of [[-1.293,1.24,wood[2]],[1.12,.86,wood[1]]])block(g,c,0,y,z,4.73,.213,.16,card)
+  // Frayed netting recedes into a split tarred hoop. Leave the centre open.
+  const mouth=(a:number,r:number,z:number)=>V(.02+1.16*cos(a)*r,.04+.91*sin(a)*r,z)
+  const lip=Array.from({length:25},(_,i)=>mouth(.24+i*.226,.92,.77))
+  rod(g,tar,.052,...lip)
+  for(let i=0;i<24;i++){
+    const a=.24+i*.226
+    for(const slope of [-1,1])rod(g,rope,.021,mouth(a,.92,.77),mouth(a+slope*.22,1.25,1.29))
+  }
+  rod(g,net,.032,lip[0],V(1.1,-.13,.95),V(.89,-.43,.9))
+  for(let j=0;j<2;j++)block(g,wood[2-j],1.14+.26*j,-1.79,1.37,2.51,.156,.237,card,-.17+j*.25)
+  // A loose painter snakes over the frame to a faded banded cork.
+  rod(g,rope,.041,V(-2.2,-1.38,1.33),V(-2.45,-.42,1.54),V(-1.85,.21,1.41),
+    V(-1.29,1.38,.88),V(-1.27,1.73,.46),V(-1.91,1.83,.37),V(-2.51,1.63,.63))
+  for(let j=0;j<3;j++)loop(g,V(-1.26,1.37,.92+j*.062),.153,.033,rope)
+  const cork=V(-2.61,1.81,.67)
+  bead(g,cork,V(.248,.45,.25),0xd34b25,salvage,0,round)
+  bead(g,cork,V(.264,.167,.269),cream,card,0,round)
+  block(g,tar,-2.61,2.21,.67,.113,.27,.113,card)
   return g
 }
 
@@ -192,14 +227,15 @@ export function classroomProps(group:Group,u:Uniforms){
     m.position.copy(p)
     m.name=name
     group.add(m)
+    return m
   }
-  install('History · Flight 28',airframe(),cabin)
+  install('History · Flight 28',airframe(),cabin).rotation.copy(attitude)
   install('Science · Broken computer',computer(),monitor)
-  install('Survival · Bent cage',ironwork(),cage)
+  install('Survival · Broken lobster pot',lobsterPot(),trap)
   const jar=openJar(u)
   jar.name='Stillwater’s office'
-  jar.position.copy(office).y-=1.16
-  jar.scale.setScalar(2.02)
+  jar.position.copy(office).y-=.572*jarScale
+  jar.scale.setScalar(jarScale)
   jar.rotation.z=-.038
   group.add(jar)
   const gravel=new MeshData(),rng=randomSource(161)
@@ -208,5 +244,5 @@ export function classroomProps(group:Group,u:Uniforms){
     const angle=rng()*PI*2,r=rng()*1.07
     bead(gravel,V(r*cos(angle),-1.09+rng()*.067,r*sin(angle)),V(.14,.11,.12),i%3?0x567358:0xe3ab77,rubber,0,round)
   }
-  install('Mossy ledge',gravel,office)
+  install('Mossy ledge',gravel,office).scale.setScalar(jarScale/2.02)
 }

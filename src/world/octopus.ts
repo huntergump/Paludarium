@@ -24,7 +24,7 @@ const names:Record<Act,string>={
   bat:'Pebble bowling',shore:'Exploring the shore',home:'Heading to the Beetle',sleep:'Asleep in the Beetle',
   retreat:'Slipping away',ditch:'Hiding the evidence',hide:'Playing hide & seek',
   dig:'Clearing the footwell',
-  office:'Investigating a suspiciously large jar',jar:'Opening a jar',
+  office:'Investigating a suspiciously familiar jar',jar:'Opening a jar',
   shrimp:'Reaching for a shrimp',
   collect:'Collecting a shell',stash:'Hiding a shell',
 }
@@ -776,9 +776,9 @@ export class Octopus {
     const t=this.age
     switch(this.act){
       case 'office':
-        if(t===dt)this.quip(['Delivery for eight?','An extra large snack!','No lid? My lucky day.'])
+        if(t===dt)this.quip(['Delivery for eight?','A bite-sized snack!','No lid? My lucky day.'])
         this.reach=smooth(t,.45,1.72)*(1-smooth(t,2.42,2.97))
-        this.target.y=jarRim.y-.56*smooth(t,1.66,2.18)*(1-smooth(t,2.22,2.58))
+        this.target.y=jarRim.y-.31*smooth(t,1.66,2.18)*(1-smooth(t,2.22,2.58))
         if(t>1.72 && !this.touched){
           this.touched=true
           this.embarrassed=this.time+6
