@@ -1,10 +1,40 @@
 import type { PerspectiveCamera } from 'three'
 import type { controls } from './controls'
-import { GlassFrame } from './world/glass'
+import { GlassFrame, toePads } from './world/glass'
 import type { Gecko } from './world/gecko'
+
+// Leave the last four pad impressions in screen space as the tank pans.
+// Reuse a single fading mark per foot, with no layout reads during a step.
+function footprints(a:Gecko,glass:GlassFrame){
+  const layer=document.querySelector('.shade')!
+  const feet=a.grip.feet.map(pad=>{
+    const mark=document.createElement('span')
+    mark.className='toe-print'
+    mark.style.boxShadow=toePads(pad.front,pad.side).map(t=>`${t.x}em ${-t.y}em 0`).join(',')
+    layer.append(mark)
+    return {pad,mark,down:false,x:0,y:0,angle:0}
+  })
+  return ()=>{
+    const scale=glass.pixelsPerUnit,c=Math.cos(a.heading)*scale,s=Math.sin(a.heading)*scale
+    for(const f of feet){
+      const {pad,mark}=f
+      if(!pad.lift){
+        f.x=a.uv.x*glass.width+pad.x*c-pad.z*s
+        f.y=a.uv.y*glass.height-pad.x*s-pad.z*c
+        f.angle=pad.twist-a.heading
+      }else if(f.down){
+        mark.style.fontSize=scale+'px'
+        mark.style.transform=`translate(${f.x}px,${f.y}px) rotate(${f.angle}rad)`
+        mark.animate([{opacity:.48},{opacity:0}],800)
+      }
+      f.down=!pad.lift
+    }
+  }
+}
 
 export function geckoView(a:Gecko,camera:PerspectiveCamera,ui:ReturnType<typeof controls>){
   const glass=new GlassFrame(camera)
+  const prints=footprints(a,glass)
   const panel=document.getElementById('activity-panel')!
   const status=document.getElementById('gus-status')!
   const card=document.getElementById('pixel-card')!
@@ -38,6 +68,7 @@ export function geckoView(a:Gecko,camera:PerspectiveCamera,ui:ReturnType<typeof 
       dirty=false
     }
     a.update(dt,day,hour,glass)
+    if(a.state==='glass' && dt)prints()
     ui.onGlass=a.stuck || a.state==='away'
     if(ui.camera!=='pixel')return
     if(title.textContent!=='Pixel')title.textContent='Pixel'

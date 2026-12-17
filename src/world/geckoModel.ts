@@ -1,5 +1,6 @@
-import { DoubleSide, Group, MathUtils, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
+import { DoubleSide, Group, MathUtils, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4 } from 'three'
 import type { Gecko } from './gecko.ts'
+import { toePads } from './glass.ts'
 import { MeshData, sweep, V } from './mesh.ts'
 import { bead } from './crabModel.ts'
 import { line } from './keepsakes.ts'
@@ -13,8 +14,9 @@ function dot(g:MeshData,x:number,y:number,z:number,r:number,c:number){
 }
 function skin(uniforms:Uniforms){
   return new ShaderMaterial({
-    side:DoubleSide,uniforms:{...uniforms,visor:{value:0},variant:{value:new Vector3()}},
+    side:DoubleSide,uniforms:{...uniforms,visor:{value:0},variant:{value:new Vector3()},pane:{value:new Vector4()}},
     vertexShader:`
+      uniform vec4 pane;
       attribute vec3 tint;
       attribute vec4 detail;
       varying vec3 base,p,n;
@@ -23,16 +25,25 @@ function skin(uniforms:Uniforms){
         kind=detail.x;base=tint;
         p=(modelMatrix*vec4(position,1.)).xyz;
         n=vec3(vec4(normalMatrix*normal,0.)*viewMatrix);
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        // Parallel projection onto the pane removes toe parallax from
+        // the shifting Ambient lens. Keep real depth for the ink pass.
+        if(pane.w>0.){
+          float centre=(viewMatrix*vec4(pane.xyz,1.)).z;
+          eye.xy*=mix(1.,eye.z/centre,pane.w);
+        }
+        gl_Position=projectionMatrix*eye;
       }`,
     fragmentShader:atmosphere+`
       uniform float visor,mirrorSide;
+      uniform vec4 pane;
       uniform vec3 sun,variant;
       varying vec3 base,p,n;
       varying float kind;
       void main(){
         if(p.y*mirrorSide<0.)discard;
         vec3 N=normalize(n),V=normalize(cameraPosition-p);
+        V=normalize(mix(V,vec3(0.,0.,1.)*mat3(viewMatrix),pane.w));
         if(dot(N,V)<0.)N=-N;
         float edge=dot(N,V),diff=dot(N,sun);
         vec3 c=kind<11.5?variant:base;
@@ -43,6 +54,7 @@ function skin(uniforms:Uniforms){
         if(kind>13.5&&kind<14.5)c=base;
         c=mix(vec3(.056,.027,.067),c,smoothstep(.08,.20,edge));
         vec3 lit=mist(c,p,-(viewMatrix*vec4(p,1.)).z);
+        lit=mix(lit,light(c,visor,0.),pane.w);
         lit=mix(lit,c*vec3(.54,.91,1.08)+vec3(.0,.05,.09),visor*.64);
         gl_FragColor=vec4(lit,1.);
       }`,
@@ -129,17 +141,17 @@ function limb(front:number,s:number){
   sweep(g,[V(0,0,0),V(k*.055,-.004,s*.07),V(k*.063,-.022,s*.087),wrist],
     [.037,.032,.023,.018],10,caramel,11,0)
   dot(g,k*.058,-.014,s*.08,.029,caramel)
-  bead(g,wrist,V(.033,.014,.031),0xf5aa63,15)
+  const hand=new MeshData(),palm=V(0,0,0)
+  bead(hand,palm,V(.033,.014,.031),0xf5aa63,15)
   // Five fan-shaped toes, each ending in an enlarged adhesive disc.
-  for(let i=-2;i<=2;i++){
-    const a=i*.54+front*.29
-    const tip=wrist.clone().add(V(sin(a)*.085,-.008,s*cos(a)*.092))
-    const mid=wrist.clone().lerp(tip,.56);mid.y+=.008
-    sweep(g,[wrist,mid,tip],[.011,.009,.007],7,cream,15,0)
-    bead(g,tip,V(.015,.007,.016),spot,15,0,small)
-    bead(g,tip.clone().add(V(0,-.004,0)),V(.012,.006,.013),cream,15,0,small)
+  for(const toe of toePads(front,s)){
+    const tip=V(toe.x,-.008,toe.y)
+    const mid=palm.clone().lerp(tip,.56);mid.y+=.008
+    sweep(hand,[palm,mid,tip],[.011,.009,.007],7,cream,15,0)
+    bead(hand,tip,V(.017,.007,.018),spot,15,0,small)
+    bead(hand,tip.clone().add(V(0,-.004,0)),V(.014,.006,.015),cream,15,0,small)
   }
-  return g
+  return {arm:g,hand,wrist}
 }
 function chute(){
   const g=new MeshData(),n=10
@@ -180,11 +192,15 @@ export function geckoModel(a:Gecko,uniforms:Uniforms){
   const body=part(torso()),head=part(face()),goggles=part(mask(),head),eyesOpen=part(eyes(),head)
   const silk=part(chute())
   head.position.set(.178,.004,0)
-  const feet=[1,-1].flatMap(front=>[1,-1].map(s=>{
-    const foot=part(limb(front,s))
-    foot.position.set(front*.136,0,s*.064)
-    return {foot,front,s}
-  }))
+  const feet=a.grip.feet.map(pad=>{
+    const {front,side}=pad
+    const bones=limb(front,side),foot=new Group()
+    group.add(foot)
+    foot.position.set(front*.136,0,side*.064)
+    const arm=part(bones.arm,foot),hand=part(bones.hand,foot)
+    arm.matrixAutoUpdate=false
+    return {foot,pad,arm,hand,wrist:bones.wrist}
+  })
   const tail:Mesh[]=[]
   for(let i=0;i<6;i++){
     const g=new MeshData()
@@ -202,6 +218,10 @@ export function geckoModel(a:Gecko,uniforms:Uniforms){
     group.position.copy(a.position)
     group.scale.setScalar(a.scale)
     group.quaternion.copy(a.rotation)
+    const glass=a.state==='glass'
+    const contact=glass?1:a.state==='launch'?MathUtils.smoothstep(a.age,.55,.65):
+      a.state==='fall'||a.state==='back'?1-MathUtils.smoothstep(a.age,0,.12):0
+    mat.uniforms.pane.value.set(a.position.x,a.position.y,a.position.z,contact)
     mat.uniforms.variant.value.set(...variants[(a.version-1)%variants.length] as [number,number,number])
     mat.uniforms.visor.value=a.mask?1:0
     const t=a.time,limp=a.state==='float'||a.state==='rest'||a.state==='fall'&&a.air===0
@@ -213,7 +233,24 @@ export function geckoModel(a:Gecko,uniforms:Uniforms){
     head.rotation.set(0,sleep?0:a.walking?.13*sin(s):.16*sin(t*2),sleep?-.12:.043*sin(t*3))
     eyesOpen.scale.y=sleep?.06:.12+.88*Math.min(1,Math.abs(sin(t*1.45))*18)
     goggles.visible=a.mask
-    for(const {foot,front,s:side} of feet){
+    for(const {foot,pad,arm,hand,wrist} of feet){
+      const {front,side}=pad
+      if(glass){
+        foot.position.y=0
+        foot.rotation.set(0,0,0)
+        hand.position.set(pad.x-foot.position.x,wrist.y+.055*pad.lift,pad.z-foot.position.z)
+        hand.rotation.y=pad.twist
+        // Bend the limb to meet the hand without stretching the toes.
+        const p=hand.position
+        arm.matrix.set(1,0,(p.x-wrist.x)/wrist.z,0,
+                       0,1,(p.y-wrist.y)/wrist.z,0,
+                       0,0,p.z/wrist.z,0,
+                       0,0,0,1)
+        continue
+      }
+      arm.matrix.identity()
+      hand.position.copy(wrist)
+      hand.rotation.y=0
       const phase=s+(front===side?0:PI)
       const lift=a.walking?Math.max(0,sin(phase)):0
       foot.position.y=.041*lift

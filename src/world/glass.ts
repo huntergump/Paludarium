@@ -1,5 +1,7 @@
 import { MathUtils, Vector2, Vector3, type PerspectiveCamera } from 'three'
 
+export const paneDepth=4
+
 // Normalized top-left coordinates keep the animal attached to the same
 // pane during pans and zooms. The ray uses the camera's off-axis shift.
 export class GlassFrame {
@@ -16,6 +18,7 @@ export class GlassFrame {
   constructor(camera:PerspectiveCamera){this.camera=camera}
   get aspect(){return this.width/this.height}
   get span(){return Math.min(.22*this.width,MathUtils.clamp(.165*this.height,86,174))}
+  get pixelsPerUnit(){return this.span/1.16}
   resize(width:number,height:number){this.width=width;this.height=height}
   log(box:DOMRect,shown:boolean,open:boolean){
     this.visible=shown && box.height>0
@@ -63,10 +66,70 @@ export class GlassFrame {
     return out.copy(eye).addScaledVector(r,(eye.z-z)/Math.max(.04,-r.z))
   }
   pose(p:Vector2,out:Vector3){
-    const depth=4
-    out.copy(this.camera.position).addScaledVector(this.direction(p),depth)
-    return this.span*depth*2/(this.height*this.camera.projectionMatrix.elements[5]*1.16)
+    out.copy(this.camera.position).addScaledVector(this.direction(p),paneDepth)
+    return this.pixelsPerUnit*paneDepth*2/(this.height*this.camera.projectionMatrix.elements[5])
   }
 }
 
 function clampY(y:number){return MathUtils.clamp(y,.04,.98)}
+
+// Shared by the toe mesh and the tiny prints left in the condensation.
+export function toePads(front:number,side:number){
+  return [-2,-1,0,1,2].map(i=>{
+    const a=i*.54+front*.29
+    return new Vector2(Math.sin(a)*.085,side*Math.cos(a)*.092)
+  })
+}
+
+// Wrist coordinates in Pixel's belly plane (+X forward, +Z to his side).
+// The supporting diagonal undoes the body's translation and pivot. Only
+// the free pair reaches forward, peels away from the pane and replants.
+export class GlassWalk {
+  readonly feet=[1,-1].flatMap(front=>[1,-1].map(side=>({
+    front,side,x:front*.161,z:side*.209,twist:0,lift:0,
+  })))
+  private phase=0
+  private pair=1
+  reset(){
+    this.phase=0
+    for(const f of this.feet){
+      f.x=f.front*.161;f.z=f.side*.209
+      f.twist=f.lift=0
+    }
+  }
+  advance(distance:number,turn:number){
+    // Split at changes of support, even on a slow frame during an escape.
+    let travel=distance/.15+Math.abs(turn)/.4
+    const cycle=travel
+    if(!cycle)return 0
+    const lead=distance>0?.075:0
+    const yaw=Math.sign(turn)*.1,cos=Math.cos(yaw),sin=Math.sin(yaw)
+    while(travel>1e-8){
+      const part=Math.min(travel,1-this.phase)
+      const dx=distance*part/travel,angle=turn*part/travel
+      const c=Math.cos(angle),s=Math.sin(angle)
+      const next=this.phase+part>=1-1e-8?1:this.phase+part
+      // A short overlap lets all four hands grip between steps.
+      const reach=1-MathUtils.smoothstep(1-next,0,.8)/MathUtils.smoothstep(1-this.phase,0,.8)
+      for(const f of this.feet){
+        const x=f.x,z=f.z
+        f.x=x*c+z*s-dx
+        f.z=z*c-x*s
+        f.twist+=angle
+        if(f.front*f.side===this.pair){
+          f.x=MathUtils.lerp(f.x,f.front*.161*cos-f.side*.209*sin+lead,reach)
+          f.z=MathUtils.lerp(f.z,f.side*.209*cos+f.front*.161*sin,reach)
+          f.twist=MathUtils.lerp(f.twist,-yaw,reach)
+          f.lift=next===1?0:Math.sin(Math.PI*Math.max(0,next-.2)/.8)
+        }
+      }
+      this.phase=next
+      if(next>=1){this.phase=0;this.pair*=-1}
+      travel-=part;distance-=dx;turn-=angle
+    }
+    return cycle*Math.PI
+  }
+  settle(dt:number){
+    for(const f of this.feet)f.lift=Math.max(0,f.lift-dt*9)
+  }
+}

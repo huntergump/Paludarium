@@ -1,7 +1,7 @@
 import { MathUtils, Quaternion, Vector2, Vector3 } from 'three'
 import type { EventFact, Snapshot } from '../save.ts'
 import type { Drain, Player } from './drain.ts'
-import type { GlassFrame } from './glass.ts'
+import { GlassWalk, paneDepth, type GlassFrame } from './glass.ts'
 import { bed } from './habitat.ts'
 import { Climber, type Foothold } from './land.ts'
 import type { Sight } from './sight.ts'
@@ -37,6 +37,7 @@ export class Gecko {
   readonly rotation=new Quaternion()
   readonly speech=new Speech()
   readonly uv=new Vector2()
+  readonly grip=new GlassWalk()
   readonly drain:Drain
   private readonly sight:Pick<Sight,'blocked'>
   private readonly random:()=>number
@@ -154,6 +155,7 @@ export class Gecko {
     }
   }
   get stuck(){return this.state==='glass' || this.state==='launch'}
+  get heading(){return this.angle}
   disturb(){if(this.stuck)this.knocked=true}
   private open(){
     this.gap=2+this.random()*3
@@ -253,7 +255,7 @@ export class Gecko {
     const t=clamp(this.age/.65,0,1),u=out?t:1-t
     const far=out?this.start:this.landing!.p
     const depth=-this.temp.copy(far).applyMatrix4(g.camera.matrixWorldInverse).z
-    const mix=u*depth/(4*(1-u)+u*depth)
+    const mix=u*depth/(paneDepth*(1-u)+u*depth)
     const size=g.pose(this.uv,this.end)
     this.position.lerpVectors(far,this.end,mix)
     this.position.y+=sin(PI*t)*.36
@@ -276,6 +278,7 @@ export class Gecko {
       this.drain.pixelNews('glass')
     }
     this.change('glass')
+    this.grip.reset()
     this.wait=1.45;this.onWatch=false;this.target.copy(this.uv)
     this.patrol=Math.floor(this.random()*lanes.length)
     this.excursion=this.clues?85:55+this.random()*35
@@ -289,10 +292,18 @@ export class Gecko {
     this.walking=gap>1
     if(!this.walking)return true
     const yaw=Math.atan2(this.uv.y-this.target.y,(this.target.x-this.uv.x)*g.aspect)
-    this.angle+=clamp(Math.atan2(sin(yaw-this.angle),cos(yaw-this.angle)),-dt*8,dt*8)
-    const step=Math.min(gap,dt*speed)
+    // Pivot on planted toes before pushing off, rather than skating
+    // sideways while the head catches up to a new destination.
+    const delta=Math.atan2(sin(yaw-this.angle),cos(yaw-this.angle))
+    const rate=this.alert?7:4.5
+    const turn=clamp(delta,-dt*rate,dt*rate)
+    this.angle+=turn
+    this.stride+=this.grip.advance(0,turn)
+    const remaining=Math.max(0,dt-Math.abs(delta)/rate)
+    const push=this.alert?1:1+.24*cos(2*this.stride)
+    const step=Math.min(gap,remaining*speed*push)
     this.uv.lerp(this.target,step/gap)
-    this.stride+=step*19/g.span
+    this.stride+=this.grip.advance(step/g.pixelsPerUnit,0)
     return step===gap
   }
   private investigate(dt:number,g:GlassFrame){
@@ -367,6 +378,7 @@ export class Gecko {
         }
       }else this.walking=false
     }
+    if(!this.walking)this.grip.settle(dt)
     this.scale=g.pose(this.uv,this.position)*(1-smoothstep(this.entering,0,.34))
     this.glassPose(g)
     this.rotation.copy(this.aim)

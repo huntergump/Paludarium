@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cameraBounds, frameCamera } from '../src/world/view.ts'
+import { cameraBounds, frameCamera, viewpoint } from '../src/world/view.ts'
 import { PerspectiveCamera, Texture, Vector3 } from 'three'
 import { Gecko } from '../src/world/gecko.ts'
-import { GlassFrame } from '../src/world/glass.ts'
+import { GlassFrame, toePads } from '../src/world/glass.ts'
 import { geckoModel } from '../src/world/geckoModel.ts'
 import { banks, crabPaths, layout, make, sight, water } from './residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
@@ -125,6 +125,67 @@ test('the gecko stays belly-out at the same viewport point through an ultrawide 
   for(let t=0;t<300 && a.state!=='land';t++)a.update(.05,1,12,g)
   assert.equal(a.state,'land')
   assert.match(a.branch.trail,/^drift-/)
+})
+
+test('Pixel’s planted toes stay on the same pixels through an Ambient tour, pivots and steps',t=>{
+  globalThis.document={querySelector:()=>({toggleAttribute(){}})}
+  t.after(()=>{delete globalThis.document})
+  const {d}=family()
+  for(const [w,h] of [[1440,900],[3440,1260]]){
+    const ui={camera:'ambient',revision:1,crab:-1,paused:false}
+    const view=viewpoint({addEventListener(){}},ui,()=>{}, {},()=>{})
+    view.resize(w,h)
+    view.update(0)
+    const g=new GlassFrame(view.camera)
+    g.resize(w,h)
+    const a=resident(d,g,{glass:[.72,.27]})
+    const rig=geckoModel(a,makeUniforms(new Texture(),new Texture()))
+    const feet=rig.group.children.filter(m=>m.isGroup)
+    assert.equal(feet.length,4)
+    const pads=a.grip.feet.map(f=>toePads(f.front,f.side))
+    function contacts(){
+      rig.update()
+      rig.group.updateMatrixWorld()
+      return feet.map((foot,i)=>{
+        const hand=foot.children[1]
+        const pane=hand.material.uniforms.pane.value
+        assert.equal(pane.w,1)
+        const centre=new Vector3(pane.x,pane.y,pane.z).applyMatrix4(view.camera.matrixWorldInverse)
+        return pads[i].map(({x,y})=>{
+          // The contact pass projects all of the toes at the same lens depth.
+          const p=new Vector3(x,-.012,y).applyMatrix4(hand.matrixWorld).applyMatrix4(view.camera.matrixWorldInverse)
+          p.z=centre.z
+          return p.applyMatrix4(view.camera.projectionMatrix).multiply(new Vector3(w/2,h/2,0))
+        })
+      })
+    }
+    let last=contacts(),west=0,east=0
+    a.wait=a.excursion=230
+    for(let i=0;i<2000;i++){
+      view.update(.1)
+      west=Math.min(west,view.camera.position.x)
+      east=Math.max(east,view.camera.position.x)
+      a.update(.1,1,12,g)
+      if(i%10)continue
+      contacts().forEach((foot,j)=>foot.forEach((toe,k)=>assert.ok(toe.distanceTo(last[j][k])<.01)))
+    }
+    assert.ok(east-west>30)
+    a.wait=0
+    a.target.set(.2,.39)
+    const planted=new Set()
+    for(let i=0;i<240;i++){
+      view.update(1/60)
+      a.update(1/60,1,12,g)
+      const current=contacts()
+      const held=current.map((foot,j)=>foot.every((p,k)=>p.distanceTo(last[j][k])<.01))
+      assert.ok((held[0] && held[3]) || (held[1] && held[2]),'at least one diagonal stays planted')
+      if(!held[0])planted.add(1)
+      if(!held[1])planted.add(0)
+      last=current
+    }
+    assert.equal(planted.size,2)
+    assert.ok(a.uv.x<.67)
+  }
 })
 
 test('Pixel skims upright in both directions after surfacing, including after an airless recovery',()=>{

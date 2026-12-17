@@ -35,6 +35,11 @@ canvas.dragging { cursor: grabbing }
     radial-gradient(ellipse at center, transparent 41%, #010f1540 100%);
 }
 main > header, .lighting { position: fixed; transition: opacity .35s ease }
+.toe-print {
+  position:absolute; top:0; left:0; translate:-50% -50%; opacity:0;
+  width:.037em; height:.033em; border-radius:50%; color:#dafffb; background:currentColor;
+  filter:drop-shadow(0 1px 1px #092724);
+}
 #dialogue { position: fixed; inset: 0; overflow: hidden; pointer-events: none }
 .balloon {
   --paper:#fffbea; position:absolute; left:0; top:0; width:max-content;
