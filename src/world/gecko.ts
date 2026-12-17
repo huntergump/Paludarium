@@ -187,13 +187,26 @@ export class Gecko {
   private visible(p:Vector3,g:GlassFrame){
     return g.project(p,this.screen) && !this.sight.blocked(p,g.camera.position)
   }
-  private near(g:GlassFrame,returning=false){
-    let best=returning?Infinity:Math.max(g.span*1.5,g.height*.22),found:Point|undefined
+  private launchPerch(g:GlassFrame){
+    // Projection is cheap. Test sight lines only until the first clear
+    // perch, preserving the original centre preference and tie order.
+    const candidates:{hold:Point,distance:number}[]=[]
+    for(const hold of this.holds){
+      if(hold.p.y<.55 || !g.project(hold.p,this.screen))continue
+      candidates.push({hold,distance:Math.abs(this.screen.x-.5)+Math.abs(this.screen.y-.56)})
+    }
+    candidates.sort((a,b)=>a.distance-b.distance)
+    for(const {hold} of candidates){
+      if(!this.sight.blocked(hold.p,g.camera.position) &&
+        !this.sight.blocked(hold.p,this.temp.copy(hold.p).setY(27)))return hold
+    }
+  }
+  private near(g:GlassFrame){
+    let best=Math.max(g.span*1.5,g.height*.22),found:Point|undefined
     for(const h of this.holds){
       if(h.p.y<.55 || !g.project(h.p,this.screen))continue
-      const distance=returning?Math.abs(this.screen.x-.5)+Math.abs(this.screen.y-.56):g.distance(this.uv,this.screen)
+      const distance=g.distance(this.uv,this.screen)
       if(distance<best && !this.sight.blocked(h.p,g.camera.position)){
-        if(returning && this.sight.blocked(h.p,this.temp.copy(h.p).setY(27)))continue
         found=h;best=distance
       }
     }
@@ -216,7 +229,7 @@ export class Gecko {
         return
       }
       if(!b.moving || b.remaining>9){
-        const h=this.near(g,true)
+        const h=this.launchPerch(g)
         if(h)b.go(h.site)
       }
     }
@@ -316,7 +329,7 @@ export class Gecko {
       this.alert=false;this.entering=0
       return false
     }
-    if(!this.alert && g.distance(this.uv,g.seam)<g.height*.53){
+    if(!this.alert && g.seesSeam(this.uv)){
       this.alert=true;this.clues++
       this.reaction=this.clues===1?2.3+this.random()*1.65:(this.sleeping?1.25:.22)+this.random()*1.18
       if(this.clues===1){
@@ -515,7 +528,7 @@ export class Gecko {
     this.retry=1
     // A camera parked at the bottom cannot see a branch. Keep the
     // return date and land over an open perch above the current view.
-    const h=this.near(g,true)??this.holds.find(h=>h.p.y>3 && !this.sight.blocked(h.p,this.temp.copy(h.p).setY(27)))
+    const h=this.launchPerch(g)??this.holds.find(h=>h.p.y>3 && !this.sight.blocked(h.p,this.temp.copy(h.p).setY(27)))
     if(!h)return
     this.landing=h;this.scale=1;this.called=false
     this.position.copy(h.p)

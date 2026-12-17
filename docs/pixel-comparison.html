@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Pixel’s first escape · Paldarium</title>
+<style>
+*{box-sizing:border-box}
+body{background:#082626;color:#faf9e9;font:16px/1.55 system-ui,sans-serif;margin:0}
+main{width:min(930px,94%);margin:36px auto}
+header,.line,.switches{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #395652;padding-bottom:14px}
+strong,h1{font-family:Georgia,serif}
+strong{font-size:25px}h1{font-size:clamp(31px,5vw,48px);line-height:1.1;margin:24px 0 16px;letter-spacing:-.025em}
+small,footer,p{color:#b7cfca}small{letter-spacing:.08em;text-transform:uppercase;font-weight:bold;font-size:12px}
+button{border:1px solid transparent;padding:.55em .9em;cursor:pointer;border-radius:30px;font:600 14px system-ui;background:transparent;color:#e0eee8}
+button[aria-pressed=true]{background:#fbf9e9;color:#123831}
+button:hover{border-color:#9ecdbb}
+.switches div{background:#112f30;padding:4px;border:1px solid #47625d;border-radius:40px}
+section{padding:20px 24px;background:#103433;border:1px solid #3d5e59;border-radius:18px;margin:20px 0}
+.before{color:#ffbd75}.after,em{color:#75efc7}em{font-style:normal}
+.line{font-variant-numeric:tabular-nums;font-weight:600}
+#graph{display:block;width:100%;height:clamp(210px,32vw,315px);margin:12px 0 0}
+input{accent-color:#75efc7;display:block;margin:0 0 4px 36px;width:calc(100% - 47px);cursor:ew-resize}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:18px}
+td,th{text-align:right;padding:7px 0;border-top:1px solid #355754}
+td:first-child,th:first-child{text-align:left}
+footer{font-size:14px}p{margin:0 0 20px}
+@media(max-width:600px){body{font-size:14px}section{padding:16px 12px}button{font-size:13px}main{margin-top:20px}}
+</style>
+<main>
+<header><strong><em>Pal</em>darium</strong><small>Gameplay review · 96 matched starts</small></header>
+<h1>When does Pixel get out?</h1>
+<p>Follow the share of runs where Pixel has escaped at least once. Change the screen or input frequency to see how the same 96 starts played out with wider peripheral vision.</p>
+<div class="switches">
+<div role="group" aria-label="Screen"><button data-width="3440">3440 × 1260</button><button data-width="1440">1440 × 900</button></div>
+<div role="group" aria-label="Input"><button data-input="0">Hands off</button><button data-input="60">Input every minute</button></div>
+</div>
+<section>
+<div class="line"><label for="day" id="label"></label><span class="before" id="old"></span><span class="after" id="now"></span></div>
+<svg id="graph" role="img" aria-label="Cumulative share of first escapes over 16 elapsed habitat days"></svg>
+<input type="range" min="0" max="16" step=".25" value="4" id="day" aria-label="Elapsed habitat days">
+<table><thead><tr><th>First escape</th><th class="before">Before</th><th class="after">Now</th></tr></thead><tbody id="stats"></tbody></table>
+</section>
+<p id="comparison"></p>
+<footer>Each habitat day lasts 12 active minutes at default speed. The same Pixel seeds replay four recorded Ambient tours with Leto’s rescue timings. A notice counts when Pixel sees an opening while trained and present. Input dislodges him on the glass or during a jump onto it. Each run ends at the first escape.</footer>
+</main>
+<script>
+const runs={"1440-0":{"times":[[4.48546,4.48546],[1.51935,1.51935],[3.30759,3.30759],[2.49296,2.49296],[3.06657,3.06657],[4.30222,4.30222],[2.28685,2.28685],[3.12991,3.12991],[5.01574,5.01574],[3.21667,3.21667],[4.18722,4.18722],[1.47213,1.47213],[1.47426,1.47426],[3.32259,3.32259],[3.46111,3.46111],[3.31935,3.31935],[1.41796,1.41796],[3.51861,3.51861],[2.27259,2.27259],[3.39259,3.39259],[3.39269,3.39269],[3.39324,3.39324],[2.42528,2.42528],[3.39389,3.39389],[1.52093,1.52093],[3.4638,3.4638],[1.51861,1.51861],[3.30444,3.30444],[3.30444,3.30444],[3.07037,3.07037],[5.15046,5.15046],[2.28519,2.28519],[3.21917,3.21917],[2.36528,2.36528],[2.28565,2.28565],[4.1137,4.1137],[3.51843,3.51843],[3.46176,3.46176],[2.42204,2.42204],[5.0713,5.0713],[2.48935,2.48935],[3.46139,3.46139],[3.39361,3.39361],[1.40981,1.40981],[3.39389,3.39389],[5.20361,5.20361],[2.27278,2.27278],[3.39417,3.39417],[2.49278,2.49278],[3.30519,3.30519],[3.30546,3.30546],[3.06741,3.06741],[4.11361,4.11361],[3.54704,3.54704],[3.47009,3.47009],[3.53065,3.53065],[2.28565,2.28565],[4.41454,4.41454],[3.13148,3.13148],[2.28639,2.28639],[4.24278,4.24278],[2.48685,2.48685],[2.41981,2.41981],[1.47454,1.47454],[3.45926,3.45926],[3.46148,3.46148],[5.07713,5.07713],[5.15148,5.15148],[2.27435,2.27435],[2.03713,2.03713],[3.18389,3.18389],[4.47435,4.47435],[1.33157,1.33157],[5.07222,5.07222],[5.41602,5.41602],[4.26889,4.26889],[3.46315,3.46315],[2.49296,2.49296],[3.46972,3.46972],[2.28593,2.28593],[3.21611,3.21611],[3.12954,3.12954],[2.36574,2.36574],[5.13398,5.13398],[5.27602,5.27602],[3.12074,3.12074],[3.51991,3.51991],[2.48657,2.48657],[3.46046,3.46046],[2.04398,2.04398],[5.15194,5.15194],[4.24269,4.24269],[5.06972,5.06972],[3.39269,3.39269],[5.20898,5.20898],[2.42528,2.42528]],"seen":[205,205],"eligible":[446,446]},"3440-0":{"times":[[6.1075,6.1063],[1.3325,1.3325],[4.26917,3.30454],[3.06815,3.06815],[3.30417,3.30565],[3.54574,4.11269],[8.41435,8.41435],[5.0763,2.36426],[3.1287,3.1287],[4.4737,4.4737],[3.12843,3.12843],[6.27491,6.27491],[2.48972,2.48972],[5.51833,5.51833],[6.36398,4.48435],[3.31843,3.31843],[2.4187,2.4187],[3.46056,3.46056],[2.27519,2.27519],[5.15231,5.15231],[3.39287,3.39287],[6.36435,7.12917],[4.47287,3.39269],[4.4737,4.4737],[4.48444,4.48444],[4.48343,4.48343],[3.06713,3.46481],[4.47315,4.47315],[4.44731,5.0462],[3.06833,3.06833],[5.33074,5.33074],[3.21602,3.12954],[4.26806,4.26806],[5.01528,3.53046],[6.34815,4.5175],[4.18787,4.18787],[5.07685,5.07685],[5.07676,4.2425],[4.48528,4.48528],[3.5188,3.5188],[2.48981,2.48981],[2.41917,2.41917],[3.3937,3.3937],[3.18389,2.42528],[8.24324,7.47194],[3.1862,3.1862],[5.27722,5.27722],[2.42537,2.42537],[1.33093,1.33093],[3.06731,3.06731],[3.54657,3.54657],[7.12111,3.46417],[3.46565,3.06778],[5.13389,4.44667],[3.46861,3.46861],[5.15148,5.15176],[3.12898,2.3637],[3.2163,3.2163],[4.11389,4.11389],[3.46972,3.46972],[5.07704,5.07704],[9.04769,7.30472],[7.21676,6.36454],[2.04194,2.04194],[4.51898,4.44667],[4.44694,1.41593],[2.42472,2.42472],[3.18528,3.18528],[4.48546,4.48546],[2.425,2.425],[3.39352,2.42426],[9.20269,2.34806],[12.11398,7.21731],[5.06972,5.06972],[4.41361,4.41361],[3.4625,3.30574],[4.18796,4.18796],[3.30435,3.30574],[3.2175,3.2175],[3.12722,3.12843],[5.27667,5.27667],[4.41519,4.41519],[4.18889,4.18889],[3.46898,3.46898],[2.42139,2.42139],[3.12065,3.12065],[7.21593,5.07065],[5.20333,3.5187],[3.46093,3.46093],[5.04704,3.46148],[3.54685,3.54685],[3.18398,2.42528],[5.20269,5.20269],[2.2725,2.2725],[7.31963,7.31963],[3.39333,2.27426]],"seen":[228,230],"eligible":[770,635]},"1440-60":{"times":[[3.46491,3.46491],[1.33333,1.33333],[3.54667,3.54667],[2.49278,2.49278],[3.06704,3.06704],[4.11278,4.11278],[6.49407,6.49407],[3.46991,3.46991],[3.47111,3.47111],[4.41426,4.41426],[7.39296,7.39296],[3.47028,3.47028],[2.48843,2.48843],[2.48926,2.48926],[2.48639,2.48639],[5.07019,5.07019],[5.13648,5.13648],[3.3187,3.3187],[6.4937,6.4937],[6.49269,6.49269],[3.545,3.545],[3.39361,3.39361],[4.41519,4.41519],[4.47315,4.47315],[3.54861,3.54861],[4.48528,4.48528],[1.33037,1.33037],[5.41491,5.41491],[5.13444,5.13444],[3.06815,3.06815],[4.24389,4.24389],[4.2425,4.2425],[5.47426,5.47426],[3.46981,3.46981],[4.30231,4.30231],[4.30278,4.30278],[4.24231,4.24231],[3.46148,3.46148],[2.48741,2.48741],[2.48713,2.48713],[5.04639,5.04639],[2.48815,2.48815],[5.15111,5.15111],[3.39241,3.39241],[5.07102,5.07102],[5.4687,5.4687],[1.4088,1.4088],[6.48741,6.48741],[2.49287,2.49287],[3.07065,3.07065],[3.46398,3.46398],[3.46407,3.46407],[3.46343,3.46343],[3.07037,3.07037],[6.4937,6.4937],[4.24093,4.24093],[4.47481,4.47481],[4.41444,4.41444],[7.39343,7.39343],[7.39296,7.39296],[7.06861,7.06861],[3.31954,3.31954],[2.4863,2.4863],[1.47556,1.47556],[3.31926,3.31926],[1.47481,1.47481],[3.39296,3.39296],[4.24306,4.24306],[4.48361,4.48361],[8.41537,8.41537],[3.54472,3.54472],[4.47463,4.47463],[3.46444,3.46444],[4.48528,4.48528],[3.54639,3.54639],[3.30537,3.30537],[3.0687,3.0687],[3.46537,3.46537],[7.06694,7.06694],[3.47028,3.47028],[4.47324,4.47324],[3.21833,3.21833],[9.15111,9.15111],[5.13315,5.13315],[5.1525,5.1525],[3.31889,3.31889],[4.48602,4.48602],[2.48806,2.48806],[2.48676,2.48676],[2.48722,2.48722],[5.15167,5.15167],[4.24259,4.24259],[5.47037,5.47037],[5.0688,5.0688],[5.41639,5.41639],[4.415,4.415]],"seen":[231,231],"eligible":[719,719]},"3440-60":{"times":[[5.47083,5.06944],[15.31963,4.48537],[3.06898,3.06815],[2.49407,2.49407],[3.54713,3.54713],[3.30556,3.30556],[7.46463,6.49333],[5.07741,5.15102],[7.31981,6.48657],[4.41509,4.41509],[3.47139,3.47139],[3.2162,3.2162],[3.46056,3.46056],[3.32009,3.32009],[4.48389,6.10657],[2.48806,2.48565],[3.32046,3.32046],[2.48741,2.48741],[5.07676,5.07676],[5.33056,5.07694],[5.07139,5.07139],[3.39519,3.39519],[7.46231,7.46231],[8.48444,8.48444],[4.48528,4.48528],[4.48537,4.48444],[5.47694,2.49352],[2.4962,2.4962],[3.5487,3.5487],[3.54778,3.54759],[8.47435,5.1525],[4.24324,4.24324],[11.06731,6.48731],[5.41667,6.48713],[10.49315,10.49315],[4.30194,4.30194],[6.49287,6.49287],[3.12111,5.07639],[7.21694,5.20269],[2.48759,3.32046],[2.4887,2.4887],[2.4862,2.4862],[5.15102,5.15102],[3.39324,3.39435],[7.21731,7.21722],[9.47546,9.47546],[3.39343,3.39343],[6.48778,5.47769],[1.33185,1.33185],[5.07019,5.07019],[3.30667,3.30667],[5.41574,5.41574],[6.03556,3.06769],[3.54657,3.54657],[7.54778,7.0687],[4.24296,4.24296],[3.21667,3.21667],[5.4162,5.4162],[7.54481,7.54481],[5.40926,5.40926],[3.46083,3.46083],[5.15204,3.32037],[4.48509,2.48731],[3.32037,3.32037],[3.46074,3.46074],[1.4163,1.4163],[3.39278,3.39278],[3.5463,3.39528],[8.2425,8.2425],[9.41611,7.46806],[3.395,3.395],[5.41602,3.39333],[2.49259,2.49259],[4.48565,3.30731],[6.4875,6.48722],[3.54944,3.54852],[5.40889,5.40889],[3.30509,3.30509],[4.24213,4.24213],[5.07741,5.07741],[6.04074,4.41602],[4.41417,4.41417],[6.03556,7.39269],[6.34843,7.39306],[2.4875,2.4875],[3.31954,3.31954],[4.48528,4.48528],[5.07028,4.485],[3.31944,3.31944],[2.48713,2.48713],[5.33046,5.15194],[7.46417,7.46417],[10.4938,9.07593],[8.47352,8.41657],[6.48648,3.54435],[8.48694,9.07093]],"seen":[224,231],"eligible":[1006,867]}}
+const el=id=>document.getElementById(id)
+let width=3440,input=0
+const slider=el('day'),graph=el('graph')
+function draw(){
+ const t=Number(slider.value),{times,seen,eligible}=runs[width+'-'+input],N=times.length
+ const w=graph.clientWidth,h=graph.clientHeight,X=x=>36+x/16*(w-47),Y=n=>h-34-n/N*(h-48)
+ const values=[0,1].map(k=>times.map(r=>r[k]).sort((a,b)=>a-b))
+ const count=values.map(xs=>xs.filter(d=>d<=t).length)
+ el('label').textContent=t+' days · '+t*12+' min'
+ slider.setAttribute('aria-valuetext',t+' days, '+count[0]+' escapes before and '+count[1]+' now')
+ el('old').textContent='┄ Before '+count[0]+'/'+N
+ el('now').textContent='━ Now '+count[1]+'/'+N
+ let svg=''
+ for(let i=0;i<=4;i++){
+  const y=Y(i*N/4)
+  svg+='<path stroke="#395956" d="M36 '+y+'H'+X(16)+'"/><text x="0" y="'+(y+4)+'">'+i*25+'%</text>'
+ }
+ for(let i=0;i<=16;i+=w<480?4:2)svg+='<text text-anchor="middle" x="'+X(i)+'" y="'+(h-10)+'">'+i+'</text>'
+ svg+='<path stroke="#adc6bb" d="M'+X(t)+' 6V'+Y(0)+'"/>'
+ for(const k of [1,0]){
+  const color=k?'#75efc7':'#ffbd75'
+  const path=values[k].map((d,i)=>'H'+X(d)+'V'+Y(i+1)).join('')
+  svg+='<path fill="none" stroke="'+color+'" stroke-width="'+(k?3.5:2)+'" stroke-dasharray="'+(k?'none':'5 4')+'" d="M36 '+Y(0)+path+'H'+X(16)+'"/><circle cx="'+X(t)+'" cy="'+Y(count[k])+'" r="'+(k?6:3.5)+'" fill="'+color+'"/>'
+ }
+ graph.innerHTML='<g fill="#b7cfca" font-size="11">'+svg+'</g>'
+}
+function select(){
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.input?+b.dataset.input===input:+b.dataset.width===width))
+ const {times,seen,eligible}=runs[width+'-'+input]
+ const values=[0,1].map(k=>times.map(r=>r[k]).sort((a,b)=>a-b))
+ const q=(k,f)=>{const n=f*(times.length-1),xs=values[k];return (xs[Math.floor(n)]+(n%1)*(xs[Math.ceil(n)]-xs[Math.floor(n)])).toFixed(2)+' days'}
+ const row=(s,f)=>'<tr><td>'+s+'</td><td>'+f(0)+'</td><td>'+f(1)+'</td></tr>'
+ el('stats').innerHTML=row('Median',k=>q(k,.5))+row('90th percentile',k=>q(k,.9))+row('Openings noticed',k=>(100*seen[k]/eligible[k]).toFixed(1)+'%')
+ const earlier=times.filter(([a,b])=>b<a).length,later=times.filter(([a,b])=>b>a).length
+ el('comparison').textContent=earlier+later?'Pixel escaped earlier in '+earlier+' runs, at the same time in '+(times.length-earlier-later)+' and later in '+later+'.':'All 96 escape times matched exactly. The two curves overlap at this screen size.'
+ draw()
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.width)width=+b.dataset.width;else input=+b.dataset.input;select()})
+slider.oninput=draw
+window.addEventListener('resize',draw)
+select()
+</script>
+</html>

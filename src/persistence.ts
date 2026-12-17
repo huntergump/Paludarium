@@ -1,5 +1,5 @@
 import { Checkpoints } from './checkpoints'
-import { snapshot, type Snapshot } from './save'
+import { restoreGuest, snapshot, type Snapshot } from './save'
 import { account, type Account } from './account'
 
 const path='/api/habitat'
@@ -14,7 +14,7 @@ function localSession():Session{
   const raw=localStorage.getItem(key)
   if(!raw)return {account:null,revision:0,state:null,elapsed:0}
   const {state,revision,savedAt}=JSON.parse(raw)
-  return {account:null,revision,state:snapshot.parse(state),elapsed:Math.max(0,(Date.now()-savedAt)/1000)}
+  return {account:null,revision,state:restoreGuest(state),elapsed:Math.max(0,(Date.now()-savedAt)/1000)}
 }
 
 export async function openHabitat():Promise<Session|undefined>{

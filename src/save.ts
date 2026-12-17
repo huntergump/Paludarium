@@ -351,6 +351,16 @@ export const snapshot=z.strictObject({
 })
 export type Snapshot=z.infer<typeof snapshot>
 
+// Older local saves could keep the Science result on screen after the
+// speaker left. Discard just that animation. API writes stay strict.
+export function restoreGuest(state:Snapshot){
+  const school=state?.school
+  if(school?.lab?.[0]===-1 && school.speakers?.[1]?.[0]===-1){
+    return snapshot.parse({...state,school:{...school,lab:undefined}})
+  }
+  return snapshot.parse(state)
+}
+
 export const saveRequest=z.strictObject({
   revision:z.int().check(z.gte(0),z.lt(2147483647)),state:snapshot,
 })

@@ -16,7 +16,7 @@ import { roster, desk, periodAt, periods, profiles } from '../src/world/schoolDa
 import { schoolModel } from '../src/world/schoolModel.ts'
 import { makeUniforms } from '../src/world/space.ts'
 import { story, resolveSubject, subjectKey } from '../src/world/events.ts'
-import { snapshot } from '../src/save.ts'
+import { restoreGuest, saveRequest, snapshot } from '../src/save.ts'
 
 const water=schoolWater(layout,banks,pipe)
 function setup(seed=75,save,positions,habitat){
@@ -183,6 +183,38 @@ test('a witnessed tag gets its delayed call even in the quieter speech mode',()=
   ref.speech.update(1.4)
   assert.equal(ref.speech.text,'Clean tag. Play on.')
   assert.equal(ref.speech.show(true,1),true)
+})
+
+test('a Science result survives the presenter sitting down without recalling or rewarding them twice',()=>{
+  const {academy:a,school}=setup(147747756)
+  a.enrol(6,11.25)
+  for(let i=0;i<180 && !a.lab.finish;i++)a.update(1/15,6,11.25+i/450)
+  assert.ok(a.lab.active && a.lab.finish>0)
+  const presenter=a.rooms[1].actor
+  assert.ok(presenter>=0)
+  // Reproduce a seat arrival during the final 1.7 seconds of the animation.
+  a.rooms[1].actor=-1
+  const state={format:1,settings:{motion:true,paused:false,bubbles:true},
+    camera:{mode:'ambient',x:0,y:6,turn:0,zoom:1,tour:0},
+    clock:{mode:'cycle',day:6,hour:11.67,weather:'clear'},
+    stones:Array.from({length:6},(_,i)=>[i,1,0,0,0,1]),school:a.snapshot()}
+  const saved=saveRequest.parse({revision:1,state}).state.school
+  assert.equal(saved.lab[0],presenter)
+  assert.equal(saved.speakers[1][0],-1)
+  const {academy:b,book}=setup(1,saved,school.snapshot())
+  b.update(0,6,11.67)
+  assert.equal(b.rooms[1].actor,-1)
+  assert.deepEqual(b.lab,a.lab)
+  for(let i=0;i<30;i++)b.update(1/15,6,11.67+i/450)
+  assert.equal(b.snapshot().lab,undefined)
+  assert.ok(!book.history.some(e=>e[2][2]==='trial'))
+
+  state.school.lab[0]=-1
+  assert.equal(saveRequest.safeParse({revision:1,state}).success,false)
+  const recovered=restoreGuest(state)
+  assert.equal(recovered.school.lab,undefined)
+  assert.deepEqual(recovered.school.scores,saved.scores)
+  assert.throws(()=>restoreGuest({...state,format:2}))
 })
 
 test('a live lab and the fish positions survive saving during a jump',()=>{

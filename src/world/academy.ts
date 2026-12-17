@@ -102,7 +102,8 @@ export class Academy {
   fed=0
   flights=0
   breakLeft=0
-  lab={active:false,elapsed:0,finish:0,winner:0,rate:[0,0]}
+  // The result can still be on screen after the presenter sits down.
+  lab={active:false,presenter:-1,elapsed:0,finish:0,winner:0,rate:[0,0]}
   constructor(school:FishSchool,book:Book,sight:Pick<Sight,'blocked'>,seed:number,save?:Save,habitat?:Fashion){
     this.school=school
     this.book=book
@@ -159,7 +160,7 @@ export class Academy {
       nextVisit:this.nextVisit,fed:this.fed,
       speakers:this.resume?.speakers??this.rooms.map(r=>[r.actor,r.inside,r.challenger]),
       visitor:this.visitor,exhibit:this.exhibit,presented:this.presented,trial:this.trial,flights:this.flights,
-      lab:this.resume?.lab??(this.lab.active?[this.rooms[1].actor,this.lab.elapsed,this.lab.finish,
+      lab:this.resume?.lab??(this.lab.active?[this.lab.presenter,this.lab.elapsed,this.lab.finish,
         this.lab.winner===0?0:1,this.lab.rate[0],this.lab.rate[1]]:undefined),
       lessons:this.resume?.lessons??this.rooms.map(r=>[r.elapsed,r.flags,r.joker])}
   }
@@ -255,9 +256,9 @@ export class Academy {
       order.forEach((id,i)=>this.seats[id]=desk(r,i))
     }
     if(this.phase==='lesson' && restore && saved.lab){
-      const [actor,elapsed,finish,winner,first,second]=saved.lab
-      this.rooms[1].actor=actor
-      this.lab={active:true,elapsed,finish,winner,rate:[first,second]}
+      const [presenter,elapsed,finish,winner,first,second]=saved.lab
+      if(!saved.speakers)this.rooms[1].actor=presenter
+      this.lab={active:true,presenter,elapsed,finish,winner,rate:[first,second]}
     }
     if(this.phase==='lesson' && !restore)this.trial=(this.trial+1+Math.floor(this.rng()*2))%3
   }
@@ -328,7 +329,7 @@ export class Academy {
       }else if(r===1){
         const lab=this.lab
         lab.rate=[.22+this.rng()*.22,.25+this.rng()*.23]
-        lab.active=true;lab.elapsed=lab.finish=0
+        lab.active=true;lab.presenter=speaker;lab.elapsed=lab.finish=0
         lab.winner=this.rng()<.5?0:1
         room.actor=speaker
         this.say(speaker,prompts[this.trial][1+lab.winner],0,true)
@@ -447,9 +448,8 @@ export class Academy {
     // Both the visible trial and the answer use the same measured travel.
     const a=this.progress(0),b=this.progress(1)
     if(a<1 && b<1)return
-    const winner=this.trial===2?(this.lab.rate[0]>.33?0:1):a>=b?0:1,id=this.rooms[1].actor
+    const winner=this.trial===2?(this.lab.rate[0]>.33?0:1):a>=b?0:1,id=lab.presenter
     lab.finish=dt
-    if(id<0)return
     this.say(25,[['Small bubble wins!','Big bubble wins!'],['Gold hit first!','Green hit first!'],['Three beads!','Four beads!']][this.trial][winner])
     this.reward(id,winner===lab.winner?17:6)
     const other=this.rooms[1].challenger

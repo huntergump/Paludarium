@@ -252,6 +252,49 @@ test('the closed event log deflects a walk, and a visible branch gives Pixel a w
   assert.ok(a.position.distanceTo(target.p)<.001)
 })
 
+test('Pixel checks the closest perches first and needs a clear path to the camera and sky',()=>{
+  const {d}=family(),g=pane(),a=resident(d,g)
+  const positions=[.34,.24,.08,.02,.04].map(x=>({p:new Vector3(x,2,0)}))
+  a.holds=positions
+  g.project=(p,out)=>{out.set(.5+p.x,.56);return true}
+  const checks=[]
+  a.sight={blocked(p,to){
+    const camera=to===g.camera.position
+    checks.push([p.x,camera])
+    return camera?p.x===.02:p.x===.04
+  }}
+  assert.equal(a.launchPerch(g),positions[2])
+  assert.deepEqual(checks,[[.02,true],[.04,true],[.04,false],[.08,true],[.08,false]])
+  a.sight={blocked:()=>true}
+  assert.equal(a.launchPerch(g),undefined)
+})
+
+test('Pixel notices the same peripheral movement on ultrawide glass but must walk the full distance',()=>{
+  const {d}=family(),g=pane()
+  for(const [w,h] of [[1440,900],[3440,1260]]){
+    frameCamera(g.camera,w,h)
+    g.resize(w,h)
+    g.log({left:w-365,width:327,right:w-38,top:h-198,height:165},true,true)
+    const start=g.seam.clone()
+    start.x-=.30
+    assert.ok(g.seesSeam(start))
+    assert.ok(!g.seesSeam(g.seam.clone().setX(g.seam.x-.34)))
+    assert.ok(!g.seesSeam(g.seam.clone().setY(g.seam.y-.54)))
+    assert.ok(Math.abs(g.distance(start,g.seam)-.30*w)<.001)
+    const a=resident(d,g,{glass:start.toArray()})
+    a.random=()=>0
+    d.onLetoFlip()
+    geckoSteps(a,g,.1)
+    assert.equal(a.clues,1)
+    assert.ok(a.gap<2)
+    assert.ok(a.uv.distanceTo(start)<.00001)
+    geckoSteps(a,g,2)
+    assert.equal(a.escapes,0)
+  }
+  g.resize(900,1200)
+  assert.ok(g.seesSeam(g.seam.clone().setX(g.seam.x-.45)))
+})
+
 test('only a visible Leto rescue gives Pixel a clue, a miss earns a stakeout, and an escape lasts 2–3 days',()=>{
   const {d}=family(),g=pane(),events=[]
   d.report=(...f)=>events.push(f)

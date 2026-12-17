@@ -1,8 +1,13 @@
 // Run with node --experimental-strip-types tools/review-habitat.mjs [days] [ticks/second] [seeds ...]
+// PIXEL_REVIEW=1 records rescues. PIXEL_REVIEW=record also saves Ambient
+// camera paths for replay in tmp/ambient-<seed>.bin.
+// Use ultrawide or old-wide for a paired 3440 × 1260 awareness check.
 // Set NO_MANTIS=1 for the paired fly competition control run.
 // CRAB_REVIEW=full, no-tags or no-lure adds traces for tools/summarize-raids.mjs.
 // The real residents and collision geometry, with no user input, GPU or database.
 import { traceRaids } from './trace-raids.mjs'
+import { pixelReview } from './review-pixel.mjs'
+import { mkdirSync,writeFileSync } from 'node:fs'
 import { schoolReview } from './school-review.mjs'
 import { banks, crabPaths, layout, make, sight } from '../tests/residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
@@ -39,13 +44,13 @@ const dt=1/hz
 
 // Project the same events through both the free tour and the live director.
 // Only test framing here. A resident in frame may still be behind a leaf.
-function ambientReview(g,fashion,drain,academy){
+function ambientReview(g,fashion,drain,academy,width=1440,height=900){
   const field={toggleAttribute(){}}
   globalThis.document={querySelector:()=>field}
   const views=[undefined,new AmbientDirector(g,fashion,drain,academy)].map(director=>{
     const ui={camera:'ambient',revision:1,crab:-1,paused:false}
     const view=viewpoint({addEventListener(){}},ui,()=>{}, {},()=>{},director)
-    view.resize(1440,900)
+    view.resize(width,height)
     return view
   })
   delete globalThis.document
@@ -92,12 +97,21 @@ function run(seed){
   const stage=process.env.NO_MANTIS==='1'?undefined:new Theatre(drain,sight,1)
   const mode=process.env.CRAB_REVIEW
   const raids=mode?traceRaids(game,flies,stage,mode):undefined
-  const review=ambientReview(g,fashion,drain,academy)
+  const pixelMode=process.env.PIXEL_REVIEW
+  const ultrawide=pixelMode==='ultrawide'||pixelMode==='old-wide'
+  const width=ultrawide?3440:1440,height=ultrawide?1260:900
+  const review=ambientReview(g,fashion,drain,academy,width,height)
   const pixel=new Gecko(drain,sight,clock.day+clock.hour/24,undefined,randomSource(seed+184))
   const glass=new GlassFrame(review.directed.camera)
-  glass.resize(1440,900)
+  glass.resize(width,height)
+  if(pixelMode==='old-wide')glass.seesSeam=p=>glass.distance(p,glass.seam)<height*.53
   // Fixed approximation of the collapsed three-row log in this 1× tour.
-  const logBox={left:1075,width:327,right:1402,top:702,height:165}
+  const right=width-(ultrawide?56:38)
+  const logBox={left:right-327,width:327,right,top:height-(ultrawide?211:198),height:165}
+  const spy=pixelMode?pixelReview(pixel,glass,dt):null
+  const wide=pixelMode==='record'?ambientReview(g,fashion,drain,academy,3440,1260):null
+  const frames=wide?new Float64Array(2*3*hz*habitatDay*days):null
+  let cursor=0
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
   const records=()=>[gus.meals,g.meals,o.meals,o.pokes,...game.pair.map(c=>c.captures),...game.pair.map(c=>c.tags),
@@ -187,9 +201,22 @@ function run(seed){
       garden.update(dt,day,hour)
       fashion.update(dt,day)
       review.step()
+      if(wide){
+        wide.directed.update(dt)
+        for(const {camera:c} of [review.directed,wide.directed]){
+          // In Ambient the camera has zero lift, 1× zoom and yaw only.
+          const swing=c.rotation.y
+          frames[cursor++]=c.position.x-23*Math.sin(swing)
+          frames[cursor++]=3.9+(c.position.y-1.06)/.55
+          frames[cursor++]=swing
+        }
+      }
       glass.log(logBox,book.history.length>0,pixel.gap>0)
-      pixel.update(dt,day,hour,glass)
+      if(spy)spy.tick(day,hour)
+      else pixel.update(dt,day,hour,glass)
+      const residentsMs=spy?performance.now()-started:0
       sample.update(cost)
+      const afterPixel=spy?performance.now():0
       stones.update(dt)
       flies.update(dt,clock.rain,isNight)
       g.newDay(day)
@@ -222,6 +249,7 @@ function run(seed){
       if(p.alibi!==alibi)review.event('lunch',p.position)
       if(!bluff && p.bluff)review.event('bluff',p.position)
       comment(dt)
+      if(spy)spy.cost(residentsMs+performance.now()-afterPixel)
       if(i%hz!==0)continue
       const scores=game.pair[0].captures+game.pair[1].captures
       sinceCapture=scores===captures?sinceCapture+1:0
@@ -266,7 +294,13 @@ function run(seed){
       if(i%(hz*5)===0){
         const state=read()
         const result=snapshot.safeParse(state)
-        if(!result.success)process.exitCode=1
+        if(!result.success){
+          process.exitCode=1
+          for(const issue of result.error.issues){
+            const value=issue.path.reduce((o,key)=>o?.[key],state)
+            console.error(JSON.stringify({seed,cycle,day,hour,path:issue.path,value,reason:issue.message}))
+          }
+        }
         for(const issue of result.error?.issues??[])bad[issue.path.join('.')]=issue.message
         sizes.push(Buffer.byteLength(JSON.stringify({revision:10000,state})))
       }
@@ -286,8 +320,12 @@ function run(seed){
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),school:sample.result(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
-      events:book.history.length,eventCounts,classroom,gecko,meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
+      events:book.history.length,eventCounts,classroom,gecko,pixelReview:spy?.finish(),meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
       meanSpeech:+(totals.talk/n).toFixed(2),quiet:+(totals.important/n).toFixed(2),peakBubbles,...percentages}))
+  }
+  if(frames){
+    mkdirSync('tmp',{recursive:true})
+    writeFileSync('tmp/ambient-'+seed+'.bin',frames)
   }
 }
 for(const seed of seeds.length?seeds:[75,3,99])run(seed)

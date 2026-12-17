@@ -55,6 +55,10 @@ export class GlassFrame {
   distance(p:Vector2,q:Vector2){
     return Math.hypot((p.x-q.x)*this.width,(p.y-q.y)*this.height)
   }
+  // Extend peripheral vision beyond 16:10. Walking still uses pixel distance.
+  seesSeam(p:Vector2){
+    return Math.hypot((p.x-this.seam.x)*Math.min(this.aspect,1.6),p.y-this.seam.y)<.53
+  }
   private direction(p:Vector2){
     const c=this.camera,e=c.projectionMatrix.elements
     return this.ray.set((p.x*2-1+e[8])/e[0],(1-2*p.y+e[9])/e[5],-1).applyQuaternion(c.quaternion)
