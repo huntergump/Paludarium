@@ -66,10 +66,20 @@ export function fishView(academy:Academy,ui:ReturnType<typeof controls>,derby:De
   menu.onchange=()=>ui.nextFish(Number(menu.value))
   get('fish-prev').onclick=()=>ui.nextFish(ui.fish-1)
   get('fish-next').onclick=()=>ui.nextFish()
+  const followPilot=get('follow-pilot')
+  followPilot.onclick=()=>{
+    const pilot=academy.habitat?.air?.pilot
+    if(!pilot)return
+    ui.dragonfly=pilot.index
+    ui.select('dragonfly')
+  }
 
   function update(aspect:number){
     raceStatus()
     if(ui.camera!=='fish')return
+    const pilot=ui.fish===0?academy.habitat?.air?.pilot:undefined
+    followPilot.hidden=!pilot
+    if(pilot && followPilot.textContent!=='Follow '+pilot.name)followPilot.textContent='Follow '+pilot.name
     const r=derby.racers[ui.fish-fish.length]
     if(r){
       const t=riders[r.id]
@@ -98,13 +108,13 @@ export function fishView(academy:Academy,ui:ReturnType<typeof controls>,derby:De
       bio.textContent=t.role+'. '+t.habit
       label.textContent=t.species+' · '+t.cm+' cm'
     }
-    const goal=t.index===0 && academy.flights?'Catch another dragonfly ride':profiles[ui.fish][1]
+    const goal=pilot?'Meet '+pilot.name+' at the surface':profiles[ui.fish][1]
     const drill=academy.school.drill
     const text=drill?.active?(drill.returning?'All clear · Back to school':'Water is Frozen · Far-right drain'):academy.summary(ui.fish)
     if(bell.textContent!==text)bell.textContent=text
     const [mood,hunger,wins]=academy.scores[ui.fish]
     ui.readMeters(hunger,profiles[ui.fish][0],mood)
-    const task=goal+' · '+wins+(wins===1?' success':' successes')
+    const task=goal+' · '+(t.index===0?academy.flights+(academy.flights===1?' flight':' flights'):wins+(wins===1?' success':' successes'))
     if(note.textContent!==task)note.textContent=task
     if(status.textContent!==f.status)status.textContent=f.status
     if(ui.closeUp && academy.phase==='lesson' && t.adult && t.index<27 && f.course?.ready){

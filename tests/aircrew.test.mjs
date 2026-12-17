@@ -7,6 +7,7 @@ import { Lagoon } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { dragonflyModels } from '../src/world/dragonflyModel.ts'
 import { makeUniforms } from '../src/world/space.ts'
+import { snapshot } from '../src/save.ts'
 import { Speech } from '../src/world/speech.ts'
 import { make, crabPaths as paths, sight, water } from './residents.mjs'
 
@@ -133,6 +134,46 @@ test('a static trap drops the stolen shell once, then sends the crab home',()=>{
   assert.equal(r.c.sprung,1)
 })
 
+test('Skiff’s pilot declines both crews, including the emergency hire at a cage',()=>{
+  const r=round(),{air,v}=r
+  const d=air.pilot
+  assert.ok(d && !d.available)
+  assert.equal(air.members.filter(m=>m.available).length,2)
+  air.hire(d,0)
+  air.hire(d,1)
+  assert.equal(d.team,-1)
+  spring(r,1)
+  v.caged=6
+  d.position.copy(v.latch())
+  air.decide(d)
+  assert.equal(d.team,-1)
+  assert.equal(d.role,'wild')
+  assert.equal(d.order,'lookout')
+  assert.ok(v.detained)
+  const rows=air.snapshot(),schema=snapshot.shape.dragonflies
+  const saved=rows.find(row=>row.pilot)
+  assert.ok(saved)
+  assert.ok(!schema.safeParse([{...saved,team:0,role:'recon'}]).success)
+  assert.ok(!schema.safeParse([saved,{...saved,seed:saved.seed+1}]).success)
+  const copy=round().air
+  copy.restore(schema.parse(rows.reverse()))
+  assert.equal(copy.pilot.seed,d.seed)
+  assert.notEqual(copy.pilot.index,d.index)
+  assert.equal(copy.pilot.name,d.name)
+})
+
+test('old saves keep every hired dragonfly and reserve the next wild arrival if needed',()=>{
+  const {air}=round()
+  const legacy=air.snapshot().slice(0,2).map(({pilot,...row},team)=>({...row,team,role:'recon'}))
+  air.restore(legacy)
+  assert.equal(air.pilot,undefined)
+  air.arrival=0
+  air.update(.05)
+  for(const row of legacy)assert.equal(air.crew(row.team,row.role).seed,row.seed)
+  assert.equal(air.pilot.team,-1)
+  assert.equal(air.snapshot().filter(row=>row.pilot).length,1)
+})
+
 test('natural air recruitment fills separate jobs and delivers scouting reports',()=>{
   const {game,air}=round()
   for(let i=0;i<2200;i++){
@@ -145,6 +186,7 @@ test('natural air recruitment fills separate jobs and delivers scouting reports'
   }
   const rows=air.snapshot()
   assert.equal(rows.filter(d=>d.team<0).length,3)
+  assert.equal(rows.filter(d=>d.pilot && d.team<0).length,1)
   assert.equal(new Set(air.members.map(d=>d.name)).size,7)
   const copy=round().air
   copy.restore(rows)

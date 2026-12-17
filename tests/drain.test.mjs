@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraBounds, frameCamera } from '../src/world/view.ts'
-import { PerspectiveCamera, Texture } from 'three'
+import { PerspectiveCamera, Texture, Vector3 } from 'three'
+import { Gecko } from '../src/world/gecko.ts'
+import { GlassFrame } from '../src/world/glass.ts'
+import { geckoModel } from '../src/world/geckoModel.ts'
 import { banks, crabPaths, layout, make, sight, water } from './residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
 import { Chameleon } from '../src/world/chameleon.ts'
@@ -54,6 +57,197 @@ function family(seed=75){
   }
   return {d,f,g,r:d.radio,save}
 }
+function pane(){
+  const camera=new PerspectiveCamera(60,1,.35,115)
+  frameCamera(camera,1440,900)
+  const glass=new GlassFrame(camera)
+  glass.resize(1440,900)
+  glass.visible=true;glass.seam.set(.81,.78)
+  return glass
+}
+function resident(d,glass,overrides={},seed=75){
+  const defaults=new Gecko(d,sight,1,undefined,randomSource(seed)).snapshot()
+  const save=snapshot.shape.pixel.parse({...defaults,jumps:1,attempts:6,...overrides})
+  const a=new Gecko(d,sight,1,save,randomSource(seed))
+  a.update(0,1,12,glass)
+  return a
+}
+function geckoSteps(a,g,seconds,at=1.5){
+  for(let i=0;i<Math.round(seconds*20);i++)a.update(.05,Math.floor(at),at%1*24,g)
+}
+
+test('Pixel must practise and spend 1–3 habitat days learning before he can stick, even across saves',()=>{
+  const {d}=family(),g=pane(),events=[]
+  d.report=(...f)=>events.push(f)
+  let a=new Gecko(d,sight,1.25,undefined,randomSource(89))
+  let date=1.25,missed=0,reloaded=false
+  assert.ok(a.learnAt>=2.25 && a.learnAt<=4.25)
+  while(date<=4.25 && !a.jumps){
+    const state=a.state
+    a.update(.065,Math.floor(date),date%1*24,g)
+    if(state==='launch' && a.state==='fall')missed++
+    if(missed===2 && !reloaded && a.state==='land'){
+      const saved=snapshot.shape.pixel.parse(a.snapshot())
+      a=new Gecko(d,sight,date,saved,randomSource(22))
+      assert.equal(a.learnAt,saved.learnAt)
+      assert.equal(a.attempts,2)
+      reloaded=true
+    }
+    date+=.065/720
+  }
+  assert.ok(reloaded && missed>=3 && date>=a.learnAt)
+  assert.equal(a.state,'glass')
+  assert.equal(events.filter(([k,t])=>k==='pixel' && t==='glass').length,1)
+  assert.match(d.rumour.line,/Pixel/)
+  assert.ok(a.attempts===missed+1)
+})
+
+test('the gecko stays belly-out at the same viewport point through an ultrawide pan and zoom, then falls on input',()=>{
+  const {d}=family(),g=pane()
+  const a=resident(d,g,{glass:[.38,.26]})
+  const old=a.position.clone()
+  g.resize(3440,1240)
+  frameCamera(g.camera,3440,1240,14,6,Math.PI/9,2.7)
+  a.update(0,1,12,g)
+  const ndc=a.position.clone().project(g.camera)
+  assert.ok(Math.abs(ndc.x+.24)<1e-6 && Math.abs(ndc.y-.48)<1e-6)
+  assert.ok(old.distanceTo(a.position)>8)
+  const belly=new Vector3(0,-1,0).applyQuaternion(a.rotation)
+  assert.ok(belly.dot(g.camera.getWorldDirection(new Vector3()))<-.999)
+  let splashes=0
+  a.splash=()=>splashes++
+  a.disturb()
+  geckoSteps(a,g,.1)
+  assert.equal(a.state,'fall')
+  geckoSteps(a,g,.75)
+  assert.equal(splashes,1)
+  assert.equal(a.state,'skim')
+  for(let t=0;t<300 && a.state!=='land';t++)a.update(.05,1,12,g)
+  assert.equal(a.state,'land')
+  assert.match(a.branch.trail,/^drift-/)
+})
+
+test('the closed event log deflects a walk, and a visible branch gives Pixel a way off the glass',()=>{
+  const {d}=family(),g=pane()
+  g.log({left:1075,width:327,right:1402,top:702,height:165},true,false)
+  const a=resident(d,g,{glass:[.9,.55]})
+  a.target.set(.89,.88)
+  a.wait=0
+  geckoSteps(a,g,1.3)
+  assert.ok(a.uv.y<g.seam.y && !a.clues)
+  const h=a.holds.find(h=>h.site.trail==='cove' && h.p.y>1 && !sight.blocked(h.p,g.camera.position))
+  assert.ok(g.project(h.p,a.uv))
+  a.excursion=0
+  geckoSteps(a,g,.12)
+  assert.equal(a.state,'back')
+  const target=a.landing
+  geckoSteps(a,g,.7)
+  assert.equal(a.state,'land')
+  assert.ok(a.position.distanceTo(target.p)<.001)
+})
+
+test('only a visible Leto rescue gives Pixel a clue, a miss earns a stakeout, and an escape lasts 2–3 days',()=>{
+  const {d}=family(),g=pane(),events=[]
+  d.report=(...f)=>events.push(f)
+  const a=resident(d,g,{glass:[.8,.71]})
+  const flip=by=>{d.milo.beat='back';assert.ok(d.flip(by))}
+  flip('friend')
+  assert.equal(a.gap,0)
+  g.visible=false
+  flip('Leto')
+  assert.ok(a.gap>=2 && a.gap<=5)
+  geckoSteps(a,g,.3)
+  assert.equal(a.clues,0)
+  g.visible=true
+  a.random=()=>0
+  flip('Leto')
+  geckoSteps(a,g,2.1)
+  assert.equal(a.clues,1)
+  assert.equal(a.state,'glass')
+  assert.ok(events.some(([,name])=>name==='miss'))
+  geckoSteps(a,g,2)
+  assert.ok(a.sleeping && g.distance(a.uv,g.seam)<g.span)
+  a.random=()=>.72
+  flip('Leto')
+  geckoSteps(a,g,4)
+  assert.equal(a.state,'away')
+  assert.ok([3.5,4.5].includes(a.returnAt))
+  assert.equal(a.escapes,1)
+  const b=new Gecko(d,sight,2,snapshot.shape.pixel.parse(a.snapshot()))
+  geckoSteps(b,g,.2,b.returnAt-.01)
+  assert.equal(b.state,'away')
+  geckoSteps(b,g,2,b.returnAt)
+  assert.equal(b.state,'chute')
+  assert.match(b.speech.text,/Ahhh/)
+  geckoSteps(b,g,3.1,b.returnAt)
+  assert.equal(b.state,'land')
+  assert.equal(b.version,2)
+  assert.equal(b.returnAt,0)
+  assert.equal(b.clues,0)
+  assert.ok(events.some(([k,t,n])=>k==='pixel' && t==='return' && n===2))
+})
+
+test('zero air means detachment, passive ascent and a surface rest on either side of the waterline',()=>{
+  const {d}=family(),g=pane()
+  for(const where of [{glass:[.5,.87]},{water:['dive',0,-5,7.65]}]){
+    const events=[]
+    d.report=(...f)=>events.push(f)
+    const a=resident(d,g,{air:.3,...where})
+    geckoSteps(a,g,.15)
+    assert.equal(a.air,0)
+    assert.ok(a.mask)
+    if(where.glass){
+      assert.equal(a.state,'fall')
+      geckoSteps(a,g,.71)
+    }
+    assert.equal(a.state,'float')
+    const b=new Gecko(d,sight,1.5,snapshot.shape.pixel.parse(a.snapshot()))
+    for(let i=0;i<180 && b.state==='float';i++){
+      const p=b.position.clone()
+      b.update(.05,1,12,g)
+      assert.ok(b.position.y>=p.y && b.position.x===p.x && b.position.z===p.z)
+      assert.equal(b.walking,false)
+      if(b.position.y<0)assert.equal(b.air,0)
+    }
+    assert.equal(b.state,'rest')
+    geckoSteps(b,g,1.5)
+    assert.ok(b.air>0 && b.air<55 && b.position.y>0)
+    geckoSteps(b,g,1.5)
+    assert.equal(b.state,'skim')
+    assert.equal(events.filter(([k,t])=>k==='pixel' && t==='air').length,1)
+  }
+})
+
+test('Pixel warns the actual nearby listener, who disbelieves the story',()=>{
+  const {d}=family(),g=pane(),events=[]
+  const a=resident(d,g)
+  d.report=(...f)=>events.push(f)
+  for(const [id,who,topic] of [[1,'Milo',/Riff/],[2,'Ditto',/radio/],[3,'Leto',/wizard/],[6,'gus',/Octa/],[8,'gandalf',/see you/],[109,'crickets',/Pumpkin/]]){
+    const speech=new Speech()
+    d.cast=()=>[{role:id===109?'cricket':'other',id,speech,body:{},position:a.position.clone(),height:.1}]
+    a.speech.clear();a.talk=0
+    a.update(.05,1,12,g)
+    assert.match(a.speech.text,topic)
+    assert.ok(speech.text)
+    assert.equal(events.at(-1)[1],who)
+    assert.deepEqual(story(events.at(-1),1).slice(2),['pixel',id===109?{cricket:9}:who])
+  }
+})
+
+test('Pixel’s toes, mask and parachute have finite geometry and poses',()=>{
+  const {d}=family(),g=pane(),a=resident(d,g,{glass:[.52,.84]})
+  const rig=geckoModel(a,makeUniforms(new Texture(),new Texture()))
+  geckoSteps(a,g,.15)
+  assert.ok(a.mask)
+  rig.update()
+  rig.group.updateMatrixWorld()
+  rig.group.traverse(o=>{
+    if(!o.isMesh)return
+    assert.ok(o.geometry.attributes.position.array.every(Number.isFinite))
+    assert.ok(o.matrixWorld.elements.every(Number.isFinite))
+  })
+})
+
 function advance(d,done,seconds=180,hour=12,day=1){
   for(let i=0;i<seconds*15 && !done();i++)d.update(1/15,day,hour)
   assert.ok(done(),'Timed out waiting for '+done)

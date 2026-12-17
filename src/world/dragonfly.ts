@@ -13,9 +13,13 @@ export const dragonflyName=(seed:number)=>names[seed%names.length]
 const colours=[['Malachite',0x38d892],['Cobalt',0x479cff],['Saffron',0xffb122],['Carmine',0xff4936],
   ['Azure',0x56e2fa],['Iris',0xad87ff],['Rose',0xff68ae]] as const
 const orders={patrol:'On patrol',watch:'On overwatch',meet:'Interviewing',scout:'Surveying the far bank',
+  lookout:'Looking for Skiff',boarding:'Ready to catch Skiff',
   report:'Delivering field notes',swoop:'Making a tag',rescue:'On extraction duty',hunt:'Tracking a fly',evade:'Breaking contact',
   bait:'Drawing attention',decoy:'Leading the guard astray',inspect:'Investigating a decoy'}
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
+// The pair know this stretch of clear water, even out of sight of each other.
+export const skiffPool={x:-5,z:6.15}
+const sweepOffsets=[-4,0,4,-1]
 const above=(p:Vector3,y:number)=>p.clone().setY(p.y+y)
 const ranks=['Recruit','Private','Sergeant','Officer']
 const briefs=['Filed. Eyes up.','Sightings logged.','Brief delivered.','No loose ends.']
@@ -31,6 +35,7 @@ const greetings=[
 export class Dragonfly {
   index:number
   alive=false
+  pilot=false
   passenger=false
   watchingPlay=false
   watchingSubject?:Vector3
@@ -63,18 +68,27 @@ export class Dragonfly {
   get key(){return 8.5e8+this.seed%1e8}
   get level(){return this.tasks>=6?3:this.tasks>=3?2:this.tasks?1:0}
   get rank(){return ranks[this.level]}
-  get status(){return this.perch?'Holding position':orders[this.order]}
+  get status(){
+    if(this.passenger)return 'Flying with Skiff'
+    if(this.order==='lookout' && !this.path.length)return 'Waiting for Skiff to jump'
+    return this.perch?'Holding position':orders[this.order]
+  }
+  get available(){return this.alive && this.team<0 && !this.pilot && !this.passenger && !this.watchingPlay}
   get risk(){return this.team<0?1-this.fear/100:.39+.004*this.loyalty+.065*this.level}
   get vision(){return 6.2+this.level*1.25}
   say(text:Line,important=false,delay=0){this.speech.say(text,{duration:1.8,important,delay,tone:'reply'})}
   snapshot():Row{
     const {seed,team,role,tasks,meals,rescues,hunger,fear,loyalty,position:p}=this
-    return {seed,team,role,tasks,meals,rescues,hunger,fear,loyalty,cool:this.cool,spot:[p.x,p.y,p.z],intel:{...this.intel}}
+    return {seed,team,role,tasks,meals,rescues,hunger,fear,loyalty,cool:this.cool,spot:[p.x,p.y,p.z],intel:{...this.intel},
+      ...(this.pilot?{pilot:true as const}:{})}
   }
 }
 
 export class AirCrew {
   readonly members=Array.from({length:7},(_,i)=>new Dragonfly(i))
+  night=false
+  private sweep=0
+  get pilot(){return this.members.find(d=>d.alive && d.pilot)}
   private game:ShellGame
   private sight:Sight
   private food:FlyPopulation
@@ -89,12 +103,20 @@ export class AirCrew {
       return d && !d.cool && (d.perch || d.order==='swoop' || d.order==='inspect')?d.position:undefined
     }
     for(let i=0;i<3;i++)this.spawn(this.members[i],i<2?V(i?14:-14,2.8,5.85):V(28,3,7))
+    this.reservePilot()
+  }
+  // Bind the friendship to the individual, never to an array slot. Older
+  // saves can arrive with all surviving dragonflies already employed.
+  private reservePilot(){
+    if(this.pilot)return
+    const friend=this.members.filter(d=>d.available).at(-1)
+    if(friend)friend.pilot=true
   }
   crew(team:number,role:Row['role']){return this.members.find(s=>s.alive && s.team===team && s.role===role)}
   private guest?:Dragonfly
   invite(plant:Vector3){
     if(this.guest?.alive && this.guest.team<0 && this.guest.path.length)return
-    const visitors=this.members.filter(d=>d.alive && !d.watchingPlay && !d.passenger && d.team<0 && d.order==='patrol')
+    const visitors=this.members.filter(d=>d.available && d.order==='patrol')
       .sort((a,b)=>a.position.distanceToSquared(plant)-b.position.distanceToSquared(plant))
     this.guest=visitors.find(d=>this.go(d,'patrol',above(plant,1.3)))
   }
@@ -109,6 +131,7 @@ export class AirCrew {
       Object.assign(d,data,{alive:true,intel:{...row.intel}})
       d.position.set(...spot)
     }
+    this.reservePilot()
   }
   private spawn(d:Dragonfly,p:Vector3){
     const speech=d.speech
@@ -140,7 +163,7 @@ export class AirCrew {
     return true
   }
   private hire(d:Dragonfly,team:Team){
-    if(d.team>=0)return
+    if(!d.available)return
     const role=!this.crew(team,'recon')?'recon':!this.crew(team,'defence')?'defence':undefined
     if(!role)return
     d.team=team;d.role=role;d.loyalty=14
@@ -266,17 +289,18 @@ export class AirCrew {
     return true
   }
   private decide(d:Dragonfly){
-    if(this.rescue(d))return
+    if(d.order==='boarding')return
+    if(!d.pilot && this.rescue(d))return
     if(d.wait && !(d.perch && d.role==='defence'))return
     const p=d.position
-    if(d.team===-1){
+    if(d.team===-1 && !d.pilot){
       for(const c of this.game.pair){
         if(c.underwater || c.dive || c.detained || !this.visible(d,c.position,2.2))continue
         if(!this.crew(c.side<0?0:1,'defence'))continue
         d.fear=Math.min(100,d.fear+18)
         if(this.go(d,'evade',above(p,2.8)))return
       }
-    }else{
+    }else if(d.team!==-1){
       const foe=this.game.pair[1-d.team]
       if(!foe.underwater && !foe.dive && !foe.detained && d.order!=='swoop' && this.visible(d,foe.position,.44)){
         if(this.random()>.42+.12*d.level){
@@ -327,7 +351,19 @@ export class AirCrew {
       else this.watch(d,c,foe)
       return
     }
-    for(const team of [0,1] as const){
+    if(d.pilot && !this.night){
+      // The pilot knows their stretch of water, but has no idea when
+      // school lets out. Hover low, check for ripples, then try again.
+      if(d.order==='lookout' && d.path.length)return
+      if(d.patrol>48 && !d.speech.text){
+        d.say(['Skiff? That you?', 'Just a bubble.', 'Any minute now…', 'Saved you the front seat.'])
+        d.patrol=0
+      }
+      const x=skiffPool.x+sweepOffsets[this.sweep++%sweepOffsets.length]
+      if(!this.go(d,'lookout',V(x,1.1+this.random()*.64,skiffPool.z-.25+this.random()*.64)))d.wait=1
+      return
+    }
+    if(d.available)for(const team of [0,1] as const){
       const c=this.game.pair[team]
       if(c.dive || c.underwater || c.moving || this.crew(team,'recon') && this.crew(team,'defence'))continue
       if(this.visible(d,c.position,1.84)){this.hire(d,team);return}
@@ -347,6 +383,7 @@ export class AirCrew {
     if(dist>dt*speed)d.position.addScaledVector(d.velocity,dt)
     else{
       d.position.copy(to);d.path.shift()
+      if(!d.path.length && d.order==='lookout')d.wait=4+this.random()*4
       if(!d.path.length && ['patrol','watch','scout'].includes(d.order)){
         d.perch=d.order!=='scout'
         d.wait=d.order==='watch'?3+this.random()*4:1.6+4*this.random()
@@ -375,7 +412,10 @@ export class AirCrew {
     }
     if(this.arrival<=0 && this.members.filter(d=>d.alive && d.team<0).length<3){
       const slot=this.members.find(d=>!d.alive)
-      if(slot)this.spawn(slot,V(this.random()<.5?-32:32,5,7.5))
+      if(slot){
+        this.spawn(slot,V(this.random()<.5?-32:32,5,7.5))
+        this.reservePilot()
+      }
       this.arrival=8+this.random()*8
     }
     if(this.chat<=0){

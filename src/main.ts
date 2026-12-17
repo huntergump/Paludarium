@@ -31,6 +31,9 @@ import { LandMap } from './world/land'
 import type { Route } from './world/scramble'
 import { Chameleon } from './world/chameleon'
 import { chameleonModel } from './world/chameleonModel'
+import { Gecko } from './world/gecko'
+import { geckoModel } from './world/geckoModel'
+import { geckoView } from './geckoView'
 import { perchChallenge } from './perchChallenge'
 import { CrabPaths, crabTerrain } from './world/crabPaths'
 import { ShellGame } from './world/shellGame'
@@ -222,6 +225,14 @@ async function start() {
   const pupils=fishView(academy,ui,derby)
   const swimmersById=[...school.fish,...derby.racers]
   if(session?.state?.drain)family.restore(session.state.drain)
+  const pixel=new Gecko(family,sight,clock.day+clock.hour/24,session?.state?.pixel)
+  pixel.splash=p=>{
+    ui.mix.splash(p,true)
+    rings[5+small++%3].set(p.x,p.z,clock.seconds,.075)
+    if(p.y<-.2 && ui.bubbles)spray.emit(p)
+  }
+  const escapist=geckoModel(pixel,uniforms)
+  scene.add(escapist.group)
   const {radio}=family
   family.sound=(cue,p)=>cue==='splash'?ui.mix.splash(p,true):ui.mix.radio(cue,radio.pending)
   const brood=drainModel(family,uniforms,material)
@@ -240,6 +251,7 @@ async function start() {
   scene.add(wings.group,shoal.group,wardrobe.group)
   land.add(frog.group,octopus.group,chameleon.group,crabs.group)
   const lines=dialogue(sight)
+  lines.add('Pixel',pixel.speech,p=>p.copy(pixel.position).setY(pixel.position.y+.23*pixel.scale),()=>ui.camera==='pixel')
   for(const r of derby.racers)lines.add(r.name,r.speech,p=>p.copy(r.position).setY(r.position.y+.59),
     ()=>ui.camera==='fish' && ui.fish===school.fish.length+r.id)
   for(const f of school.fish)lines.add(f.type.name,f.speech,p=>p.copy(f.position).setY(f.position.y+f.type.length*.38),
@@ -274,7 +286,7 @@ async function start() {
   })
   scene.add(land,distantSky(uniforms),water,...waterfalls(uniforms),spray.group,paths.group,
     stones.group,climate.group,insects.group)
-  const view = viewpoint(canvas,ui,i=>i===12?play.focus:i===11?pupils.focus:i===10?crew.focus:i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
+  const view = viewpoint(canvas,ui,i=>i===13?pixel.focus:i===12?play.focus:i===11?pupils.focus:i===10?crew.focus:i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
     inspect(ray){
       if(ui.playing)return false
@@ -346,6 +358,8 @@ async function start() {
           closest=hit.distance
         }
       }
+      const gecko=pixel.state!=='away' && smallHit(ray,pixel.position,.35*pixel.scale)
+      if(gecko && gecko.distance<closest && (pixel.stuck || !sight.blocked(ray.ray.origin,gecko.point)))return 'pixel'
       const pumpkin=smallHit(ray,garden.pumpkin.position,.445)
       if(pumpkin && pumpkin.distance<closest && (ui.camera==='pumpkin' || !sight.blocked(ray.ray.origin,pumpkin.point)))return 'pumpkin'
       if(actor)return actor
@@ -384,7 +398,8 @@ async function start() {
         }else if(who.kind==='cricket'){
           garden.crickets[who.index].tap()
         }else if(who.kind==='dragonfly'){
-          air.members[who.index].say('By appointment only.',true)
+          const d=air.members[who.index]
+          d.say(d.pilot?(d.passenger?'Precious cargo!':['Have you seen Skiff?', 'Seat’s taken.', 'No jobs. I promised Skiff.']):'By appointment only.',true)
         }else if(who.kind==='snail'){
           const s=fashion.snails[who.index]
           s.retreat=1
@@ -396,6 +411,7 @@ async function start() {
       if(who==='vlad' || who==='carmilla')heist.pair[who==='vlad'?0:1].salute()
       else if(who==='dahlia'||who==='marlowe')stage.tap(who==='dahlia'?stage.orchid:stage.ghost)
       else if(who==='pumpkin')garden.pumpkin.tap()
+      else if(who==='pixel')pixel.speech.say(['You know too much.','I can see you too.','Who sent you?'],{important:true})
       else if(who==='gandalf')gandalf.tap()
       else if(who==='octa')octa.waveBack()
       else gus.disturb('tap')
@@ -409,6 +425,7 @@ async function start() {
   },new AmbientDirector(gandalf,fashion,family,academy))
   journal.connect(family,clock)
   activityLog(family,ui,view.followEvent)
+  const pane=geckoView(pixel,view.camera,ui)
   const seek=hideAndSeek(octa,ui,view)
   const placement=jarPlacement(octa,ui,view.camera,canvas)
   const art=printing(renderer,view.camera,uniforms,land)
@@ -436,7 +453,7 @@ async function start() {
   const edited=session && autosave(session,()=>({
     format:1,settings:ui.snapshot(),clock:clock.snapshot(),stones:stones.snapshot(),camera:seek.snapshot(),
     gus:gus.snapshot(),octa:octa.snapshot(),gandalf:gandalf.snapshot(),crabs:heist.snapshot(),shrimp:lagoon.snapshot(),
-    dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),
+    dragonflies:air.snapshot(),fashion:fashion.snapshot(),garden:garden.snapshot(),pixel:pixel.snapshot(),
     journal:journal.snapshot(),drain:family.snapshot(),derby:derby.snapshot(),theatre:stage.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
   }))
   new ResizeObserver(size).observe(canvas)
@@ -475,6 +492,7 @@ async function start() {
     const smallZoom=little.update(width/height)
     const close=play.update()??pupils.update(width/height)??style.update(width/height)??crewZoom??nightWatch.update()??smallZoom??watch.update(width/height)
     const zoom = view.update(dt,octa.inspectionZoom(width/height),octa.jar?.found,challenge.frame(width,height),close)
+    pane(elapsed,clock.day,clock.hour,width,height)
     if(ui.placing)placement.update()
     uniforms.pixels.value = canvas.height*zoom
     const from = uniforms.sky.value
@@ -521,6 +539,7 @@ async function start() {
     standings()
     swimmers.update()
     actors.update(elapsed,view.camera,canvas)
+    escapist.update()
     track.update()
     lessons.update()
     brood.update()
@@ -551,7 +570,7 @@ async function start() {
     if(water.visible)reflect.render()
     land.clip(projection)
     art.print(scene,ui.camera==='gandalf' && gandalf.branch.onTraverse && !gandalf.visitor,
-      ui.camera==='fish'?swimmersById[ui.fish].position:ui.camera==='family'?crew.focus:ui.onStage?play.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
+      ui.camera==='pixel' && !ui.onGlass?pixel.position:ui.camera==='fish'?swimmersById[ui.fish].position:ui.camera==='family'?crew.focus:ui.onStage?play.focus:ui.onWatch?nightWatch.focus:ui.crab>=0?watch.focus:ui.onFoot?style.subject:ui.camera==='shrimp'||ui.camera==='dragonfly'||ui.camera==='fly'?little.focus:undefined,ui.onFoot,
       ui.camera==='fish'?swimmersById[ui.fish].radius:undefined)
   }
 

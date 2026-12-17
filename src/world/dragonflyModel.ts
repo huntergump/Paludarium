@@ -81,14 +81,16 @@ export function dragonflyModels(air:AirCrew,uniforms:Uniforms){
         rig.add(body)
       }
       const t=d.time,v=d.velocity,speed=v.length()
+      const searching=d.order==='lookout' && !d.path.length
       const dt=Math.max(0,t-last)
       last=t
       if(d.watchingSubject)heading=Math.atan2(d.position.z-d.watchingSubject.z,d.watchingSubject.x-d.position.x)
       else if(Math.hypot(v.x,v.z)>.01)heading=Math.atan2(-v.z,v.x)
       const yaw=rig.rotation.y,gap=heading-yaw
       rig.rotation.order='YXZ'
-      rig.rotation.y=yaw+Math.atan2(sin(gap),cos(gap))*(1-Math.exp(-17*dt))
-      rig.rotation.z=d.perch?.04:.32*Math.tanh(v.y)-.06*speed
+      const scan=searching?.56*sin(t*2.1):0
+      rig.rotation.y=yaw+Math.atan2(sin(gap+scan),cos(gap+scan))*(1-Math.exp(-17*dt))
+      rig.rotation.z=searching?-.38+.12*cos(t*4.2):d.perch?.04:.32*Math.tanh(v.y)-.06*speed
       rig.rotation.x=d.perch?0:.35*sin(gap)
       rig.position.copy(d.position)
       if(!d.perch)rig.position.y+=.039*sin(t*9)

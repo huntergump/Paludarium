@@ -566,6 +566,7 @@ main:has(#jar-setup:not([hidden])) canvas { cursor: crosshair }
   border: 1px solid #ffffff26; font: inherit; font-size: 12px; cursor: pointer;
 }
 #fish-card button { flex: none; width: 34px; display: grid; place-items: center }
+#fish-card #follow-pilot { width:100%; margin-bottom:8px; color:#a1eddb }
 #fish-card button:hover, #fish-select:hover { background: #ffffff26 }
 #fish-card button svg { width: 16px }
 #fish-select { flex: 1; padding-inline: 10px; color-scheme: dark }
@@ -806,6 +807,20 @@ main:has(#inspection.on-right:not([hidden])) #activity-panel { right:auto; left:
   border-radius:15px 15px 9px 9px;
 }
 #activity-toggle svg { width:16px; height:16px; color:#c4e8c6 }
+/* A hard offset in the ink exposes the top seam behind the live log. */
+#activity-panel.ajar {
+  translate: 8px 13px;
+  box-shadow:-3px -4px #122b29,-6px -9px #07111b,-10px -14px #050c15,-11px -15px #eab653;
+}
+#activity-panel.ajar::before {
+  content:""; position:absolute; pointer-events:none; left:9%; right:9%; top:-15px; height:15px;
+  background:repeating-linear-gradient(119deg,transparent 0 6px,#e9bc573d 6px 8px),#060d18;
+  clip-path:polygon(0 0,96% 0,100% 100%,4% 100%);
+}
+[data-view=pixel], #pixel-icon, #activity [data-icon=pixel] svg { color:#ffcb76 }
+#pixel-card { font-size:12px; color:#ffdd98; margin:10px 0 0 }
+#inspection:has(#pixel-card:not([hidden])) .vitals { grid-template-columns:1fr }
+#inspection:has(#pixel-card:not([hidden])) #personality { --color:#85e0ee }
 #activity-toggle span { margin-left:auto; color:#c4e8c6; font-size:11.5px; font-weight:680 }
 #activity-toggle svg:last-child { width:13px; height:13px; stroke-width:2.3 }
 #activity-toggle[aria-expanded=true] svg:last-child { transform:rotate(180deg) }

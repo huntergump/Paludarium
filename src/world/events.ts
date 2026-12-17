@@ -10,7 +10,7 @@ import { colours, design, designers } from './fashionData.ts'
 import { names, objects, trees, type Name } from './drainData.ts'
 import type { Resident } from './view.ts'
 
-const residents={dahlia:'Dahlia',marlowe:'Marlowe',gus:'Gus',octa:'Octa',gandalf:'Gandalf',pumpkin:'Pumpkin',vlad:'Vlad',carmilla:'Carmilla'}
+const residents={pixel:'Pixel',dahlia:'Dahlia',marlowe:'Marlowe',gus:'Gus',octa:'Octa',gandalf:'Gandalf',pumpkin:'Pumpkin',vlad:'Vlad',carmilla:'Carmilla'}
 
 // Report the actor separately from the drawing and the words. The same
 // radio, for example, can feature Riff, Ditto or Leto.
@@ -21,6 +21,7 @@ export type Subject=keyof typeof residents | Name | 'crickets' |
 // individual if a slot is later occupied by a different resident.
 export function inspectedSubject(f:Fashion,ui:ReturnType<typeof controls>):Subject|undefined{
   switch(ui.camera){
+    case 'pixel':return 'pixel'
     case 'dahlia':case 'marlowe':case 'gus':case 'octa':case 'gandalf':case 'pumpkin':case 'vlad':case 'carmilla':return ui.camera
     case 'fish':return {fish:ui.fish}
     case 'family':return names[ui.family]
@@ -84,6 +85,33 @@ const ranks=['Recruit','Private','Sergeant','Officer']
 export function story(fact:EventFact,seed:number,filter=''):Report{
   const [kind,id,detail,extra]=fact
   switch(kind){
+    case 'pixel':{
+      const lines={
+        practice:'Pixel makes a run at the invisible wall. Attempt #'+detail+' ends in a splash.',
+        glass:'Pixel sticks to the glass for the first time. Riff has breaking news.',
+        clue:'Pixel spots a gap behind the event log. Finally, evidence!',
+        miss:'The gap closes on Pixel. Time for another stakeout.',
+        escape:'Pixel slips behind the event log. Escape #'+detail+'.',
+        return:'A parachute opens. Pixel from universe '+detail+' drops in.',
+        air:'Pixel runs out of air and floats up, out cold.',
+        fall:'Pixel loses his grip on the glass. Back to the water!',
+      }
+      return ['pixel',lines[id],'pixel',...(['clue','miss','escape'].includes(id)?['Milo' as const,'Leto' as const]:[])]
+    }
+    case 'truth':{
+      const lines={
+        gus:'Pixel names Octa as the brains behind the shrimp pokes. Gus blames the shrimp.',
+        gandalf:'Pixel breaks the news that everyone can see Gandalf. Gandalf begs to differ.',
+        crickets:'Pixel names Pumpkin as the culprit. The detectives rule out vegetarians.',
+        Ditto:'Pixel says the radio is broken. Ditto calls it a breakthrough.',
+        Riff:'Pixel calls out Riff’s rumours. Riff wants a second source.',
+        Milo:'Pixel warns Milo about Riff’s tall tales. Milo requests a taller one.',
+        Leto:'Pixel tells Leto that Gandalf is a wizard. Leto blames the hat.',
+        vlad:'Pixel exposes Gandalf’s wizardry. Vlad requests a signed affidavit.',
+        carmilla:'Pixel warns Carmilla about Riff. She files it under hearsay.',
+      }
+      return ['pixel',lines[id],'pixel',id==='crickets'?{cricket:detail}:id]
+    }
     case 'mantis':{
       const n=fact[4]
       const guest:Subject|undefined=extra>=3.3e9?{snail:extra-3.3e9}:extra>=2.2e9?{dragonfly:extra-2.2e9}:
@@ -166,7 +194,8 @@ export function story(fact:EventFact,seed:number,filter=''):Report{
     }
     case 'classmate':{
       const name=fishTypes[id].name,pal=subjectLabel(detail)
-      const story=id===1?' gets a very unofficial fly count from Gus.':
+      const story=id===0?' jumps! '+pal+' catches him for a loop above the water.':
+        id===1?' gets a very unofficial fly count from Gus.':
         id===20?' tries a bullfrog impression. Gus has notes.':
         id===22?' asks Riff for a cricket alibi and gets another rumour.':
         id===11?' gives '+pal+' a verdict on today’s shell colours.':

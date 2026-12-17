@@ -23,6 +23,8 @@ import { SwimSpace } from '../src/world/swim.ts'
 import { Outfall } from '../src/world/outfall.ts'
 import { arch, Drain } from '../src/world/drain.ts'
 import { AmbientDirector } from '../src/world/ambient.ts'
+import { Gecko } from '../src/world/gecko.ts'
+import { GlassFrame } from '../src/world/glass.ts'
 import { viewpoint } from '../src/world/view.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
 import { habitatDay, snapshot } from '../src/save.ts'
@@ -91,12 +93,17 @@ function run(seed){
   const mode=process.env.CRAB_REVIEW
   const raids=mode?traceRaids(game,flies,stage,mode):undefined
   const review=ambientReview(g,fashion,drain,academy)
+  const pixel=new Gecko(drain,sight,clock.day+clock.hour/24,undefined,randomSource(seed+184))
+  const glass=new GlassFrame(review.directed.camera)
+  glass.resize(1440,900)
+  // Fixed approximation of the collapsed three-row log in this 1× tour.
+  const logBox={left:1075,width:327,right:1402,top:702,height:165}
   const [vlad,carmilla]=game.pair
   const tags=()=>game.pair[0].tags+game.pair[1].tags
   const records=()=>[gus.meals,g.meals,o.meals,o.pokes,...game.pair.map(c=>c.captures),...game.pair.map(c=>c.tags),
     ...game.pair.map(c=>c.sprung),p.hunts,...fashion.hermits.map(h=>h.changes)]
   const read=()=>({
-    format:1,settings:{motion:true,paused:false,bubbles:true,waterfall:100,wildlife:100,quietTalk:false},
+    format:1,pixel:pixel.snapshot(),settings:{motion:true,paused:false,bubbles:true,waterfall:100,wildlife:100,quietTalk:false},
     camera:{mode:'habitat',x:0,y:6,turn:0,zoom:1,tour:0},stones:stones.snapshot(),clock:clock.snapshot(),
     gus:gus.snapshot(),gandalf:g.snapshot(),octa:o.snapshot(),crabs:game.snapshot(),shrimp:lagoon.snapshot(),
     dragonflies:air.snapshot(),garden:garden.snapshot(),fashion:fashion.snapshot(),journal:book.snapshot(),drain:drain.snapshot(),derby:derby.snapshot(),theatre:stage?.snapshot(),fish:school.snapshot(),school:academy.snapshot(),
@@ -105,6 +112,7 @@ function run(seed){
   for(let cycle=1;cycle<=days;cycle++){
     const n=habitatDay, totals={},sizes=[],bad={},witnesses=new Set(),deals=new Set()
     const mant={}
+    const gecko={news:[],listeners:{}}
     const eventCounts={},classroom={},track={clockAtStart:true,cheers:0,disguised:0,shots:0}
     const costs={training:[],race:[],other:[]}
     track.exchanges=[]
@@ -119,6 +127,8 @@ function run(seed){
     book.onEvent=([,,[kind]])=>{eventCounts[kind]=(eventCounts[kind]??0)+1}
     book.log=(minute,fact)=>{
       const [kind,id,action,other]=fact
+      if(kind==='pixel')gecko.news.push([clock.day,minute,id,action])
+      if(kind==='truth')gecko.listeners[id]=(gecko.listeners[id]??0)+1
       if(kind==='mantis'){
         const key=action==='private'?id+'Meal':action
         mant[key]=(mant[key]??0)+1
@@ -177,6 +187,8 @@ function run(seed){
       garden.update(dt,day,hour)
       fashion.update(dt,day)
       review.step()
+      glass.log(logBox,book.history.length>0,pixel.gap>0)
+      pixel.update(dt,day,hour,glass)
       sample.update(cost)
       stones.update(dt)
       flies.update(dt,clock.rain,isNight)
@@ -220,6 +232,8 @@ function run(seed){
       const night=garden.night
       if(p.alibi===cycle)witnesses.add(p.witness)
       const bugs=garden.crickets.filter(c=>c.alive)
+      count('onGlass',pixel.state==='glass')
+      count('betweenWorlds',pixel.state==='away')
       const animals=[...(stage?.pair??[]),p,...bugs,gus,g,o,...game.pair,...fashion.hermits,...drain.crew,...school.fish,...derby.racers,...active,...insects,...flies.flies.filter(f=>f.alive)]
       const visible=animals.filter(a=>a.speech.visible)
       count('talk',visible.length)
@@ -272,7 +286,7 @@ function run(seed){
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),school:sample.result(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
-      events:book.history.length,eventCounts,classroom,meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
+      events:book.history.length,eventCounts,classroom,gecko,meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
       meanSpeech:+(totals.talk/n).toFixed(2),quiet:+(totals.important/n).toFixed(2),peakBubbles,...percentages}))
   }
 }

@@ -1,17 +1,21 @@
 import { Vector3 } from 'three'
 import type { Academy } from './academy.ts'
-import type { Dragonfly } from './dragonfly.ts'
+import { skiffPool, type Dragonfly } from './dragonfly.ts'
 import type { Walker } from './tideline.ts'
 
 const {sin,cos,PI}=Math
 type Jump={start:Vector3,end:Vector3,t:number,flier?:Dragonfly,delay:number,attempted?:boolean,catch?:Vector3}
 const side=new Vector3(),probe=new Vector3()
+const jumpSpan=1.52,jumpHeight=1.7
+const apex=new Vector3(jumpSpan/2,jumpHeight,0)
+const seat=new Vector3(jumpSpan/2,jumpHeight+.24,0)
 
 // Excursions temporarily borrow a free walker or a passing dragonfly.
 // Everyone has a legal return point even when a bell interrupts the game.
 export class FieldTrips {
   private jump?:Jump
   private runway?:Vector3
+  private waiting=0
   private passenger?:{resident:Walker,origin:Vector3,t:number}
   private pickup?:{resident:Walker,goal:Vector3,shell:number}
   private scan=0
@@ -21,26 +25,65 @@ export class FieldTrips {
   broadcast=false
   splash?: (p:Vector3)=>void
 
-  private launch(a:Academy){
-    const f=a.fish[0],water=a.school.water
+  private dismissPilot(a:Academy){
+    const d=a.habitat?.air?.pilot
+    if(d?.order!=='boarding')return
+    d.order='lookout'
+    d.path.length=0
+    d.check=d.wait=0
+  }
+  // A clock change can skip straight to the next lesson during a loop.
+  // The regular timetable leaves enough time to land before the bell.
+  recall(a:Academy){
+    if(!this.jump && !this.runway)return
+    if(this.jump){
+      const f=a.fish[0]
+      if(this.jump.flier)this.jump.flier.passenger=false
+      f.position.copy(this.jump.end)
+      f.outing=undefined
+      f.pitch=f.yaw=0
+      this.jump=undefined
+    }
+    this.dismissPilot(a)
+    this.runway=undefined
+    a.release(0)
+  }
+  private launch(a:Academy,dt:number){
+    const f=a.fish[0],water=a.school.water,air=a.habitat?.air,d=air?.pilot
     if(!this.runway){
       for(let i=0;i<12;i++){
-        const p=new Vector3(f.position.x+a.rng()*12-6,-.79,4.25+a.rng()*2.46)
+        const p=d?new Vector3(skiffPool.x-1.75+a.rng()*2,-.79,skiffPool.z-.43+a.rng()*.85):
+          new Vector3(f.position.x+a.rng()*12-6,-.79,4.25+a.rng()*2.46)
         if(Math.abs(p.x)>51||water.obstacle(p,.52))continue
-        const end=p.clone().add(new Vector3(1.52,0,0))
+        const end=p.clone().add(new Vector3(jumpSpan,0,0))
         if(water.obstacle(end,.53))continue
         if(!this.open(a,p))continue
+        if(d && water.solid(probe.copy(p).add(apex),1))continue
         this.runway=p
+        this.waiting=0
+        if(d)a.say(0,f.speech.choose([d.name+'! You up there?', 'Meet you at the ripples!', 'Wings? Where are you?']))
         break
       }
     }
     if(!this.runway)return
-    if(a.go(0,this.runway,2.9,0,a.flights?'Looking for a pilot':'Lining up a jump')){
+    if(a.go(0,this.runway,2.9,0,d?'Looking for '+d.name:a.flights?'Looking for a pilot':'Lining up a jump')){
       const start=this.runway
+      if(air && d){
+        this.waiting+=dt
+        f.activity='Waiting for '+d.name
+        if(d.order==='lookout' && d.position.distanceToSquared(f.position)<d.vision**2 &&
+          !a.sight.blocked(d.position,f.position) &&
+          air.go(d,'boarding',start.clone().add(seat))){
+          d.say(['There you are!', 'Skiff! Over here!', 'I knew you’d jump!'],true)
+        }
+        if(d.order==='boarding' && !d.path.length)f.activity='Ready for takeoff'
+        else if(this.waiting<6)return
+        else this.dismissPilot(a)
+      }
       this.runway=undefined
-      this.jump={start,end:start.clone().add(new Vector3(1.52,0,0)),t:0,delay:0}
+      this.jump={start,end:start.clone().add(new Vector3(jumpSpan,0,0)),t:0,delay:0}
       f.outing=start
-      a.say(0,a.flights?'Any seats left?':'How high is outside?')
+      if(d?.order!=='boarding')a.say(0,d?'One practice jump…':a.flights?'Any seats left?':'How high is outside?')
     }
   }
   private open(a:Academy,p:Vector3){
@@ -48,8 +91,8 @@ export class FieldTrips {
     for(let i=1;i<=12;i++){
       const t=i/12
       probe.copy(p)
-      probe.x+=1.52*t
-      probe.y+=6.8*t*(1-t)
+      probe.x+=jumpSpan*t
+      probe.y+=4*jumpHeight*t*(1-t)
       if(a.school.water.solid(probe,.4)||a.sight.blocked(q,probe))return false
       q.copy(probe)
     }
@@ -68,12 +111,14 @@ export class FieldTrips {
       d.velocity.copy(d.position).multiplyScalar(-1)
       d.position.copy(f.position);d.position.y+=.24
       d.velocity.add(d.position).multiplyScalar(1/dt)
-      f.yaw=2*PI*t
-      f.pitch=.14*sin(2*PI*t)
-      f.activity='First class, window seat'
+      // Face along the same elliptical turn as the pilot.
+      f.yaw=Math.atan2(-.33*sin(2*PI*t),.62*cos(2*PI*t))
+      f.pitch=.21*cos(PI*t)
+      f.activity=d.pilot?'Flying with '+d.name:'First class, window seat'
       if(t===1){
         d.passenger=false
         d.path.length=0;d.wait=d.check=0
+        this.dismissPilot(a)
         f.yaw=0
       }
       return
@@ -81,23 +126,32 @@ export class FieldTrips {
     j.t=Math.min(1,j.t+dt/1.32)
     const t=j.t
     f.position.lerpVectors(j.start,j.end,t)
-    f.position.y+=6.8*t*(1-t)
-    f.pitch=Math.atan2(6.8*(1-2*t),1.52)
+    f.position.y+=4*jumpHeight*t*(1-t)
+    f.pitch=Math.atan2(4*jumpHeight*(1-2*t),jumpSpan)
     f.yaw=0
     f.activity='Breaking the surface'
     if(last*f.position.y<=0)this.splash?.(f.position)
     if(!this.broadcast && !j.attempted && t>=.45 && t<.57 && a.habitat?.air){
-      const d=a.habitat.air.members.find(d=>d.alive && !d.watchingPlay && !d.perch && d.team<0 && d.order==='patrol' &&
-        d.position.distanceToSquared(f.position)<.55*.55 && d.position.y>f.position.y)
+      const air=a.habitat.air
+      const pilot=air.pilot
+      const close=(d:Dragonfly)=>d.position.distanceToSquared(f.position)<.55*.55 && d.position.y>f.position.y
+      const d=pilot?.order==='boarding'?(close(pilot)?pilot:undefined):air.members.find(d=>d.alive && !d.watchingPlay && !d.passenger &&
+        !d.pilot && !d.perch && d.team<0 && d.order==='patrol' && close(d))
       if(d)j.attempted=true
-      if(d && a.rng()<.12 && !a.school.water.solid(f.position,1) &&
+      if(d && (d.pilot || a.rng()<.12) && !a.school.water.solid(f.position,1) &&
           !a.sight.blocked(d.position,f.position)){
         j.catch=f.position.clone()
         j.flier=d;d.passenger=true
         a.flights++
-        a.say(0,'I’M FLYING!',0,true)
-        d.speech.say('Unscheduled charter.',{delay:1})
-        a.log(0,'ride')
+        if(d.pilot){
+          a.say(0,f.speech.choose(['I CAN SEE MY DESK!', 'Do the loop!', 'I saved you a bubble!']),0,true)
+          d.say(['Worth the wait.', 'Same time tomorrow?', 'What’s a bell?'],true,1.65)
+          a.exchange(0,{dragonfly:d.seed})
+        }else{
+          a.say(0,'I’M FLYING!',0,true)
+          d.speech.say('Unscheduled charter.',{delay:1})
+          a.log(0,'ride')
+        }
         a.reward(0,100)
       }
     }
@@ -107,7 +161,8 @@ export class FieldTrips {
       f.speed=.78
       a.release(0)
       this.jump=undefined
-      this.next=18+a.rng()*12
+      this.dismissPilot(a)
+      this.next=j.flier?.pilot?48:18+a.rng()*12
       if(!j.flier){a.reward(0,a.flights?4:14);a.log(0,'flight')}
     }
   }
@@ -169,8 +224,8 @@ export class FieldTrips {
   update(a:Academy,dt:number){
     this.scan-=dt;this.lift-=dt;this.next-=dt;this.chase-=dt
     if(this.jump)this.leap(a,dt,this.jump)
-    else if(!this.broadcast && a.free && this.next<=0 && !a.seen[0] && a.visitor!==0)this.launch(a)
-    else if(this.runway){a.release(0);this.runway=undefined}
+    else if(!this.broadcast && a.breakLeft>4 && this.next<=0 && !a.seen[0] && a.visitor!==0)this.launch(a,dt)
+    else if(this.runway)this.recall(a)
     this.elevator(a,dt)
     if(!this.broadcast && a.free && a.habitat && this.chase<=0 && !a.seen[10] && a.visitor!==10){
       this.chase=1.1

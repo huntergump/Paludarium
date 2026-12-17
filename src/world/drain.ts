@@ -185,6 +185,7 @@ export class Drain {
   readonly random:()=>number
   sound:(cue:Sound,p:Vector3)=>void=()=>{}
   report:(...fact:EventFact)=>void=()=>{}
+  onLetoFlip?:()=>void
   time=0
   day:number
   night=-1
@@ -324,6 +325,7 @@ export class Drain {
     if(this.milo.beat!=='back')return false
     this.milo.move('idle',this.milo.site,3)
     this.report(by==='Leto'?'flip':'help')
+    if(by==='Leto')this.onLetoFlip?.()
     this.milo.say('Saved the shell, '+by+'!',true)
     return true
   }
@@ -475,7 +477,8 @@ export class Drain {
     this.errand=i+1;l.move('help',game.pair[i].site)
     l.say(l.meter<35?'Please need something!':'Anyone need a hand?')
   }
-  private news(topic?:Game|'case'|'shell'|'leaf'){
+  pixelNews(topic:'glass'|'gone'|'return'){this.news(topic)}
+  private news(topic?:Game|'case'|'shell'|'leaf'|'glass'|'gone'|'return'){
     const r=this.rumour,f=this.fashion,o=f.lagoon.octa,missing=f.garden?.missing
     const c=f.lagoon.game.pair[0].captures>f.lagoon.game.pair[1].captures?'Vlad':'Carmilla'
     const stories=[
@@ -496,7 +499,10 @@ export class Drain {
     ]
     const last=this.radio.last
     const late=last?last.entrants.length-last.winners.length:0
-    let line=topic==='leaf'?'A leaf just gave a statement. The trees can talk!':
+    let line=topic==='glass'?'Pixel just stuck to the sky! I counted all twenty toes.':
+      topic==='gone'?'Pixel’s gone. What if he was right about the wall?':
+      topic==='return'?'That’s not our Pixel. Our Pixel never packed a parachute.':
+      topic==='leaf'?'A leaf just gave a statement. The trees can talk!':
       topic==='case' && missing?cricketName(missing.id)+' vanished. Check Gandalf’s hat!':
       topic==='shell'?c+' is smuggling shells by submarine.':
       topic==='ice'?(late?'The ice missed '+late+' of us. Invisible ice!':'The ice melted before we could see it.'):

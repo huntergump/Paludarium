@@ -219,7 +219,7 @@ export class Theatre {
       if(this.age>28){this.end('interrupted');return}
       if(!this.guest && this.once('volunteer',.65)){
         const goal=a.eye.clone().add(V(-.62,.68,1.22))
-        this.guest=air.members.filter(d=>d.alive && !d.passenger && d.team<0 && d.order==='patrol')
+        this.guest=air.members.filter(d=>d.available && d.order==='patrol')
           .sort((x,y)=>x.position.distanceToSquared(goal)-y.position.distanceToSquared(goal))
           .find(d=>air.go(d,'patrol',goal))
         if(this.guest)this.guest.watchingPlay=true

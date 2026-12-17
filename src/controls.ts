@@ -3,9 +3,10 @@ import { ambience } from './sound'
 import type { ClockMode, HabitatClock, Light, Weather } from './world/clock'
 import type { Snapshot } from './save'
 
-export type CameraMode='dahlia'|'marlowe'|'fish'|'family'|'habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'dragonfly'|'pumpkin'|'cricket'|'fly'|'hermit'|'snail'
+export type CameraMode='pixel'|'dahlia'|'marlowe'|'fish'|'family'|'habitat'|'aquarium'|'ambient'|'amber'|'coral'|'manual'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'shrimp'|'dragonfly'|'pumpkin'|'cricket'|'fly'|'hermit'|'snail'
 
 const bios={
+  pixel:'A mourning gecko with a scuba mask and a theory about everything. His best evidence is the wall nobody else can see. Any touch shakes him loose.',
   fish:'',family:'',
   gus:'A grumpy bullfrog who guards his peace and counts every fly. Just don’t call it a competition.',
   gandalf:'A shy old chameleon trying to out-eat Gus without being spotted. A blush can spoil his best streak.',
@@ -78,6 +79,7 @@ export function controls(clock:HabitatClock) {
   const following=()=>camera==='amber'||camera==='coral'
   let camera:CameraMode='habitat', revision=0, idle:number
   const state = {
+    onGlass:false,
     get camera(){return camera},
     get crab(){return camera==='vlad'?0:camera==='carmilla'?1:-1},
     shrimp:0,dragonfly:0,fly:0,nextShrimp:()=>{},nextDragonfly:()=>{},
@@ -167,6 +169,9 @@ export function controls(clock:HabitatClock) {
       inspection.scrollTop=0
       get('#bio').textContent=bios[camera as keyof typeof bios]
       get('.vitals').hidden=crab || fly
+      get('#hunger').hidden=camera==='pixel'
+      get('#pixel-card').hidden=camera!=='pixel'
+      get('#pixel-icon').toggleAttribute('hidden',camera!=='pixel')
       get('#fish-card').hidden=camera!=='fish'
       get('#fish-icon').toggleAttribute('hidden',camera!=='fish')
       get('#personality').hidden=camera==='snail' || camera==='pumpkin'

@@ -9,6 +9,9 @@ import { pipe } from '../src/world/shrimp.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
 import { fishTypes } from '../src/world/fishData.ts'
 import { Academy, historyQuestion } from '../src/world/academy.ts'
+import { AirCrew } from '../src/world/dragonfly.ts'
+import { ShellGame } from '../src/world/shellGame.ts'
+import { randomSource } from '../src/world/habitat.ts'
 import { roster, desk, periodAt, periods, profiles } from '../src/world/schoolData.ts'
 import { schoolModel } from '../src/world/schoolModel.ts'
 import { makeUniforms } from '../src/world/space.ts'
@@ -312,6 +315,51 @@ test('a night in the plane uses the torn side for entry and departure',()=>{
     if(o.position.distanceTo(boarding)<.1)out=true
   }
   assert.ok(out && o.act!=='sleep')
+})
+
+test('Skiff’s friend looks through class, catches a real jump at recess and waits again after landing',()=>{
+  const game=new ShellGame(crabPaths,sight,()=>{},randomSource(75))
+  const air=new AirCrew(game,sight,make(75).flies,randomSource(823))
+  const {academy:a,school,book}=setup(75,undefined,undefined,{snails:[],hermits:[],lagoon:{shrimp:[]},air})
+  const d=air.pilot,f=school.fish[0],dt=1/15
+  a.enrol(1,7.5)
+  let scanning=0,boarding=false,riding=0,landed=false
+  for(let i=0;i<75*15;i++){
+    const hour=7.5+i*dt/30
+    a.update(dt,1,hour)
+    air.update(dt)
+    assert.equal(d.team,-1)
+    if(hour<9){
+      assert.ok(!f.outing && !d.passenger && f.position.y<0)
+      if(d.order==='lookout' && !d.path.length)scanning+=dt
+    }
+    if(d.order==='boarding')boarding=true
+    if(d.passenger){
+      assert.ok(boarding && a.free)
+      assert.ok(f.position.y>0 && d.position.distanceTo(f.position)<.55)
+      if(!riding){
+        assert.ok(snapshot.shape.fish.parse(school.snapshot())[0][1]<0)
+        assert.equal(snapshot.shape.dragonflies.parse(air.snapshot()).find(r=>r.pilot).seed,d.seed)
+      }
+      riding+=dt
+    }
+    if(riding && !f.outing && d.order==='lookout')landed=true
+  }
+  assert.ok(scanning>18 && riding>2 && landed)
+  assert.ok(!d.passenger && !f.outing && f.position.y<0)
+  assert.equal(a.flights,1)
+  const flights=book.history.filter(([,,[kind,id]])=>kind==='classmate' && id===0)
+  assert.equal(flights.length,1)
+  const report=story(flights[0][2],75)
+  assert.deepEqual(report.slice(2),[{fish:0},{dragonfly:d.seed}])
+  assert.ok(report[1].includes(d.name) && report[1].includes('Skiff'))
+  // No late departure even when opening a save in the last seconds of recess.
+  const b=setup(75,a.snapshot(),school.snapshot(),a.habitat).academy
+  for(let i=0;i<60;i++){
+    b.update(dt,1,9.89+i*dt/30)
+    air.update(dt)
+    assert.ok(!b.fish[0].outing && d.order!=='boarding')
+  }
 })
 
 test('an available dragonfly can catch Skiff, loop and release him back into open water',()=>{

@@ -1,0 +1,64 @@
+import { MathUtils, Vector2, Vector3, type PerspectiveCamera } from 'three'
+
+// Normalized top-left coordinates keep the animal attached to the same
+// pane during pans and zooms. The ray uses the camera's off-axis shift.
+export class GlassFrame {
+  readonly camera:PerspectiveCamera
+  width=1
+  height=1
+  readonly seam=new Vector2()
+  visible=false
+  private logLeft=0
+  private logRight=0
+  private logTop=0
+  private ray=new Vector3()
+  private point=new Vector3()
+  constructor(camera:PerspectiveCamera){this.camera=camera}
+  get aspect(){return this.width/this.height}
+  get span(){return Math.min(.22*this.width,MathUtils.clamp(.165*this.height,86,174))}
+  resize(width:number,height:number){this.width=width;this.height=height}
+  log(box:DOMRect,shown:boolean,open:boolean){
+    this.visible=shown && box.height>0
+    const side=box.left<this.width*.25?.7:.3
+    this.seam.set((box.left+box.width*side)/this.width,clampY((box.top-(open?7:0))/this.height))
+    this.logLeft=(box.left-this.span*.36)/this.width
+    this.logRight=(box.right+this.span*.36)/this.width
+    this.logTop=clampY((box.top-this.span*.5)/this.height)
+  }
+  // Closed log corners are solid. Reach the upper corner first if the
+  // straight walk to the next waypoint would pass behind the panel.
+  skirtLog(p:Vector2,q:Vector2){
+    if(!this.visible || this.logTop===0)return
+    if(q.x>this.logLeft && q.x<this.logRight)q.y=Math.min(q.y,this.logTop)
+    if(p.y<=this.logTop && q.y<=this.logTop)return
+    const corner=p.x<=this.logLeft || q.x<=this.logLeft?this.logLeft:this.logRight
+    if((p.x-corner)*(q.x-corner)>=0)return
+    const t=(corner-p.x)/(q.x-p.x)
+    if(p.y+t*(q.y-p.y)>this.logTop)q.set(corner,this.logTop)
+  }
+  project(p:Vector3,out:Vector2){
+    const v=this.point.copy(p).project(this.camera)
+    out.set((v.x+1)/2,(1-v.y)/2)
+    return v.z<1 && v.z> -1 && Math.abs(v.x)<.95 && Math.abs(v.y)<.96
+  }
+  distance(p:Vector2,q:Vector2){
+    return Math.hypot((p.x-q.x)*this.width,(p.y-q.y)*this.height)
+  }
+  private direction(p:Vector2){
+    const c=this.camera,e=c.projectionMatrix.elements
+    return this.ray.set((p.x*2-1+e[8])/e[0],(1-2*p.y+e[9])/e[5],-1).applyQuaternion(c.quaternion)
+  }
+  // Actual front edge of the rendered surface is z=8. Test the glass
+  // against that waterline even when the eye itself is underwater.
+  front(p:Vector2,out:Vector3,z=8){
+    const r=this.direction(p),eye=this.camera.position
+    return out.copy(eye).addScaledVector(r,(eye.z-z)/Math.max(.04,-r.z))
+  }
+  pose(p:Vector2,out:Vector3){
+    const depth=4
+    out.copy(this.camera.position).addScaledVector(this.direction(p),depth)
+    return this.span*depth*2/(this.height*this.camera.projectionMatrix.elements[5]*1.16)
+  }
+}
+
+function clampY(y:number){return MathUtils.clamp(y,.04,.98)}

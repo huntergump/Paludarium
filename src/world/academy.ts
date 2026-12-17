@@ -1,5 +1,5 @@
 import { Vector3, MathUtils } from 'three'
-import type { Snapshot, EventFact, LogEntry } from '../save.ts'
+import { habitatDay, type Snapshot, type EventFact, type LogEntry } from '../save.ts'
 import type { FishSchool } from './fish.ts'
 import type { Fashion } from './fashion.ts'
 import type { Journal } from './journal.ts'
@@ -101,6 +101,7 @@ export class Academy {
   nextVisit:number
   fed=0
   flights=0
+  breakLeft=0
   lab={active:false,elapsed:0,finish:0,winner:0,rate:[0,0]}
   constructor(school:FishSchool,book:Book,sight:Pick<Sight,'blocked'>,seed:number,save?:Save,habitat?:Fashion){
     this.school=school
@@ -206,6 +207,7 @@ export class Academy {
     return false
   }
   private bellChange(day:number,period:number){
+    this.trips.recall(this)
     const saved=this.resume
     const restore=saved?.day===day && saved.period===period
     this.resume=undefined
@@ -213,6 +215,7 @@ export class Academy {
     if(day!==(this.day||saved?.day))this.fed=0
     this.day=day
     this.period=period
+    if(this.habitat?.air)this.habitat.air.night=this.phase==='night'
     this.age=0
     this.seats=[]
     this.games=[]
@@ -743,6 +746,7 @@ export class Academy {
     }
     const period=periodAt(hour)
     if(day!==this.day||period!==this.period)this.bellChange(day,period)
+    this.breakLeft=this.free?(periods[period+1][0]-hour)*habitatDay/24:0
     if(dt<=0)return
     this.budget=2
     this.minute=Math.floor(hour*60)

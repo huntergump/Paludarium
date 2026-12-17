@@ -82,7 +82,11 @@ export function shrimpView(lagoon:Lagoon,flies:Fly[],ui:ReturnType<typeof contro
   ui.nextDragonfly=cycleWing
   next.onclick=()=>ui.camera==='dragonfly'?cycleWing():cycle()
   watch.onclick=()=>{if(octa.accomplice)follow(octa.accomplice.index)}
-  boss.onclick=()=>ui.select((ui.camera==='dragonfly'?air.members[ui.dragonfly]:shrimp[ui.shrimp]).team===0?'vlad':'carmilla')
+  boss.onclick=()=>{
+    const s=ui.camera==='dragonfly'?air.members[ui.dragonfly]:shrimp[ui.shrimp]
+    if('pilot' in s && s.pilot)ui.nextFish(0)
+    else ui.select(s.team===0?'vlad':'carmilla')
+  }
   seats.forEach((seat,i)=>seat.onclick=()=>{
     const member=memberAt(i)
     if(member)follow(member.index,i<2?'shrimp':'dragonfly')
@@ -123,9 +127,12 @@ export function shrimpView(lagoon:Lagoon,flies:Fly[],ui:ReturnType<typeof contro
     const icon=wing?get('dragonfly-icon'):badge
     if(icon.style.getPropertyValue('--paint')!==color)icon.style.setProperty('--paint',color)
     ui.readMeters(s.hunger,wild?'Fear':'Loyalty',wild?s.fear:s.loyalty)
-    label(role.children[0],wild?'Independent':c.name+' · '+(s.role==='recon'?'Recon':'Defence'))
-    label(role.children[1],wild?(wing?'Wild dragonfly':'Wild shrimp'):s.rank)
-    grades.hidden=boss.hidden=wild
+    const pilot='pilot' in s && s.pilot
+    label(role.children[0],pilot?'Skiff’s best friend':wild?'Independent':c.name+' · '+(s.role==='recon'?'Recon':'Defence'))
+    label(role.children[1],pilot?'Pilot':wild?(wing?'Wild dragonfly':'Wild shrimp'):s.rank)
+    grades.hidden=wild
+    boss.hidden=wild && !pilot
+    if(pilot)label(boss,'Follow Skiff')
     if(!wild){
       label(boss,'Follow '+c.name)
       for(let i=0;i<3;i++)grades.children[i].classList.toggle('earned',i<s.level)
@@ -137,7 +144,8 @@ export function shrimpView(lagoon:Lagoon,flies:Fly[],ui:ReturnType<typeof contro
     if('colour' in s){
       deal.hidden=true
       label(next,'Next dragonfly')
-      label(bio,wild?'A patient fly hunter. Watches from a perch, picks a moment and makes one precise pass. Open to offers.':
+      label(bio,pilot?'Keeps a seat for Skiff all day. Has no idea what a school bell means. Turns down every job the crabs offer.':
+        wild?'A patient fly hunter. Watches from a perch, picks a moment and makes one precise pass. Open to offers.':
         s.role==='recon'?'A sharp-eyed scout for '+c.name+'. Maps the rival’s movements from above. Briefs in person.':
         'A lookout for '+c.name+'. Tags trespassers in a single swoop. Also handles cage extractions.')
       label(task,wild?'Flies caught · '+s.meals+'   /   '+count+' dragonflies':

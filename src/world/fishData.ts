@@ -1,7 +1,7 @@
 // The roster order is also the compact save order. All dimensions are based
 // on nose-to-tail length (one world unit is 10 cm), excluding sensory threads.
 const register = [
-  ['Skiff','Marbled hatchetfish',6.6,'Surface','The would-be pilot','launch',1.6,5.1,0.125,-9,'Skims just below the surface, dips for a run-up and fans those wings on the climb.'],
+  ['Skiff','Marbled hatchetfish',6.6,'Surface','The would-be pilot','launch',1.6,5.1,0.125,-9,'Spends class counting down to the bell. At recess and lunch he races to the surface to fly with his dragonfly best friend.'],
   ['Ticker','Clown killifish',5.9,'Surface','The unpaid commentator','lookout',1.71,5.6,0.115,8,'Paces the waterline for the next fly catch. Stops mid-report to check the score.'],
   ['Postie','African butterflyfish',7.9,'Surface','The air-mail courier','wing',1.05,3.2,0.09,31,'Spreads both wings to coast, then rushes off as if a letter is already late.'],
   ['Zip','Zebra danio',6.8,'Midwater','The front-row scholar','sprint',2.43,5.6,0.145,2,'Always first to the front. Alternates quick spurts with a little expectant hover.'],

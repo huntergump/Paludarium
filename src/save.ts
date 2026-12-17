@@ -59,6 +59,7 @@ const shoal=z.array(shrimp).check(z.maxLength(7),z.refine(group=>{
 const footing=(edges:number[])=>z.strictObject({edge:z.int().check(z.refine(i=>edges.includes(i))),t:range(0,1)})
 const positive=z.int().check(z.gte(1),z.lte(1e9))
 const dragonfly=z.strictObject({
+  pilot:z.optional(z.literal(true)),
   seed:count,team:z.union([z.literal(-1),z.literal(0),z.literal(1)]),
   role:z.enum(['wild','recon','defence']),tasks:count,meals:count,rescues:count,
   spot:z.tuple([area,range(.01,24),range(-16,10)]),intel:report,
@@ -66,8 +67,9 @@ const dragonfly=z.strictObject({
 })
 const wing=z.array(dragonfly).check(z.maxLength(7),z.refine(rows=>{
   const jobs=new Set(),seeds=new Set()
-  let wild=0
+  let wild=0,pilots=0
   for(const row of rows){
+    if(row.pilot && (row.team!==-1 || ++pilots>1))return false
     if(seeds.has(row.seed) || (row.role==='wild')!==(row.team===-1) || row.rescues>row.tasks)return false
     seeds.add(row.seed)
     if(row.team===-1){if(++wild>3)return false}
@@ -131,13 +133,15 @@ export const routineActions=['answer','trial','drill','replay','labDive','debate
 const classNote=z.tuple([minute,swimmer,z.enum(routineActions),swimmer])
 const mantisEvent=z.enum(['debut','catch','miss','encore','private','duet','clap','fooled','seen','drop','fold','kind','taste','tumble','clue','scout','assist','gus','cheer','bow','early','late'])
 const eventFact=z.union([
+  z.tuple([z.literal('pixel'),z.enum(['practice','glass','clue','miss','escape','return','air','fall']),count]),
+  z.tuple([z.literal('truth'),z.enum(['gus','gandalf','Ditto','Riff','Leto','Milo','crickets','vlad','carmilla']),count]),
   z.tuple([z.literal('mantis'),z.enum(['dahlia','marlowe']),mantisEvent,z.int().check(z.gte(0),z.lte(6e9)),count]),
   z.tuple([z.literal('derby'),runner,z.enum(['start','cancel','solo','win','focus','practice','escape','steady','boast','calm','fluster','flourish','drill'])]),
   z.tuple([z.literal('heckle'),z.union([z.enum(['octa','gus','gandalf','dahlia','Milo','Ditto','Leto','Riff','vlad','carmilla']),
     z.strictObject({fish:swimmer})]),z.int().check(z.gte(1),z.lte(26))]),
   z.tuple([z.literal('seahorseMeal'),runner,count]),
   z.tuple([z.literal('recap'),z.array(classNote).check(z.minLength(1),z.maxLength(16))]),
-  z.tuple([z.literal('classmate'),student,z.union([z.enum(['Riff','gus','vlad','carmilla']),z.strictObject({hermit:designer}),z.strictObject({shrimp:count})])]),
+  z.tuple([z.literal('classmate'),student,z.union([z.enum(['Riff','gus','vlad','carmilla']),z.strictObject({hermit:designer}),z.strictObject({shrimp:count}),z.strictObject({dragonfly:count})])]),
   z.tuple([z.literal('school'),swimmer,z.enum([...routineActions,'search','return','sent','repair','exhibit','staff','assigned','ride','wrongJar','recital','relay','dance','solitude','exhibitFind','scrimmage','extra','forecast','survey','rumour']),swimmer]),
   z.tuple([z.enum(['gus','gandalf','vlad','carmilla','hat','jar','gusFly','gandalfFly','stash',
     'vladTag','carmillaTag','search','crumbs','found','lost','flip','help','signal','static','ice','lava',
@@ -301,6 +305,12 @@ export const snapshot=z.strictObject({
   dragonflies:z.optional(wing),
   garden:z.optional(garden),
   theatre:z.optional(theatre),
+  pixel:z.optional(z.strictObject({
+    trail:climb,at:range(0,200),air:range(0,100),jumps:count,clues:count,escapes:count,
+    attempts:count,learnAt:range(0,1e9),practiceAt:range(0,1e9),
+    returnAt:range(0,1e9),glass:z.optional(z.tuple([range(0,1),range(0,1)])),
+    water:z.optional(z.tuple([z.enum(['dive','float','rest','skim']),area,range(-16,1),range(-16,9)])),
+  }).check(z.refine(s=>Number(!!s.returnAt)+Number(!!s.glass)+Number(!!s.water)<=1))),
   drain:z.optional(drain),
   derby:z.optional(derby),
   fashion:z.optional(fashion),

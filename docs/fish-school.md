@@ -8,7 +8,7 @@ At the bell, twenty-three students straighten up. One empty seat drifts past Pri
 
 The school should give the viewer two ways into a story. Follow one small fish through an ordinary day, or recognise a familiar event from an unexpected angle. Gus denies caring about the fly race. Ticker has the numbers. By tomorrow, his denial could be on the History syllabus.
 
-**In the habitat now** · Press **I** to follow a fish. Choose Mr. Standish and use the magnifier during a lesson to watch the [Science class](science-class.jpg). The three groups keep their classmates across saves and change their starting subject each morning. History draws on the public event log. Science tests bubbles, sinking seeds or the weight of beads on a leaf. Survival includes a cover drill. Students play tag and hide-and-seek, sneak away, visit the office and look for springs for show-and-tell. Watch for Skiff surfacing near a passing dragonfly.
+**In the habitat now** · Press **I** to follow a fish. Choose Mr. Standish and use the magnifier during a lesson to watch the [Science class](science-class.jpg). The three groups keep their classmates across saves and change their starting subject each morning. History draws on the public event log. Science tests bubbles, sinking seeds or the weight of beads on a leaf. Survival includes a cover drill. Students play tag and hide-and-seek, sneak away, visit the office and look for springs for show-and-tell. Follow Skiff or his dragonfly best friend to catch their flights at recess and lunch.
 
 **Design notes** · The register and story outlines below also describe future variations and longer quests. In particular, beach rescues, the full collection of show-and-tell items and the extended dialogue branches are ideas for later.
 
@@ -47,7 +47,7 @@ Each group of three below contributes one student to each class. These are drawi
 
 | Student and reference | Design at 1× | In class and out | Meter and quest |
 | --- | --- | --- | --- |
-| **Skiff** · [Marbled hatchetfish](https://www.aquariumcoop.com/blogs/aquarium/hatchetfish) · 6.6 cm | Surface · Silver hatchet belly, cocoa marble slashes, high wings. | **The would-be pilot** · Sits just under the surface, timing the bell against dragonfly shadows. Fins spread before a launch. Practises short breaches. A sloping bank can turn a landing into a rescue for Leto. One extraordinary flight changes the goal forever. | **Excitement** · Before the ride, land two different jumps. Afterwards, line up a safe fly-by with a free dragonfly. |
+| **Skiff** · [Marbled hatchetfish](https://www.aquariumcoop.com/blogs/aquarium/hatchetfish) · 6.6 cm | Surface · Silver hatchet belly, cocoa marble slashes, high wings. | **The would-be pilot** · Counts down the minutes to recess while his best friend scans the water above. At recess or after lunch, swims to their meeting spot and jumps for a dragonfly ride. | **Excitement** · Meet his best friend for a loop above the water before the next bell. |
 | **Slink** · [Banded kuhli loach](https://www.seriouslyfish.com/species/pangio-semicincta) · 8.1 cm | Bed · Long apricot ribbon with dark saddles and tiny whiskers. | **The lone explorer** · Chooses the last seat, then slowly threads out of it. An empty desk can make a teacher halt the lesson. Uses root tunnels to find a quiet nook. Will share the route with Loop if asked privately. | **Solitude** · Find a new nook, stay alone for a count of ten, then return before anyone has to come looking. |
 | **Pell** · [Glass catfish](https://www.aquariumcoop.com/blogs/aquarium/30-gallon-oddball-fish) · 7.8 cm | Midwater · Translucent wedge, bright spine and two long barbels. | **The disappearing act** · Sits perfectly still in a column of bubbles. Cannot resist waving when somebody counts the empty seats. Plays hide-and-seek with Octa’s camouflage as inspiration. Leaves one whisker visible to tempt a seeker. | **Elusiveness** · Survive two real searches in different hiding places and reveal at the whistle. |
 
@@ -197,17 +197,21 @@ Once every few days, one teacher asks one group to bring something to their next
 - Exclude occupied shells, flags, traps, the radio’s active part, Octa’s jar and Splint’s leg. A drawing or demonstration earns full credit if no safe prop remains. Someone who slept through the assignment can join a partner.
 - Save the issuing teacher, group, due day, prompt, reserved prop and completion flags. Return loans once, including on interruption. Only the assignment and a standout reveal earn headlines.
 
-## The day Skiff flies
+## Skiff’s best friend
 
-**Ordinary ambition.** Skiff watches the surface, picks a clear arc and makes a short leap. Most jumps return directly to open water. A rare miss can land on a damp shelf with a verified route back. Skiff wriggles towards the lip and signals Leto or a nearby capable resident. A helper gets to the bank, nudges Skiff and earns credit only after splashdown. If help cannot arrive, a self-righting wriggle down the preselected slope ends the scene safely. No endless beaching, injuries or invisible resets.
+One wild dragonfly keeps a seat for Skiff. The pilot has no idea when the bell rings, so spends most of the day scanning the ripples and checking false alarms. Both crab crews have to look elsewhere for recruits. A saved habitat remembers the individual even when other dragonflies leave. If every dragonfly is already employed, the next wild arrival becomes Skiff’s friend.
 
-**Extraordinary accident.** During an unscripted, physically close pass over a breach, a free dragonfly might catch Skiff, carry the fish for 3–5 seconds and drop it over clear water. Use one chance per eligible leap, never per frame. Start at 1 in 100 qualifying first encounters. A qualifying encounter needs a real crossing of the flight and jump paths, a free dragonfly with no orders, space for both bodies during the flight and a safe release. No spawning a convenient dragonfly. Measure opportunities separately from successes and tune against a target of roughly one first ride per 30–60 actively played habitat days. These are proposed odds, not measured results.
+Skiff swims to their meeting spot at recess and after eating lunch. Once they see each other, the pilot lines up over a clear jump. Skiff waits for the wings overhead, launches and gets a loop over the water. If the pilot is away hunting, Skiff can make a practice jump instead. A passing wild dragonfly can still offer a rare unscheduled ride.
 
-**A permanent change.** Save the first flight, dragonfly ID and name, best airtime, total rides and last ride day. Replace “land two different jumps” with “meet the sky again.” Skiff now practises approaches, watches the original pilot and greets other free dragonflies if that one has left. A good fly-by can fill Excitement to 85. Another real ride fills it to 100. Keep repeat flights rare with a multi-day cooldown. On an interrupted save, restore the pair only with a valid path or settle safely at the recorded splash point, without granting duplicate credit.
+Follow either friend from the other’s card. A shared flight appears in both event histories and fills Skiff’s Excitement meter. The next bell takes priority, so Skiff leaves time to splash down before class.
 
-> **Skiff** “How high is outside?”
-> **Dragonfly** “Unscheduled passenger.”
-> **Skiff, the following morning** “I need a boarding pass.”
+> **Dragonfly** “Skiff? That you?”
+>
+> **Dragonfly** “Just a bubble.”
+>
+> **Skiff** “Do the loop!”
+>
+> **Dragonfly** “Worth the wait.”
 
 ### Old residents, new complications
 
@@ -223,7 +227,7 @@ Once every few days, one teacher asks one group to bring something to their next
 
 ## What the player sees
 
-**One personal meter per fish.** Start at 45. A meaningful step adds about 10, the daily goal adds 25 once, a listed setback costs 10. Use a short individual cooldown for repeats. Streaks can break without wiping lifetime records. Below 30 the fish seeks an opportunity. Above 80 it shows its signature flourish or invites somebody else. Soften towards 45 at dawn. Skiff’s ride and permanent motivation take precedence. Shared hunger remains separate. For staff, success changes the next teaching choice, not the bell times.
+**One personal meter per fish.** Start at 45. A meaningful step adds about 10, the daily goal adds 25 once, a listed setback costs 10. Use a short individual cooldown for repeats. Streaks can break without wiping lifetime records. Below 30 the fish seeks an opportunity. Above 80 it shows its signature flourish or invites somebody else. Soften towards 45 at dawn. A shared flight fills Skiff’s Excitement meter. Shared hunger remains separate. For staff, success changes the next teaching choice, not the bell times.
 
 **Right-click** shows species, personality, group, current destination, personal meter, today’s goal and personal best. Include the existing filtered event history and 1× follow. **Left-click** can later invite a characteristic response. A click should never award a quest, cause a detention or force the flight lottery.
 
@@ -235,7 +239,7 @@ Examples of completed stories
 
 - “Jinks returned Velvet to the runway. Principal Stillwater waited for the apology.”
 - “Coach Pike found Slink behind the third root. The first two were decoys.”
-- “Skiff flew with Vesper for 4.2 seconds. Tomorrow’s ambition just changed.”
+- “Skiff jumps! Vesper catches him for a loop above the water.”
 - “Rivet demonstrated a bubble catcher. Mr. Standish finally got his washer back.”
 
 **Continuity.** Save the group draw, IDs, meter values, records, active loans, repairs and flight memory. Use the habitat day to reset daily credit once. After time away, reconcile to the current period, release stale reservations and let fish resume from a legal nearby position. Do not invent unattended victories, offences or historic firsts.
@@ -262,4 +266,4 @@ All 526 routes cleared the terrain with 0.53 units of clearance for students, 0.
 3. **Prove the jokes.** Force each exceptional branch with a test seed, then run ordinary days without overrides. Count eligible flights, passenger safety, rumours mistaken for facts, repeat office trips, solo time, participation across the three groups and actual relief for the existing cast. Every student should have a viable quiet-day goal. An observer who misses a rare event can verify a prior public record for partial progress. This never counts as a live sighting.
 4. **Measure the cost.** Compare with the [existing performance review](game-performance-review.md), especially frame times at 1× and follow, speech overlap and event turnover. Pack school state by stable ID. Test a full save with 100 events against the current 32 KiB request limit, and verify earlier saves enrol the school exactly once.
 
-First-flight rarity, student density and teacher interruptions are still open for tuning.
+Student density and teacher interruptions are still open for tuning.
