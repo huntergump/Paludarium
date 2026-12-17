@@ -60,6 +60,8 @@ Use Node.js 24, npm and a WebGL 2 browser. Install with `npm ci`, then start wit
 
 ## Hosting and saves
 
+Render deploys pushes to `main` on [huntergump/Paludarium](https://github.com/huntergump/Paludarium). If a push produces no build, check that Render appears in the repository’s **Settings → GitHub Apps** and that the service tracks `main` with **Auto-Deploy → On Commit**. Match the live deployment’s commit to GitHub, then check [production health](https://paldarium.com/healthz).
+
 The Render Blueprint in [render.yaml](render.yaml) defines one Node web service for the app and API and a private PostgreSQL database in Virginia. Render injects the internal `DATABASE_URL` into the web service. The Render management key stays on the developer machine. Keep credentials out of Git and out of variables prefixed with `VITE_`.
 
 For a local server with Postgres, set `DATABASE_URL` in the server environment, run `npm run build`, then `npm start`. The default port is 3000. Startup creates or upgrades the `paludarium` schema in a transaction. The database user needs permission to create the schema on first run. The health check at `/healthz` verifies access to all three tables.
