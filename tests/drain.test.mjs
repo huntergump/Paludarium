@@ -127,6 +127,51 @@ test('the gecko stays belly-out at the same viewport point through an ultrawide 
   assert.match(a.branch.trail,/^drift-/)
 })
 
+test('Pixel skims upright in both directions after surfacing, including after an airless recovery',()=>{
+  const {d}=family(),g=pane()
+  for(const side of [-1,1])for(const state of ['skim','float']){
+    const a=resident(d,g,{air:state==='float'?0:90,water:[state,side*53,-3,7.65]})
+    let strokes=0
+    for(let i=0;i<400 && a.state!=='land';i++){
+      const x=a.position.x
+      a.update(.05,1,12,g)
+      if(a.state!=='skim' || a.position.y<0 || Math.abs(a.position.x-x)<.01)continue
+      const back=new Vector3(0,1,0).applyQuaternion(a.rotation)
+      const nose=new Vector3(1,0,0).applyQuaternion(a.rotation)
+      assert.ok(back.y>.95,`back tilted below the surface after ${state} from x=${x}`)
+      assert.ok(nose.x*side<-.95)
+      strokes++
+    }
+    assert.ok(strokes>3)
+    assert.equal(a.state,'land')
+  }
+})
+
+test('the crooked log exposes Pixel’s escape point on the low side and stays inside the viewport',()=>{
+  const g=pane()
+  for(const [w,h,width,height,margin] of [[1440,900,327,165,34],[320,720,282,440,15]]){
+    g.resize(w,h)
+    for(const left of [margin,w-margin-width]){
+      const box={left,right:left+width,width,height,top:h-margin-height}
+      g.log(box,true,false)
+      assert.ok(Math.abs(g.seam.y*h-box.top)<.001)
+      const angle=g.log(box,true,true)
+      const pin=left===margin?left:box.right
+      const bottom=box.top+height
+      const c=Math.cos(angle),s=Math.sin(angle)
+      for(const dx of [left-pin,box.right-pin])for(const dy of [-height,0]){
+        const x=pin+dx*c-dy*s,y=bottom+dx*s+dy*c
+        assert.ok(x>=0 && x<=w && y>=0 && y<=h)
+      }
+      // Inverse-rotate the target. It should be above the fallen frame
+      // but inside the footprint of the closed log.
+      const dx=g.seam.x*w-pin,dy=g.seam.y*h-bottom
+      assert.ok(Math.abs(dx)>width/2 && Math.abs(dx)<width)
+      assert.ok(dy>-height && dy*c-dx*s<-height)
+    }
+  }
+})
+
 test('the closed event log deflects a walk, and a visible branch gives Pixel a way off the glass',()=>{
   const {d}=family(),g=pane()
   g.log({left:1075,width:327,right:1402,top:702,height:165},true,false)

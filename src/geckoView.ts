@@ -32,7 +32,9 @@ export function geckoView(a:Gecko,camera:PerspectiveCamera,ui:ReturnType<typeof 
     }
     if(dirty){
       const box=panel.getBoundingClientRect()
-      glass.log(box,getComputedStyle(panel).visibility!=='hidden',opened)
+      const angle=glass.log(box,getComputedStyle(panel).visibility!=='hidden',opened)
+      panel.style.setProperty('--log-pin',angle>0?'left':'right')
+      panel.style.setProperty('--log-angle',angle+'rad')
       dirty=false
     }
     a.update(dt,day,hour,glass)

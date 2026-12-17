@@ -374,6 +374,13 @@ export class Gecko {
   private exit(){
     this.landing=this.exits.reduce((a,b)=>a.p.distanceToSquared(this.position)<b.p.distanceToSquared(this.position)?a:b)
   }
+  private faceShore(){
+    // Turn around world up first. Aligning just the snout can turn a
+    // leftward swim into a roll, especially as the surface bobs.
+    const p=this.position,bank=this.landing!.p
+    const dx=bank.x-p.x,dz=(Math.abs(dx)>.05?7.65:bank.z)-p.z
+    this.aim.setFromAxisAngle(yAxis,Math.atan2(-dz,dx))
+  }
   private drop(g:GlassFrame){
     g.front(this.uv,this.end,7.65)
     this.end.x=clamp(this.end.x,-54,54)
@@ -425,8 +432,10 @@ export class Gecko {
     if(this.state==='float' || this.state==='rest'){
       // An airless gecko always detaches first. No walking or voluntary
       // steering until buoyancy has lifted the mask clear of the surface.
-      this.aim.setFromAxisAngle(xAxis,PI+.14*sin(this.time*3))
-      this.rotation.rotateTowards(this.aim,dt*3.6)
+      this.faceShore()
+      const righting=this.state==='rest' && this.age>2.1
+      if(!righting)this.aim.multiply(this.tempRotation.setFromAxisAngle(xAxis,PI+.14*sin(this.time*3)))
+      this.rotation.rotateTowards(this.aim,dt*(righting?6:3.6))
       if(this.state==='float'){
         p.y=Math.min(.045,p.y+dt*(.48+Math.min(1.1,this.age*1.5)))
         if(p.y>=.04)this.change('rest')
@@ -434,7 +443,6 @@ export class Gecko {
         p.y=.045+.026*sin(this.time*5)
         if(this.age>2.8 && this.air>=55){
           this.say('They cut the air!',true)
-          this.exit()
           this.change('skim')
         }
       }
@@ -447,8 +455,13 @@ export class Gecko {
     this.temp.sub(p)
     const step=Math.min(3.55*dt,this.temp.length())
     this.temp.normalize()
-    this.aim.setFromUnitVectors(xAxis,this.temp)
+    this.faceShore()
+    // Ease out of the ascent before the first surface stroke. The
+    // small vertical skips along the waterline shouldn't steer the body.
+    const pitch=p.y<0?1.2*smoothstep(-p.y,0,1):Math.abs(bank.x-p.x)>.05?0:Math.asin(this.temp.y)
+    this.aim.multiply(this.tempRotation.setFromAxisAngle(zAxis,pitch))
     this.rotation.rotateTowards(this.aim,dt*9)
+    if(!this.walking && this.rotation.angleTo(this.aim)>.22)return
     this.walking=true;this.stride+=dt*29
     p.addScaledVector(this.temp,step)
     if(this.age>0 && Math.abs(p.x-bank.x)<.06 && p.distanceTo(bank)<.1)this.touchDown()
@@ -520,7 +533,7 @@ export class Gecko {
     this.say('glub…',true)
     this.drain.report('pixel','air',this.version)
     if(this.state==='glass')this.drop(g)
-    else this.change('float')
+    else {this.exit();this.change('float')}
   }
   private warn(){
     const d=this.drain

@@ -793,8 +793,10 @@ main:has(#stage-cue:not([hidden])):has(#close-up[aria-pressed=true]) #activity-p
    in the same list so expanding it never interrupts the live feed. */
 #activity-panel {
   position:fixed; right:var(--x); bottom:max(env(safe-area-inset-bottom),var(--y));
-  width:min(327px, calc(100vw - 2 * var(--x)));
-  border:var(--fine-line); border-radius:21px;
+  width:min(327px, calc(100vw - 2 * var(--x))); border-radius:21px;
+}
+.activity-frame {
+  position:relative; border:var(--fine-line); border-radius:inherit;
   background:rgba(7,26,23,.84); backdrop-filter:blur(17px); -webkit-backdrop-filter:blur(17px);
   box-shadow:0 5px 24px #03150f33, inset 0 1px 1px #ffffff0c;
   padding:2px 6px 6px;
@@ -807,15 +809,22 @@ main:has(#inspection.on-right:not([hidden])) #activity-panel { right:auto; left:
   border-radius:15px 15px 9px 9px;
 }
 #activity-toggle svg { width:16px; height:16px; color:#c4e8c6 }
-/* A hard offset in the ink exposes the top seam behind the live log. */
-#activity-panel.ajar {
-  translate: 8px 13px;
-  box-shadow:-3px -4px #122b29,-6px -9px #07111b,-10px -14px #050c15,-11px -15px #eab653;
+/* Leave a black hole in the wall as one corner of the frame slips. */
+#activity-panel::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; background:#000;
+  pointer-events:none; visibility:hidden; transition:visibility 0s .4s;
 }
-#activity-panel.ajar::before {
-  content:""; position:absolute; pointer-events:none; left:9%; right:9%; top:-15px; height:15px;
-  background:repeating-linear-gradient(119deg,transparent 0 6px,#e9bc573d 6px 8px),#060d18;
-  clip-path:polygon(0 0,96% 0,100% 100%,4% 100%);
+#activity-panel.ajar::before { visibility:visible; transition-delay:0s }
+.activity-frame {
+  transform-origin:var(--log-pin, right) bottom;
+  transition:transform .4s cubic-bezier(.22,.8,.32,1);
+}
+#activity-panel.ajar .activity-frame {
+  transform:rotate(var(--log-angle));
+  transition-timing-function:cubic-bezier(.4,0,.45,1.16);
+}
+@media(prefers-reduced-motion:reduce) {
+  #activity-panel::before, .activity-frame { transition:none }
 }
 [data-view=pixel], #pixel-icon, #activity [data-icon=pixel] svg { color:#ffcb76 }
 #pixel-card { font-size:12px; color:#ffdd98; margin:10px 0 0 }
@@ -884,7 +893,8 @@ main:has(#inspection.on-right:not([hidden])) #activity-panel { right:auto; left:
   #activity-panel { bottom:calc(var(--y) + 70px) }
 }
 @media(max-width:740px),(max-height:510px){
-  #activity-panel { width:min(282px,90vw); padding:2px 4px 4px; border-radius:16px }
+  #activity-panel { width:min(282px,90vw); border-radius:16px }
+  .activity-frame { padding:2px 4px 4px }
   #activity button { gap:7px; padding:6px; font-size:11.5px; min-height:36px }
   main:has(#inspection:not([hidden])) #activity-panel:has([aria-expanded=false]) { display:none }
   main:has(#activity-toggle[aria-expanded=true]) #inspection { visibility:hidden }

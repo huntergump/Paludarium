@@ -19,11 +19,19 @@ export class GlassFrame {
   resize(width:number,height:number){this.width=width;this.height=height}
   log(box:DOMRect,shown:boolean,open:boolean){
     this.visible=shown && box.height>0
-    const side=box.left<this.width*.25?.7:.3
-    this.seam.set((box.left+box.width*side)/this.width,clampY((box.top-(open?7:0))/this.height))
+    // Pivot on the outside lower corner. Limit the drop to the clear
+    // space below the log and the swing to the space beside it.
+    const left=box.left+box.right<this.width-1
+    const below=this.height-box.top-box.height
+    const beside=left?this.width-box.right:box.left
+    const turn=Math.max(0,Math.min(.075,(below-4)/Math.max(1,box.width),(beside-4)/Math.max(1,box.height)))
+    // Halfway between the fixed top and the tilted edge, 70% from the pin.
+    const gap=.7*box.width*Math.tan(turn)-box.height*(1/Math.cos(turn)-1)
+    this.seam.set((box.left+box.width*(left?.7:.3))/this.width,clampY((box.top+(open?gap/2:0))/this.height))
     this.logLeft=(box.left-this.span*.36)/this.width
     this.logRight=(box.right+this.span*.36)/this.width
     this.logTop=clampY((box.top-this.span*.5)/this.height)
+    return left?turn:-turn
   }
   // Closed log corners are solid. Reach the upper corner first if the
   // straight walk to the next waypoint would pass behind the panel.
