@@ -1,5 +1,5 @@
 import { periodAt } from './schoolData.ts'
-import { eventLimit, highlightLimit, routineActions, type EventFact, type Reporter, type Highlight, type LogEntry, type Snapshot, type Visitor } from '../save.ts'
+import { archiveLimit, eventLimit, highlightLimit, isMilestone, routineActions, type EventFact, type Reporter, type Highlight, type LogEntry, type Snapshot, type Visitor } from '../save.ts'
 import type { Chameleon } from './chameleon.ts'
 import type { Drain } from './drain.ts'
 import type { Fashion } from './fashion.ts'
@@ -36,6 +36,35 @@ function routine(action:string):action is typeof routineActions[number]{
   return routineActions.some(k=>k===action)
 }
 
+// Keep the latest timestamp and follow target for each daily activity.
+// Full facts are still available in the ungrouped view and in the save.
+export function repeatCounts(entries:readonly LogEntry[]){
+  const latest=new Map<string,number>()
+  const counts=entries.map(()=>1)
+  for(let i=entries.length-1;i>=0;i--){
+    const [day,,fact]=entries[i]
+    if(isMilestone(fact) || fact[0]==='recap')continue
+    // Ignore running totals, but never combine distinct participants.
+    let event:readonly unknown[]=fact
+    switch(fact[0]){
+      case 'pixel':case 'spotted':case 'foiled':case 'heckle':
+        event=fact.slice(0,2)
+        break
+      case 'truth':
+        if(fact[1]!=='crickets')event=fact.slice(0,2)
+        break
+      case 'mantis':
+        if(fact[2]!=='cheer')event=fact.slice(0,4)
+        break
+    }
+    const key=day+JSON.stringify(event)
+    const at=latest.get(key)
+    if(at===undefined)latest.set(key,i)
+    else {counts[at]++;counts[i]=0}
+  }
+  return counts
+}
+
 // Read the same scores that decide each competition. The shell war and
 // personal streaks cross midnight, so only their daily statistics reset.
 export class Journal {
@@ -47,6 +76,7 @@ export class Journal {
   private contract?:Save['contract']
   private highlights:Highlight[]=[]
   private events:LogEntry[]=[]
+  private archive:LogEntry[]=[]
   onEvent?:(entry:LogEntry)=>void
   onRevision?:(index:number,entry:LogEntry)=>void
   private changes:number[]=[]
@@ -64,6 +94,7 @@ export class Journal {
     this.gandalf=gandalf
     this.day=day
     this.start=this.captures()
+    this.archive=save?.archive?.slice()??[]
     if(save && save.day===day){
       this.start=save.start
       this.last=save.last
@@ -164,6 +195,17 @@ export class Journal {
     this.log(minute,highlightFact(item,pumpkin?.visitor??pumpkin?.witness))
   }
   get history():readonly LogEntry[]{return this.events}
+  get earlierHighlights():readonly LogEntry[]{return this.archive}
+  private retire(entry:LogEntry){
+    if(!isMilestone(entry[2]))return
+    if(this.archive.length===archiveLimit){
+      // Keep Pixel's first discovery and first escape across daily results.
+      const oldest=this.archive.findIndex(([,,e])=>e[0]!=='pixel' ||
+        (e[1]!=='glass' && !(e[1]==='escape' && e[2]===1)))
+      this.archive.splice(Math.max(0,oldest),1)
+    }
+    this.archive.push(entry)
+  }
   log(minute:number,fact:EventFact){
     if(fact[0]==='school' && routine(fact[2])){
       // Keep the first stunt of the day in its own row. Later flights,
@@ -198,7 +240,7 @@ export class Journal {
       }
     }
     const entry:LogEntry=[this.day,minute,fact]
-    if(this.events.length===eventLimit)this.events.shift()
+    if(this.events.length===eventLimit)this.retire(this.events.shift()!)
     this.events.push(entry)
     this.onEvent?.(entry)
   }
@@ -237,6 +279,7 @@ export class Journal {
     this.previous.lead=0
   }
   snapshot():Save{
-    return {day:this.day,start:this.start,last:this.last,events:this.events.slice(),...this.quests()}
+    return {day:this.day,start:this.start,last:this.last,events:this.events.slice(),
+      ...(this.archive.length?{archive:this.archive.slice()}:{}),...this.quests()}
   }
 }

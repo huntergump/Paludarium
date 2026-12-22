@@ -83,6 +83,7 @@ export function dialogue(sight:Sight){
   const observer=new ResizeObserver(measure)
   observer.observe(timer)
   observer.observe(activity)
+  observer.observe(activity.parentElement!)
   // An inspection at the west glass swaps the log to the other corner
   // without changing its size.
   new MutationObserver(measure).observe(document.getElementById('inspection')!,

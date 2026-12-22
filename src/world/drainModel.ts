@@ -1,8 +1,8 @@
 import { rows, sides, ring, panel } from './outfall.ts'
-import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type Material, type Vector3 } from 'three'
+import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type Frustum, type Material, type Vector3 } from 'three'
 import { bead, enamel } from './crabModel.ts'
 import { MeshData, sweep, V } from './mesh.ts'
-import type { Uniforms } from './space.ts'
+import { inView, ResidentRig, type Uniforms } from './space.ts'
 import { arch, porch, type Drain, type Neighbour } from './drain.ts'
 import { boulder, timber } from './terrain.ts'
 import { keepsake, rubber, salvage, card } from './keepsakes.ts'
@@ -225,7 +225,7 @@ function woodenLeg(){
   return g
 }
 function animal(d:Drain,a:Neighbour,parent:Group,mat:Material){
-  const m=a===d.mouse,col=colours[a.index],root=new Group(),pivot=new Group()
+  const m=a===d.mouse,col=colours[a.index],root=new ResidentRig(),pivot=new Group()
   parent.add(root);root.add(pivot)
   root.name=a.name
   part(pivot,m?mouse():turtle(col),mat)
@@ -250,7 +250,9 @@ function animal(d:Drain,a:Neighbour,parent:Group,mat:Material){
   if(m)sweep(tail,[V(0,0,0),V(-.24,-.128,0),V(-.46,-.14,.156),V(-.69,-.11,.17),V(-.84,-.086,.07)],[.036,.031,.019,.012,.004],7,pink,15,0)
   const swish=m?part(pivot,tail,mat):undefined
   swish?.position.set(-.36,.031,0)
-  return ()=>{
+  return (lens?:Frustum)=>{
+    root.visible=inView(lens,a.position,m?1.6:1)
+    if(!root.visible)return
     const t=d.time,stride=a.stride*(m?15:11),move=Math.min(1,a.speed*1.8),limp=m && !!d.peg
     root.position.copy(a.position)
     root.quaternion.copy(a.facing)
@@ -573,8 +575,8 @@ export function drainModel(d:Drain,u:Uniforms,stone?:Material){
   const led=lamp(r.antenna.clone().add(V(-.29,.94,-.19)))
   const crowns=[part(group,crown(0xff7644),mat),part(group,crown(0x67edff),mat)]
   let revision=-1,refresh=0,holders:ReturnType<Drain['cast']>=[]
-  const update=()=>{
-    actors.forEach(animate=>animate())
+  const update=(lens?:Frustum)=>{
+    actors.forEach(animate=>animate(lens))
     peg.visible=!!d.peg
     if(d.peg){peg.position.copy(d.paths.point(d.peg)).add(V(0,.07,.22));peg.rotation.z=1.57}
     scraps.forEach((m,i)=>{

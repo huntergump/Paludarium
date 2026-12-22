@@ -1,9 +1,9 @@
-import { DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, SphereGeometry } from 'three'
+import { DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, SphereGeometry, type Frustum } from 'three'
 import type { AirCrew } from './dragonfly.ts'
 import { MeshData, sweep, V } from './mesh.ts'
 import { bead, enamel } from './crabModel.ts'
 import { line } from './keepsakes.ts'
-import type { Uniforms } from './space.ts'
+import { inView, ResidentRig, type Uniforms } from './space.ts'
 
 const ink=0x122038,cream=0xfce094
 const {sin,cos,PI}=Math
@@ -58,7 +58,7 @@ export function dragonflyModels(air:AirCrew,uniforms:Uniforms){
   const membrane=new MeshBasicMaterial({color:0xabeef2,transparent:true,opacity:.36,side:DoubleSide,depthWrite:false,forceSinglePass:true})
   const foils=[foil(false),foil(true)]
   const animate=air.members.map(d=>{
-    const rig=new Group()
+    const rig=new ResidentRig()
     group.add(rig)
     let body:Mesh|undefined,seed=-1,heading=0,last=0
     const wings=[1,-1].flatMap(side=>foils.map(({sheet,veins},i)=>{
@@ -69,9 +69,9 @@ export function dragonflyModels(air:AirCrew,uniforms:Uniforms){
       rig.add(wing)
       return {side,wing,i}
     }))
-    return ()=>{
-      rig.visible=d.alive
-      if(!d.alive)return
+    return (lens?:Frustum)=>{
+      rig.visible=d.alive && inView(lens,d.position,1)
+      if(!rig.visible)return
       if(seed!==d.seed){
         seed=d.seed
         last=0
@@ -100,5 +100,5 @@ export function dragonflyModels(air:AirCrew,uniforms:Uniforms){
       }
     }
   })
-  return {group,update(){for(const f of animate)f()}}
+  return {group,update(lens?:Frustum){for(const f of animate)f(lens)}}
 }

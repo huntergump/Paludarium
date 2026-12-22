@@ -1,6 +1,6 @@
-import { DoubleSide, Group, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4 } from 'three'
+import { DoubleSide, Group, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Frustum } from 'three'
 import { MeshData, V, sweep } from './mesh.ts'
-import { atmosphere, type Uniforms } from './space.ts'
+import { atmosphere, inView, type Uniforms } from './space.ts'
 import type { Fish, FishSchool } from './fish.ts'
 import { fishTypes } from './fishData.ts'
 import { bead } from './crabModel.ts'
@@ -303,7 +303,9 @@ function model(f:Fish,uniforms:Uniforms){
   const mesh=new Mesh(fishGeometry(index),material)
   mesh.name=name
   mesh.scale.setScalar(length)
-  function update(){
+  function update(lens?:Frustum){
+    mesh.visible=inView(lens,f.position,length*1.25)
+    if(!mesh.visible)return
     mesh.position.copy(f.position)
     mesh.quaternion.copy(f.facing)
     beat.set(f.phase,f.finPhase,f.effort,f.turn)
@@ -317,5 +319,5 @@ export function fishModels(school:FishSchool,uniforms:Uniforms){
   const group=new Group()
   const models=school.fish.map(f=>model(f,uniforms))
   for(const {mesh} of models)group.add(mesh)
-  return {group,update(){for(const m of models)m.update()}}
+  return {group,update(lens?:Frustum){for(const m of models)m.update(lens)}}
 }

@@ -48,6 +48,42 @@ test('Ambient reaches both classrooms at habitat scale and sees through the torn
   }
 })
 
+test('busy Ambient holds both outer banks at 1× and resumes a visit interrupted by the radio',t=>{
+  globalThis.document={querySelector:()=>({toggleAttribute(){}})}
+  t.after(()=>{delete globalThis.document})
+  const west=new Vector3(-55.8,-3,3.4),east=new Vector3(55.8,-1.4,3.4)
+  for(const [w,h] of [[390,844],[430,752],[1280,800],[3440,1260],[5120,1440]]){
+    const center=new Vector3(0,1,0)
+    const drain={radio:{},mouse:{},milo:{beat:'climb',position:center},ditto:{}}
+    const director=new AmbientDirector({branch:{}},{lagoon:{octa:{},game:{pair:[]}}},drain)
+    const ui={camera:'ambient',revision:1,crab:-1,paused:false}
+    const view=viewpoint({addEventListener(){}},ui,()=>{}, {},()=>{},director)
+    view.resize(w,h)
+    const runs=[0,0],longest=[0,0],p=new Vector3()
+    let radioAt=0
+    for(let tick=1;tick<=15*170;tick++){
+      view.update(1/15)
+      assert.equal(view.camera.zoom,1)
+      if(!radioAt && east.clone().project(view.camera).x<.82){
+        radioAt=tick
+        drain.radio.focus=center
+      }
+      if(!radioAt)continue
+      if(tick-radioAt===15*20){
+        assert.ok(Math.abs(view.snapshot().x)<.1,'live game takes priority')
+        drain.radio.focus=undefined
+      }
+      if(drain.radio.focus)continue
+      for(const [i,edge] of [west,east].entries()){
+        p.copy(edge).project(view.camera)
+        runs[i]=Math.max(Math.abs(p.x),Math.abs(p.y))<.84?runs[i]+1:0
+        longest[i]=Math.max(longest[i],runs[i])
+      }
+    }
+    assert.ok(longest.every(n=>n>=15*8),w+' did not linger at both banks: '+longest)
+  }
+})
+
 test('the director watches school plans without changing them and yields to the radio',()=>{
   const point=new Vector3(8,-2,4),original=point.clone()
   const school={phase:'recess',free:true,trips:{},school:{},seen:[],fish:Array.from({length:24},()=>({position:point})),
@@ -65,6 +101,21 @@ test('the director watches school plans without changing them and yields to the 
   school.day=1
   school.bell=[11.25,'lesson',1]
   assert.deepEqual(director.update(9),cabin)
+})
+
+test('Ambient anticipates Jinks, lets a brief reply interrupt, and watches Slink before the headcount',()=>{
+  const goal=new Vector3(-9,-5,4),meeting=new Vector3(8,-3,4)
+  const school={phase:'recess',free:true,trips:{liftFocus:goal},school:{},seen:[],
+    fish:Array.from({length:24},()=>({position:new Vector3(0,-4,3)})),
+    matchFocus:()=>undefined,recess:{destination:()=>undefined}}
+  const director=new AmbientDirector({branch:{}},{lagoon:{octa:{},game:{pair:[]}}},undefined,school)
+  assert.deepEqual(director.update(.4),goal)
+  school.recess.destination=id=>id===11?meeting:undefined
+  assert.deepEqual(director.update(2.1),meeting)
+  director.reset()
+  Object.assign(school,{phase:'lesson',free:false,day:1,bell:[7.5,'lesson',0],
+    rooms:[{elapsed:12},{elapsed:12},{elapsed:12}],room:()=>1})
+  assert.deepEqual(director.update(.1),school.fish[7].position)
 })
 
 test('a real shell review can finish before Ambient leaves for a routine repair',()=>{

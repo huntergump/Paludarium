@@ -1,8 +1,8 @@
-import { Group, MathUtils, Mesh, Vector3, type Raycaster, type ShaderMaterial } from 'three'
+import { Group, MathUtils, Mesh, Vector3, type Frustum, type Raycaster, type ShaderMaterial } from 'three'
 import { bead, enamel } from './crabModel.ts'
 import { MeshData, sweep, V } from './mesh.ts'
 import { pipe, type Lagoon, type Shrimp } from './shrimp.ts'
-import type { Uniforms } from './space.ts'
+import { inView, ResidentRig, type Uniforms } from './space.ts'
 
 const {sin,cos,PI}=Math
 const ink=0x190e27,cream=0xffefac,pearl=0xfff6dd
@@ -168,11 +168,11 @@ export function shrimpModels(lagoon:Lagoon,uniforms:Uniforms){
     return item
   })
   const animals=lagoon.shrimp.map(s=>{
-    const root=new Group()
+    const root=new ResidentRig()
     group.add(root)
     let last=-1,pose:()=>void
-    return ()=>{
-      root.visible=s.alive || s.retired>0
+    return (lens?:Frustum)=>{
+      root.visible=(s.alive || s.retired>0) && inView(lens,s.position,1)
       if(!root.visible)return
       if(last!==s.seed){
         root.traverse(child=>{if(child instanceof Mesh)child.geometry.dispose()})
@@ -186,8 +186,8 @@ export function shrimpModels(lagoon:Lagoon,uniforms:Uniforms){
       pose()
     }
   })
-  function update(){
-    animals.forEach(fn=>fn())
+  function update(lens?:Frustum){
+    animals.forEach(fn=>fn(lens))
     algae.forEach((item,i)=>{
       const a=lagoon.algae[i]
       item.visible=a.regrow<=0

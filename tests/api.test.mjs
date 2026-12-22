@@ -197,10 +197,13 @@ test('Postgres saves are private, revision checked and restricted to paludarium'
     const drain={day:3,night:2,aware:true,recovered:false,heights:[1,2,3,4],tree:0,part:0,attempts:0,cargo:false,errand:-1,
       crew:Array(5).fill({site,goal:site,beat:'idle',wait:1,age:2,meter:55,hunger:32,today:2,total:5}),
       rumour:{line,age:2,quiet:1,heard:[],best:5,longest:23,serial:100},radio:{scores,rounds:[234,109]}}
-    const large={...full,drain,journal:{...journal,events:events.map(([,minute])=>[3,minute,['rumour',line]])}}
+    const archive=Array.from({length:32},(_,i)=>[2,i,['mantis','marlowe','duet',3300000001+i,100]])
+    const large={...full,drain,journal:{...journal,archive,events:events.map(([,minute])=>[3,minute,['rumour',line]])}}
     assert.ok(Buffer.byteLength(JSON.stringify(large))>24*1024)
     assert.equal((await put(cookie,7,large)).status,200)
-    assert.deepEqual((await (await get(cookie)).json()).state.journal.events,large.journal.events)
+    const savedJournal=(await (await get(cookie)).json()).state.journal
+    assert.deepEqual(savedJournal.events,large.journal.events)
+    assert.deepEqual(savedJournal.archive,archive)
   assert.equal((await (await get('')).json()).state,null)
   const { rows } = await db.query("SELECT to_regclass('public.habitats') AS wrong, owner_hash FROM paludarium.habitats")
   assert.equal(rows.length,1)

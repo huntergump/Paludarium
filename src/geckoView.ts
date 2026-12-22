@@ -42,7 +42,11 @@ export function geckoView(a:Gecko,camera:PerspectiveCamera,ui:ReturnType<typeof 
   const inspection=document.getElementById('inspection')!
   let dirty=true,opened=false
   const refresh=()=>{dirty=true}
-  new ResizeObserver(refresh).observe(panel)
+  const observer=new ResizeObserver(refresh)
+  observer.observe(panel)
+  // The mobile dock shrinks while the menu fades. Pixel's opening
+  // travels with the row even though the row itself stays the same size.
+  observer.observe(panel.parentElement!)
   new MutationObserver(refresh).observe(inspection,{attributes:true,attributeFilter:['class','hidden']})
   // Use capture so the log, sliders, modal and canvas all shake the
   // same pane. Never consume or redirect the user's original action.

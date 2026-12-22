@@ -1,11 +1,11 @@
-import { DoubleSide, Group, MathUtils, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
+import { DoubleSide, Group, MathUtils, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, type Frustum } from 'three'
 import { bead, enamel } from './crabModel.ts'
 import { MeshData, sweep, V } from './mesh.ts'
 import { palette, type Shell } from './fashionData.ts'
 import { fitTime, type Hermit } from './hermit.ts'
 import type { Snail } from './tideline.ts'
 import type { Fashion } from './fashion.ts'
-import type { Uniforms } from './space.ts'
+import { inView, ResidentRig, type Uniforms } from './space.ts'
 
 const {PI,sin,cos}=Math, smooth=MathUtils.smoothstep
 const ink=0x1b1121,cream=0xffe8af,pearl=0xfffde4,umber=0x733527
@@ -213,20 +213,28 @@ export function fashionModels(f:Fashion,uniforms:Uniforms){
       costumes.set(id,m)
     }
     used.add(id)
+    m.visible=true
     return m
   }
   const local=new Vector3()
   const slug=snailParts()
   const actors=[...f.hermits,...f.snails].map((s,i)=>{
-    const body=new Group()
+    const body=new ResidentRig()
     group.add(body)
     const h=f.hermits[i],snail=f.snails[i-f.hermits.length]
     const shadow=contact(h?.86:.61,h?.64:.35)
     body.name=h?h.name:'Lagoon snail'
     const move=h?hermitRig(h,body,material):snailRig(snail,body,material,slug)
-    return ()=>{
+    return (lens?:Frustum)=>{
       shadow.visible=body.visible=!!s.shell
       if(!body.visible)return
+      // A fitting animates two different shells. Keep both ends of that
+      // exchange, and retain an offscreen shell for its owner's return.
+      if(!h?.fitting && !inView(lens,s.position,1.15)){
+        shadow.visible=body.visible=false
+        wear(s.shell).visible=false
+        return
+      }
       body.position.copy(s.position)
       body.quaternion.copy(s.facing)
       shadow.visible=!s.lifted
@@ -275,9 +283,9 @@ export function fashionModels(f:Fashion,uniforms:Uniforms){
     m.quaternion.copy(a.facing)
     return m
   })
-  function update(tip?:Vector3){
+  function update(tip?:Vector3,lens?:Frustum){
     used.clear()
-    for(const animate of actors)animate()
+    for(const animate of actors)animate(lens)
     const octa=f.lagoon.octa
     for(const item of f.loose){
       if(item.buried || used.has(item.shell))continue

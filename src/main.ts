@@ -1,4 +1,5 @@
 import './style.css'
+import { FramePace } from './framePace'
 import { Frustum, Matrix4, Mesh, Scene, TextureLoader, WebGLRenderer } from 'three'
 import { Scenery } from './world/scenery'
 import { makeUniforms } from './world/space'
@@ -430,13 +431,16 @@ async function start() {
   const placement=jarPlacement(octa,ui,view.camera,canvas)
   const art=printing(renderer,view.camera,uniforms,land)
 
+  const mobile=matchMedia('(max-width:740px), (pointer:coarse) and (max-width:1100px)')
+  const pace=new FramePace()
   let dirty = true, width = 0, height = 0, ratio = 0
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
     // The pixel budget limits GPU work only. Layout, projection and input
     // always use the entire visible canvas, including across monitor changes.
-    const dpr = Math.min(Math.max(1.35,devicePixelRatio), 2, Math.sqrt(4000000/(w*h)))
+    const density=Math.min(Math.max(1.35,devicePixelRatio),2)
+    const dpr=Math.min(Math.max(1,density*pace.scale),Math.sqrt(4000000/(w*h)))
     if (width===w && height===h && ratio===dpr) return
     width=w
     height=h
@@ -537,23 +541,24 @@ async function start() {
     stage.update(elapsed,clock.day,clock.hour)
     journal.observe(clock.minutes)
     standings()
-    swimmers.update()
+    lens.setFromProjectionMatrix(projection)
+    swimmers.update(lens)
     actors.update(elapsed,view.camera,canvas)
     escapist.update()
     track.update()
     lessons.update()
-    brood.update()
-    shoal.update()
-    wings.update()
-    nocturnal.update()
+    brood.update(lens)
+    shoal.update(lens)
+    wings.update(lens)
+    nocturnal.update(lens)
     crabs.update(radio.holding?0:elapsed)
     const g=gandalf.position
     uniforms.climber.value.set(g.x,g.y,g.z,0)
-    water.visible=lens.setFromProjectionMatrix(projection).intersectsBox(water.geometry.boundingBox!)
+    water.visible=lens.intersectsBox(water.geometry.boundingBox!)
     const reflection=water.visible?reflect.prepare(view.camera):undefined
     frog.update()
     octopus.update(lens,reflection)
-    wardrobe.update(octopus.tip)
+    wardrobe.update(octopus.tip,lens)
     chameleon.update()
     challenge.update(view.camera,width,height)
     lines.update(view.camera,width,height,ui.quietTalk)
@@ -564,7 +569,7 @@ async function start() {
       ui.readOcta(octa.status,octa.mood,colors[octa.mood],octa.streak,octa.best,!!octa.jar,octa.carrying,octa.secret)
       ui.readMeters(octa.hunger.value,'Fun',octa.fun)
     }
-    insects.update(clock.seconds)
+    insects.update(clock.seconds,lens)
     ui.mix(view.camera,clock.daylight,uniforms.rain.value,population.flies,gus,octa.jar,garden.crickets)
     spray.update(uniforms.time.value,lastBubbles,derby)
     if(water.visible)reflect.render()
@@ -577,7 +582,19 @@ async function start() {
   // Render once inside the startup error boundary, even for a paused save.
   // A modal lives in the browser's top layer, so wait to open the guide.
   frame(last)
-  renderer.setAnimationLoop(frame)
+  document.addEventListener('visibilitychange',()=>{
+    pace.reset()
+    last=performance.now()
+  })
+  renderer.setAnimationLoop(now=>{
+    if(document.hidden)return
+    const scale=pace.scale
+    if(!pace.due(now,mobile.matches))return
+    if(scale!==pace.scale)size()
+    // 'last' advances only on accepted frames. All residents, including
+    // those out of view, still get the elapsed habitat time.
+    frame(now)
+  })
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     await arrival.animate([{opacity:1},{opacity:0}],{duration:300,easing:'ease-out',fill:'forwards'}).finished
   }

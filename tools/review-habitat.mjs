@@ -3,11 +3,13 @@
 // camera paths for replay in tmp/ambient-<seed>.bin.
 // Use ultrawide or old-wide for a paired 3440 × 1260 awareness check.
 // Set NO_MANTIS=1 for the paired fly competition control run.
+// AMBIENT_REFERENCE may point to a second local AmbientDirector module.
 // CRAB_REVIEW=full, no-tags or no-lure adds traces for tools/summarize-raids.mjs.
 // The real residents and collision geometry, with no user input, GPU or database.
 import { traceRaids } from './trace-raids.mjs'
 import { pixelReview } from './review-pixel.mjs'
 import { mkdirSync,writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { schoolReview } from './school-review.mjs'
 import { banks, crabPaths, layout, make, sight } from '../tests/residents.mjs'
 import { randomSource } from '../src/world/habitat.ts'
@@ -19,7 +21,7 @@ import { ShellGame } from '../src/world/shellGame.ts'
 import { Lagoon, pipe, sidelines } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
-import { Journal } from '../src/world/journal.ts'
+import { Journal, repeatCounts } from '../src/world/journal.ts'
 import { Theatre } from '../src/world/theatre.ts'
 import { Derby } from '../src/world/derby.ts'
 import { Academy } from '../src/world/academy.ts'
@@ -44,10 +46,10 @@ const dt=1/hz
 
 // Project the same events through both the free tour and the live director.
 // Only test framing here. A resident in frame may still be behind a leaf.
-function ambientReview(g,fashion,drain,academy,width=1440,height=900){
+function ambientReview(g,fashion,drain,academy,width=1440,height=900,Director=AmbientDirector){
   const field={toggleAttribute(){}}
   globalThis.document={querySelector:()=>field}
-  const views=[undefined,new AmbientDirector(g,fashion,drain,academy)].map(director=>{
+  const views=[undefined,new Director(g,fashion,drain,academy)].map(director=>{
     const ui={camera:'ambient',revision:1,crab:-1,paused:false}
     const view=viewpoint({addEventListener(){}},ui,()=>{}, {},()=>{},director)
     view.resize(width,height)
@@ -69,6 +71,9 @@ function ambientReview(g,fashion,drain,academy,width=1440,height=900){
     results(){const result=shots;shots={};return result},
   }
 }
+// Optionally compare a previous director against exactly the same residents.
+const reference=process.env.AMBIENT_REFERENCE?
+  (await import(pathToFileURL(process.env.AMBIENT_REFERENCE).href)).AmbientDirector:null
 function run(seed){
   const vent=new Outfall(arch(crabPaths))
   const space=new SwimSpace(layout,[...banks.roots,pipe],vent)
@@ -101,6 +106,7 @@ function run(seed){
   const ultrawide=pixelMode==='ultrawide'||pixelMode==='old-wide'
   const width=ultrawide?3440:1440,height=ultrawide?1260:900
   const review=ambientReview(g,fashion,drain,academy,width,height)
+  const previous=reference?ambientReview(g,fashion,drain,academy,width,height,reference).directed:null
   const pixel=new Gecko(drain,sight,clock.day+clock.hour/24,undefined,randomSource(seed+184))
   const glass=new GlassFrame(review.directed.camera)
   glass.resize(width,height)
@@ -138,6 +144,7 @@ function run(seed){
       }
     }
     const sample=schoolReview(academy,review.directed,sight,hz)
+    const control=previous?schoolReview(academy,previous,sight,hz):null
     book.onEvent=([,,[kind]])=>{eventCounts[kind]=(eventCounts[kind]??0)+1}
     book.log=(minute,fact)=>{
       const [kind,id,action,other]=fact
@@ -154,6 +161,7 @@ function run(seed){
       }
       if(kind==='school'||kind==='classmate'){
         sample.log(kind,id,action,other)
+        control?.log(kind,id,action,other)
         const key=kind==='school'?action:school.fish[id].type.name
         classroom[key]=(classroom[key]??0)+1
       }
@@ -216,6 +224,10 @@ function run(seed){
       else pixel.update(dt,day,hour,glass)
       const residentsMs=spy?performance.now()-started:0
       sample.update(cost)
+      if(previous){
+        previous.update(dt)
+        control.update(cost)
+      }
       const afterPixel=spy?performance.now():0
       stones.update(dt)
       flies.update(dt,clock.rain,isNight)
@@ -320,7 +332,9 @@ function run(seed){
       octa,pokes,v,c,tv,tc,sv,sc,waterTags,airTags,losses,changes,framing:review.results(),school:sample.result(),
       drain:Object.fromEntries(drain.crew.map((a,i)=>[a.name,a.total-start[i]])),
       witnesses:[...witnesses],deals:[...deals],maxCage:Math.round(maxCage),biggestGap,
-      events:book.history.length,eventCounts,classroom,gecko,pixelReview:spy?.finish(),meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
+      events:book.history.length,grouped:repeatCounts(book.history).filter(Boolean).length,
+      archived:book.earlierHighlights.length,priorCamera:control?.result(),
+      eventCounts,classroom,gecko,pixelReview:spy?.finish(),meanBytes:Math.round(mean(sizes)),maxBytes:Math.max(...sizes),bad,
       meanSpeech:+(totals.talk/n).toFixed(2),quiet:+(totals.important/n).toFixed(2),peakBubbles,...percentages}))
   }
   if(frames){

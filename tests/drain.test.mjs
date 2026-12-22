@@ -15,7 +15,7 @@ import { Lagoon } from '../src/world/shrimp.ts'
 import { AirCrew } from '../src/world/dragonfly.ts'
 import { Fashion } from '../src/world/fashion.ts'
 import { Speech } from '../src/world/speech.ts'
-import { Journal } from '../src/world/journal.ts'
+import { Journal, repeatCounts } from '../src/world/journal.ts'
 import { NightGarden } from '../src/world/nightGarden.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
 import { Theatre } from '../src/world/theatre.ts'
@@ -612,6 +612,34 @@ test('the creature filter includes both participants and ignores names in rumour
   assert.deepEqual(participants('dodge',45,'gus'),['fly-45','gus'])
   assert.equal(subjectLabel({shrimp:2}),subjectLabel({shrimp:34}))
   assert.notEqual(subjectKey({shrimp:2}),subjectKey({shrimp:34}))
+})
+
+test('grouped history keeps the newest repeat, distinct witnesses, milestones and days',()=>{
+  const events=[
+    [1,1,['gusFly']],[1,2,['truth','crickets',5]],[1,3,['gusFly']],
+    [1,5,['truth','crickets',7]],[1,10,['peak',1,100]],[1,11,['peak',1,100]],
+    [1,14,['gusFly']],[2,1,['gusFly']],
+  ]
+  assert.deepEqual(repeatCounts(events),[0,1,0,1,1,1,3,1])
+  assert.equal(events.length,8)
+})
+
+test('older highlights survive rolling log churn, save and reload without duplicating live rows',()=>{
+  const {d,f,g}=family(),book=d.book
+  book.log(1,['pixel','glass',1])
+  book.log(2,['pixel','escape',1])
+  for(let i=0;i<40;i++)book.log(3+i,['peak',0,i+1])
+  for(let i=0;i<100;i++)book.log(100+i,['gusFly'])
+  const saved=snapshot.shape.journal.parse(book.snapshot())
+  const restored=new Journal(f,g,1,saved)
+  assert.equal(restored.history.length,100)
+  assert.equal(restored.earlierHighlights.length,32)
+  assert.ok(restored.history.every(e=>e[2][0]==='gusFly'))
+  assert.equal(restored.earlierHighlights[0][2][1],'glass')
+  assert.equal(restored.earlierHighlights[1][2][1],'escape')
+  assert.equal(restored.earlierHighlights.at(-1)[2][2],40)
+  assert.throws(()=>snapshot.shape.journal.parse({...saved,archive:[saved.events[0]]}))
+  assert.equal(new Journal(f,g,1,{...saved,archive:undefined}).earlierHighlights.length,0)
 })
 
 test('personal events use live outcomes and share one history across all participants',()=>{

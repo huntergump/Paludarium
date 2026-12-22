@@ -1,5 +1,6 @@
 import { eventRow } from './journalView'
-import { eventLimit, type LogEntry } from './save'
+import { eventLimit, isMilestone, type LogEntry } from './save'
+import { repeatCounts } from './world/journal'
 import type { controls } from './controls'
 import type { Drain } from './world/drain'
 import { inspectedSubject, resolveSubject, story, subjectKey, subjectLabel, type Subject } from './world/events'
@@ -10,20 +11,24 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
   const toggle=document.querySelector<HTMLButtonElement>('#activity-toggle')!
   const list=document.querySelector<HTMLOListElement>('#activity')!
   const filter=document.querySelector<HTMLSelectElement>('#activity-filter')!
+  const modes=document.querySelectorAll<HTMLButtonElement>('#activity-modes button')
   const count=document.querySelector<HTMLElement>('#activity-count')!
   const empty=document.querySelector<HTMLElement>('#activity-empty')!
   const shortcut=document.querySelector<HTMLButtonElement>('#resident-history')!
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  const compact=matchMedia('(max-width:740px), (max-height:510px), (pointer:coarse) and (max-width:1100px)')
   const {book,fashion}=d
   const rows:ReturnType<typeof row>[]=[]
+  let earlier:typeof rows=[]
+  let mode='grouped'
   const order=new Intl.Collator(undefined,{numeric:true})
   let expanded=false
   let fromCard=false
   const moving=new Set<Animation>()
 
-  function updateChoices(requested?:Subject){
+  function updateChoices(entries:typeof rows,requested?:Subject){
     const options=new Map<string,string>()
-    for(const {participants} of rows){
+    for(const {participants} of entries){
       for(const subject of participants)options.set(subjectKey(subject),subjectLabel(subject))
     }
     // Include the inspected creature even before it has a first event.
@@ -42,27 +47,36 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
     })
     filter.value=active
   }
-  function tally(){
-    const total=rows.filter(r=>!r.item.hidden).length
-    count.textContent=total===1?'1 event':total+' events'
-    if(!total)empty.textContent=filter.value?'No recent events for '+filter.selectedOptions[0].text+'.':'No events yet.'
-  }
-  function applyFilter(){
-    for(const row of rows)row.show(expanded?filter.value:'')
-    if(expanded){
-      tally()
-      list.scrollTop=list.scrollHeight
+  function applyFilter(scroll=true,subject?:Subject){
+    const highlights=expanded && mode==='highlights'
+    const archive=highlights?book.earlierHighlights:[]
+    if(earlier.at(-1)?.entry!==archive.at(-1)){
+      const prior=new Map(earlier.map(r=>[r.entry,r]))
+      earlier=archive.map(entry=>prior.get(entry)??row(entry))
+      for(const [entry,r] of prior)if(!archive.includes(entry))r.item.remove()
+      for(const r of earlier)if(!r.item.isConnected)list.insertBefore(r.item,rows[0]?.item??null)
     }
+    const entries=highlights?[...earlier,...rows]:rows
+    if(expanded)updateChoices(entries,subject)
+    const counts=expanded && mode==='grouped'?repeatCounts(book.history):undefined
+    entries.forEach((r,i)=>r.show(expanded?filter.value:'',
+      highlights && !isMilestone(r.entry[2])?0:counts?.[i]))
+    if(!expanded)return
+    const total=entries.filter(r=>!r.item.hidden).length
+    const noun=highlights?'highlight':'event'
+    count.textContent=total+' '+noun+(total===1?'':'s')
+    if(!total)empty.textContent='No '+noun+'s'+(filter.value?' for '+filter.selectedOptions[0].text:'')+' yet.'
+    if(scroll)list.scrollTop=list.scrollHeight
   }
   function expand(open:boolean,subject?:Subject){
     for(const animation of moving)animation.finish()
     expanded=open
     fromCard=!!subject
     toggle.setAttribute('aria-expanded',String(open))
-    toggle.querySelector('span')!.textContent=open?'Collapse':'History'
-    if(open)updateChoices(subject)
-    else if(!rows.some(r=>!r.item.hidden))filter.value=''
-    applyFilter()
+    toggle.querySelector('.history-action')!.textContent=open?'Collapse':'History'
+    if(!open && !rows.some(r=>!r.item.hidden))filter.value=''
+    if(subject && mode==='highlights')setMode('grouped')
+    applyFilter(true,subject)
   }
   function close(){
     const source=fromCard?shortcut:toggle
@@ -75,7 +89,15 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
     expand(true,subject)
     filter.focus({preventScroll:true})
   }
-  filter.onchange=applyFilter
+  function setMode(value:string){
+    mode=value
+    modes.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===mode)))
+  }
+  modes.forEach(button=>button.onclick=()=>{
+    setMode(button.dataset.mode!)
+    applyFilter()
+  })
+  filter.onchange=()=>applyFilter()
   toggle.onclick=()=>expanded?close():expand(true)
   document.addEventListener('pointerdown',e=>{
     if(expanded && !panel.contains(e.target as Node) && !shortcut.contains(e.target as Node))expand(false)
@@ -87,7 +109,8 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
     }
   }
 
-  function row([day,minute,fact]:LogEntry){
+  function row(entry:LogEntry){
+    const [day,minute,fact]=entry
     const [icon,caption,...participants]=story(fact,fashion.seed)
     let line=caption
     const item=eventRow(minute,icon,line),button=document.createElement('button')
@@ -107,19 +130,20 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
       }
       return target
     }
-    function show(key:string){
+    function show(key:string,repeats=1){
       const match=key?participants.find(s=>subjectKey(s)===key):participants[0]
-      item.hidden=!match
-      if(match){
+      item.hidden=!match || !repeats
+      if(match && repeats){
+        let text=repeats>1?caption+' ×'+repeats:caption
         if(fact[0]==='recap'){
-          const text=key?story(fact,fashion.seed,key)[1]:caption
+          text=key?story(fact,fashion.seed,key)[1]:caption
           const note=key?fact[1].find(([,id,,other])=>key==='fish-'+id || key==='fish-'+other):undefined
           const at=note?.[0]??minute
           time.textContent=String(Math.floor(at/60)).padStart(2,'0')+':'+String(at%60).padStart(2,'0')
-          if(line!==text){
-            label.textContent=line=text
-            item.removeAttribute('title')
-          }
+        }
+        if(line!==text){
+          label.textContent=line=text
+          item.removeAttribute('title')
         }
         subject=match
         lookup()
@@ -136,7 +160,7 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
       if(e.detail===0)document.getElementById('dismiss')!.focus({preventScroll:true})
       else button.blur()
     }
-    return {item,participants,show}
+    return {entry,item,participants,show}
   }
 
   // Animate the actual row boxes so the panel, separators and neighbouring
@@ -164,20 +188,21 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
     const motion=animate && !reduce.matches && !document.hidden
     // Never pull the reader back to the bottom while browsing earlier events.
     const atEnd=expanded && list.scrollHeight-list.scrollTop-list.clientHeight<4
-    const oldest=rows.at(expanded?-eventLimit:-3)?.item
+    const oldest=rows.at(expanded?-eventLimit:compact.matches?-1:-3)?.item
     if(oldest?.contains(document.activeElement))toggle.focus({preventScroll:true})
-    if(oldest && motion && !expanded && panel.offsetHeight)roll(oldest,true)
+    if(oldest && motion && !expanded && !compact.matches && panel.offsetHeight)roll(oldest,true)
     if(rows.length===eventLimit)rows.shift()!.item.remove()
     rows.push(next)
     list.append(next.item)
-    if(expanded){updateChoices();tally()}
-    if(atEnd)list.scrollTop=list.scrollHeight
+    if(expanded)applyFilter(atEnd)
     if(!motion || next.item.hidden || !panel.offsetHeight)return
     if(expanded){
       if(atEnd)next.item.animate([{opacity:0},{}],{duration:480,easing:'ease-out'})
     }else if(rows.length===1){
       panel.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],
         {duration:520,easing:'ease-out'})
+    }else if(compact.matches){
+      next.item.animate([{opacity:.4},{}],{duration:360,easing:'ease-out'})
     }else roll(next.item,false)
   }
 
@@ -190,7 +215,7 @@ export function activityLog(d:Drain,ui:ReturnType<typeof controls>,follow:(who:R
     const next=row(entry)
     rows[index]=next
     old.replaceWith(next.item)
-    if(expanded){updateChoices();tally()}
+    if(expanded)applyFilter(false)
     if(focused)next.item.querySelector('button')!.focus({preventScroll:true})
   }
 }

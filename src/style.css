@@ -135,6 +135,7 @@ h1 img { width: 1.4em; height: 1.4em; filter: drop-shadow(0 1px 7px #061b18a0) }
 }
 main button:active { transform: scale(.95) }
 main button:focus-visible, main input:focus-visible { outline: 2px solid white; outline-offset: 3px }
+.habitat-dock { display:contents }
 .lighting {
   bottom: max(env(safe-area-inset-bottom), var(--y));
   left: 50%;
@@ -835,13 +836,16 @@ main:has(#inspection.on-right:not([hidden])) #activity-panel { right:auto; left:
 #pixel-card { font-size:12px; color:#ffdd98; margin:10px 0 0 }
 #inspection:has(#pixel-card:not([hidden])) .vitals { grid-template-columns:1fr }
 #inspection:has(#pixel-card:not([hidden])) #personality { --color:#85e0ee }
-#activity-toggle span { margin-left:auto; color:#c4e8c6; font-size:11.5px; font-weight:680 }
+#activity-toggle .history-action { margin-left:auto; color:#c4e8c6; font-size:11.5px; font-weight:680 }
 #activity-toggle svg:last-child { width:13px; height:13px; stroke-width:2.3 }
 #activity-toggle[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
 #activity-tools {
-  display:flex; align-items:center; gap:12px; padding:0 10px 9px;
+  display:flex; flex-wrap:wrap; align-items:center; gap:7px 12px; padding:0 10px 9px;
   color:#c4e8c6; font-size:11.5px; font-variant-numeric:tabular-nums;
 }
+#activity-modes { display:flex; width:100%; padding:2px; border-radius:24px; background:#0003 }
+#activity-modes button { flex:1; justify-content:center; padding:8px 0; border-radius:20px; font-size:12px; font-weight:700 }
+#activity-modes button[aria-pressed=true] { color:#112d26; background:#fffdf1 }
 #activity-toggle[aria-expanded=false] + #activity-tools { display:none }
 #activity-tools label { position:relative; flex:1; min-width:0 }
 #activity-tools svg {
@@ -862,7 +866,7 @@ main:has(#inspection.on-right:not([hidden])) #activity-panel { right:auto; left:
 #activity:has(li:not([hidden])) + #activity-empty { display:none }
 #activity { list-style:none; margin:0; padding:0; border-top:1px solid #ffffff21 }
 #activity-toggle[aria-expanded=true] ~ #activity {
-  max-height:min(49dvh, max(66px, 100dvh - 265px)); overflow-y:auto;
+  max-height:min(49dvh, max(66px, 100dvh - 305px)); overflow-y:auto;
   overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#9bc8b96b transparent;
 }
 #activity-toggle[aria-expanded=false] ~ #activity li:nth-last-child(n+4):not([inert]) { display:none }
@@ -877,7 +881,7 @@ main:has(#inspection.on-right:not([hidden])) #activity-panel { right:auto; left:
   min-height:42px; padding:9px; font-size:12.5px; font-weight:650; line-height:1.35;
   text-align:left; border-radius:11px;
 }
-#activity-panel button:is(:hover,:focus-visible):enabled { background:#caffde19 }
+#activity-panel button:is(:hover,:focus-visible):enabled:not([aria-pressed=true]) { background:#caffde19 }
 #activity-panel button:focus-visible { outline:2px solid #c4e8c6; outline-offset:-2px }
 #activity button:disabled { cursor:default; color:#c8d6ce }
 #activity button:disabled span::after { display:block; content:'No longer in the habitat'; font-size:11px; font-weight:500 }
@@ -897,15 +901,49 @@ main:has(#inspection.on-right:not([hidden])) #activity-panel { right:auto; left:
 @media(max-width:1220px){
   #activity-panel { bottom:calc(var(--y) + 70px) }
 }
-@media(max-width:740px),(max-height:510px){
-  #activity-panel { width:min(282px,90vw); border-radius:16px }
+@media(max-width:740px),(max-height:510px),(pointer:coarse) and (max-width:1100px){
+  /* Size the latest event from the lighting bar, including its compact icon layout. */
+  .habitat-dock {
+    position:fixed; inset-inline:0; margin-inline:auto; width:max-content;
+    bottom:max(env(safe-area-inset-bottom),var(--y));
+    display:grid; grid-template-rows:auto minmax(0,1fr); row-gap:6px;
+    transition:grid-template-rows .35s ease, row-gap .35s ease;
+  }
+  /* Collapse the menu's actual height as it fades. Keep its intrinsic
+     width so the event stays centered and the same size on the way down. */
+  .quiet .habitat-dock, .habitat-dock:has(#activity-toggle[aria-expanded=true]) {
+    grid-template-rows:auto minmax(0,0fr); row-gap:0;
+  }
+  .habitat-dock .lighting {
+    grid-row:2; align-self:start; position:relative; inset:auto; transform:none;
+  }
+  /* Keep Pixel's tilted opening confined to the event row. */
+  #activity-panel { position:relative; inset:auto; width:min(360px,100vw - 2 * var(--x)); border-radius:16px }
+  main:has(#inspection.on-right:not([hidden])) #activity-panel { left:auto }
   .activity-frame { padding:2px 4px 4px }
   #activity button { gap:7px; padding:6px; font-size:11.5px; min-height:36px }
+  #activity-panel:has(#activity-toggle[aria-expanded=false]) {
+    width:0; min-width:100%; border-radius:22px;
+  }
+  .activity-frame:has(#activity-toggle[aria-expanded=false]) {
+    display:flex; flex-direction:row-reverse; align-items:center; padding:0 2px 0 5px;
+  }
+  #activity-toggle[aria-expanded=false] {
+    flex:0 0 44px; height:44px; padding:0; border-radius:20px;
+  }
+  #activity-toggle[aria-expanded=false] :is(span,svg:first-child) { display:none }
+  #activity-toggle[aria-expanded=false] ~ #activity { flex:1; min-width:0; border:0 }
+  #activity-toggle[aria-expanded=false] ~ #activity li:not(:last-child) { display:none }
+  #activity-toggle[aria-expanded=false] ~ #activity button {
+    height:44px; grid-template-columns:24px minmax(0,1fr) auto; padding:4px 0 4px 8px;
+    border-radius:18px 6px 6px 18px; box-shadow:none;
+  }
+  #activity-toggle[aria-expanded=false] ~ #activity button span {
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #activity-toggle[aria-expanded=false] ~ #activity button:disabled span::after { display:none }
   main:has(#inspection:not([hidden])) #activity-panel:has([aria-expanded=false]) { display:none }
   main:has(#activity-toggle[aria-expanded=true]) #inspection { visibility:hidden }
-  main:has(#inspection:not([hidden])) #activity-panel:has([aria-expanded=true]) {
-    left:var(--x); right:auto; bottom:var(--y); width:min(327px,100vw - 2 * var(--x));
-  }
   main:has(#activity-toggle[aria-expanded=true]) .lighting { display:none }
 }
 @media(prefers-reduced-motion:reduce){ #activity li { transition:none } }

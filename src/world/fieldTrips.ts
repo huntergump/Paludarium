@@ -23,6 +23,9 @@ export class FieldTrips {
   private lift=0
   private chase=0
   broadcast=false
+  // The lift is short. Let Ambient see the approach while the shell
+  // is still on the bed, then keep the passenger in frame.
+  get liftFocus(){return this.pickup?.goal??this.passenger?.origin}
   splash?: (p:Vector3)=>void
 
   private dismissPilot(a:Academy){

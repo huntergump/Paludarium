@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Texture, Vector3 } from 'three'
+import { Frustum, Texture, Vector3 } from 'three'
 import { randomSource } from '../src/world/habitat.ts'
 import { HabitatClock } from '../src/world/clock.ts'
 import { ShellGame } from '../src/world/shellGame.ts'
@@ -279,6 +279,23 @@ test('midnight under fixed Day light judges confidence, redraws favourites and a
   assert.equal(other.hermits[0].wins,1)
   assert.equal(other.likes(1),f.likes(1))
   assert.ok(votes().every(c=>palette[c]))
+})
+
+test('hidden hermits retain the same shell and refresh their body and shell together on re-entry',()=>{
+  const {f}=family(),h=f.hermits[0],lens=new Frustum()
+  const model=fashionModels(f,makeUniforms(new Texture(),new Texture()))
+  const rig=model.group.getObjectByName(designers[0])
+  const shell=model.group.getObjectByName('Shell '+h.shell)
+  for(const plane of lens.planes)plane.constant=-500
+  model.update(undefined,lens)
+  assert.ok(!rig.visible && !shell.visible)
+  h.position.x+=2
+  model.update()
+  model.group.updateMatrixWorld()
+  assert.equal(model.group.getObjectByName('Shell '+h.shell),shell)
+  assert.ok(rig.visible && shell.visible)
+  assert.ok(new Vector3().setFromMatrixPosition(rig.matrixWorld).equals(h.position))
+  assert.ok(shell.position.distanceTo(h.position)<.5)
 })
 
 test('a hungry hermit can eat a snail and wear that exact shell, with no duplicate or lost equipment',()=>{

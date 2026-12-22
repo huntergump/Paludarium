@@ -9,6 +9,8 @@ import { refuge } from './land.ts'
 // The chance to see one of these exchanges can be shorter than
 // a normal pan across the habitat.
 const quickReply=(key:string)=>key==='fashion'||key==='whistle'
+// Brief character beats that can finish before an ordinary crossing.
+const briefStudents=[12,2,7,19] as const
 const fleeting=new Set(['prank','deal','lunch','blanket','rustle','mantis'])
 
 // Watch decisions already made by residents. Never steer their behaviour
@@ -29,6 +31,11 @@ export class AmbientDirector {
   private west=cabin.clone().lerp(monitor,.48)
   private east=office.clone().lerp(trap,.49)
   private framedAt=new Map<number,number>()
+  private lastLook=0
+  private lastSeen=new Map<number,number>()
+  private bankSide=1
+  private bankDue=24
+  private bankHold=0
   constructor(gandalf:Chameleon,fashion:Fashion,drain?:Drain,academy?:Academy){
     this.academy=academy
     this.drain=drain
@@ -41,13 +48,18 @@ export class AmbientDirector {
     this.cooldown.clear()
     this.lookAgain=0
     this.framedAt.clear()
+    this.lastSeen.clear()
+    this.lastLook=0
+    this.bankSide=1
+    this.bankDue=24
+    this.bankHold=0
   }
 
   private frame(key:string,point:Vector3,duration:number){
     if(this.key!==key){
       if(this.time<(this.cooldown.get(key)??0))return false
       // Give an established scene a few beats before another takes over.
-      const brief=quickReply(key) && !fleeting.has(this.key)
+      const brief=(quickReply(key)||key.startsWith('spot') && !quickReply(this.key)) && !fleeting.has(this.key)
       if(this.key && this.time<this.started+(brief?2:6))return false
       this.key=key
       this.started=this.time
@@ -59,6 +71,33 @@ export class AmbientDirector {
     return true
   }
 
+  private spotlight(a:Academy,x:number,wide:boolean){
+    if(this.key.startsWith('spot') && this.time<this.until)return true
+    if(this.time<this.lastLook+.35 || this.drain?.radio.focus || this.drain?.derby?.focus)return false
+    this.lastLook=this.time
+    let best=-Infinity,id=-1,point:Vector3|undefined
+    for(const i of briefStudents){
+      const goal=i===12?a.trips.liftFocus:a.recess.destination(i)
+      if(!goal)continue
+      const f=a.fish[i]
+      if(a.seen[i]||a.visitor===i||f.startled)continue
+      const distance=Math.abs(goal.x-x)
+      const lead=f.position.distanceTo(goal)/(i===7?2.13:2.9)
+      // A visible approach counts even when it shares another shot.
+      if(distance<(wide?10:6) && lead<1.5)this.lastSeen.set(i,this.time)
+      const unseen=this.time-Math.max(this.lastSeen.get(i)??-300,this.framedAt.get(i)??-300)
+      if(unseen<80 || distance>(wide?18:12)+lead*5.5)continue
+      const score=Math.min(300,unseen)-distance*1.6+(i===19 || i===7?35:0)
+      if(score>best){id=i;best=score;point=goal}
+    }
+    if(!point)return false
+    const duration=MathUtils.clamp(a.fish[id].position.distanceTo(point)/2.65+4,5,12)
+    if(!this.frame('spot'+id,point,duration))return false
+    this.framedAt.set(id,this.time)
+    this.until=this.time+duration
+    return true
+  }
+
   private school(x:number,wide:boolean){
     const a=this.academy
     if(!a || a.trips.broadcast || a.school.drill?.active)return false
@@ -66,6 +105,13 @@ export class AmbientDirector {
     // then the History re-enactment further along the same bank.
     const lesson=a.phase==='lesson'
     if(lesson || a.phase==='passing'){
+      // In the lesson when Slink slips out, follow his desk just before
+      // the teacher does the headcount. His recess plans are separate.
+      if(lesson && a.bell[2]===(a.day-1)%3 && !a.seen[7] && a.visitor!==7){
+        const room=a.rooms[a.room(7)]
+        if((room.elapsed>=8 && room.elapsed<16 || room.missing===7 && room.search<4) &&
+          this.frame('spot7',a.fish[7].position,15))return true
+      }
       const period=(a.day-1+a.bell[2])%3
       const east=period===0 || (period===2 && a.day%2===0)
       const offset=lesson?a.rooms[east?2:1].elapsed:a.age-(a.period===0?45:37.5)
@@ -117,7 +163,7 @@ export class AmbientDirector {
     return true
   }
 
-  private choose(x:number,wide:boolean){
+  private choose(x:number,wide:boolean,banks?:{left:number,right:number}){
     const g=this.gandalf,{octa:o,game}=this.fashion.lagoon
     const garden=this.fashion.garden,p=garden?.pumpkin,deal=o.accomplice?.deal
     // The actual jab is too quick to pan across the tank. Start as the
@@ -132,6 +178,21 @@ export class AmbientDirector {
       if(c.position.distanceToSquared(home)<24**2 && this.frame(c.name,home,24))return
     }
     if(o.act==='office' && this.frame('office',office,27))return
+    // Ordinary activity can keep the free sweep from reaching either end
+    // indefinitely. Reserve an occasional visit, finishing a short exchange
+    // first. The limit follows the lens as it turns and the viewport resizes.
+    if(banks && this.time>=this.bankDue && (this.key==='bank' || !this.key ||
+        (!quickReply(this.key) && !fleeting.has(this.key) && this.time-this.started>=6))){
+      if(this.key!=='bank'){
+        this.key='bank'
+        this.started=this.time
+        this.bankHold=0
+      }
+      const east=this.bankSide>0
+      this.point.set(east?banks.right:banks.left,east?-.81:1.34,0)
+      this.until=this.time+1
+      return
+    }
     const a=this.academy
     if(a && a.visitor!=null && Math.abs(office.x-x)<29 && !a.trips.broadcast && !a.school.drill?.active &&
       a.fish[a.visitor].position.distanceToSquared(office)<23**2 &&
@@ -149,6 +210,7 @@ export class AmbientDirector {
       if(this.key==='fashion' && this.time<this.until)return
       if(sideline && !a.seen[16] && this.frame('whistle',sideline,24))return
       if(this.key==='whistle' && this.time<this.until)return
+      if(this.spotlight(a,x,wide))return
       // Give the first pair a chance to form before leaving the bank.
       if(a.age<5 && this.key.startsWith('bell'))return
     }
@@ -192,19 +254,30 @@ export class AmbientDirector {
 
   panSpeed(dx:number){
     if(this.drain?.radio.focus)return 3.6
+    if(this.key==='bank')return 3.6+1.6*MathUtils.smoothstep(Math.abs(dx),8,32)
     // A review or whistle has only a few seconds of lead time. Give
     // other brief stories a boost only on a long crossing. Settle at
     // the ordinary speed as the subject enters the frame.
-    const near=this.drain?.derby?.approaching||this.key==='practice'||quickReply(this.key)?10:fleeting.has(this.key)?24:undefined
+    const near=this.drain?.derby?.approaching||this.key==='practice'||quickReply(this.key)||this.key.startsWith('spot')?10:fleeting.has(this.key)?24:undefined
     return near===undefined?3.6:3.6+3*MathUtils.smoothstep(Math.abs(dx),near,near+20)
   }
 
-  update(dt:number,x=0,wide=false){
+  update(dt:number,x=0,wide=false,banks?:{left:number,right:number}){
+    const live=this.drain?.radio.focus??this.drain?.derby?.focus
     if(dt>0){
       this.time+=dt
       if(this.time>this.until)this.key=''
-      this.choose(x,wide)
+      this.choose(x,wide,live?undefined:banks)
+      // Count actual time at the bank, never travel time or an interruption.
+      if(this.key==='bank' && !live){
+        this.bankHold=Math.abs(x-this.point.x)<.4?this.bankHold+dt:0
+        if(this.bankHold>=9){
+          this.bankSide*=-1
+          this.bankDue=this.time+45
+          this.key=''
+        }
+      }
     }
-    return this.drain?.radio.focus??this.drain?.derby?.focus??(this.key?this.point:undefined)
+    return live??(this.key?this.point:undefined)
   }
 }

@@ -182,6 +182,19 @@ export type Reporter=(...fact:EventFact)=>void
 export const eventLimit=100
 const logEntry=z.tuple([positive,minute,eventFact])
 export type LogEntry=z.infer<typeof logEntry>
+export const archiveLimit=32
+export function isMilestone([kind,id,action]:EventFact){
+  switch(kind){
+    case 'pixel':return id==='glass'||id==='clue'||id==='escape'||id==='return'
+    case 'derby':return action==='win'||action==='cancel'||action==='solo'
+    case 'school':return action==='ride'||action==='wrongJar'
+    case 'mantis':return action==='duet'||action==='bow'||action==='debut'
+    case 'race':case 'raids':case 'runway':case 'result':case 'peak':
+    case 'immune':case 'missing':case 'jar':case 'boop':case 'seek':case 'unseen':
+    case 'crossing':case 'found':case 'static':case 'vlad':case 'carmilla':return true
+    default:return false
+  }
+}
 
 const highlight=z.tuple([minute,
   z.enum(['gandalf','gus','vlad','carmilla','boop','hat','deal','immune','salad','missing','jar']),count])
@@ -197,6 +210,7 @@ const quests={
 const journal=z.strictObject({
   day:positive,start:captures,...quests,
   events:z.optional(z.array(logEntry).check(z.maxLength(eventLimit))),
+  archive:z.optional(z.array(logEntry).check(z.maxLength(archiveLimit),z.refine(list=>list.every(e=>isMilestone(e[2]))))),
   last:z.optional(z.strictObject({
     day:positive,gus:count,gandalf:count,captures,
     confidence:z.array(z.int().check(z.gte(0),z.lte(100))).check(z.length(designers.length)),

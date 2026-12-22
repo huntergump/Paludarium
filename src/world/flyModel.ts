@@ -1,8 +1,8 @@
 import {
-  DoubleSide, Euler, Group, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3,
+  DoubleSide, Euler, Group, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, type Frustum,
 } from 'three'
 import { MeshData, STEM, sweep, V } from './mesh.ts'
-import { atmosphere, type Uniforms } from './space.ts'
+import { atmosphere, inView, type Uniforms } from './space.ts'
 import type { Fly } from './flies.ts'
 
 // Local +Z is forward. A body measures 6.6 mm from head to abdomen.
@@ -114,10 +114,10 @@ export function flyModel(flies:Fly[],u:Uniforms){
   group.add(bodies,wings,shadows)
   const frame=new Matrix4(),joint=new Matrix4(),rotation=new Matrix4()
   const scale=new Vector3(),euler=new Euler()
-  function update(t:number){
+  function update(t:number,lens?:Frustum){
     let count=0,resting=0
     for(const f of flies){
-      if(!f.alive && !f.carried)continue
+      if((!f.alive && !f.carried) || !inView(lens,f.position,.25))continue
       frame.compose(f.position,f.rotation,scale.setScalar(f.size))
       bodies.setMatrixAt(count,frame)
       if(f.perch)shadows.setMatrixAt(resting++,frame)

@@ -67,7 +67,7 @@ export class Playground {
     if(live)return live.goal
     // The fixed destinations are known while the other students head
     // out. Give Ambient time to get to the right bank for the find.
-    if((id===19 || id===15) && this.queue.includes(id))return exhibits[facilities[id]]
+    if((id===19 || id===15 || id===7) && this.queue.includes(id))return exhibits[facilities[id]]
   }
   reserved(id:number){return this.queue.includes(id)||this.busy(id)}
   busy(id:number){return this.plans.some(p=>p.id===id||p.friend===id)}

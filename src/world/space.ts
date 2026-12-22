@@ -1,7 +1,23 @@
 import {
-  DataTexture, LinearFilter, Matrix4, MirroredRepeatWrapping, RepeatWrapping, Texture, Vector2, Vector3, Vector4,
+  DataTexture, Group, LinearFilter, Matrix4, MirroredRepeatWrapping, RepeatWrapping, Sphere, Texture, Vector2, Vector3, Vector4, type Frustum,
 } from 'three'
 import { mudHoles, randomSource } from './habitat.ts'
+
+// Only for scene-only rigs. Residents drawn into the mirror also need
+// their reflection frustum. Always test the live simulation position.
+const bounds=new Sphere()
+export function inView(lens:Frustum|undefined,p:Vector3,radius:number){
+  return !lens || lens.intersectsSphere(bounds.set(p,radius))
+}
+
+// Three traverses hidden children for matrix updates too. These rigs are
+// picked and followed by simulation coordinates, so their limbs only
+// need world matrices on frames where the body can actually be drawn.
+export class ResidentRig extends Group {
+  override updateMatrixWorld(force?:boolean){
+    if(this.visible)super.updateMatrixWorld(force)
+  }
+}
 
 function makeNoise() {
   const random = randomSource(751)

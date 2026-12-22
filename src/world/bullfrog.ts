@@ -10,7 +10,7 @@ const smooth=MathUtils.smoothstep
 const pulse=(t:number,a:number,b:number,c:number,d:number)=>smooth(t,a,b)*(1-smooth(t,c,d))
 const reach=1.38
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
-type Motion='jump'|'return'|'dive'|'rise'|'glide'|'bury'|'emerge'
+type Motion='jump'|'return'|'dive'|'rise'|'glide'|'paddle'|'bury'|'emerge'
 type Leg={kind:Motion,from:Vector3,to:Vector3,duration:number,track?:ReturnType<Shore['swimTrack']>}
 type Save=NonNullable<Snapshot['gus']>
 type Reaction=-1|0|1
@@ -44,6 +44,8 @@ export class Bullfrog {
   private nextCall=Infinity
   private nextMeal=3
   private nextSurvey=0
+  private settledAt=0
+  private nextPaddle=0
   private sightings:{point:Vector3,time:number,visits:number}[]=[]
   private quiet=0
   private wasEvening=false
@@ -98,7 +100,7 @@ export class Bullfrog {
   // Check the sweep from a folded foot to the spread web on each side.
   hindSpread(side:number){
     if(!this.sprawl)return 0
-    const center=this.motion==='rise'?this.destination.point:this.rest.point
+    const center=this.motion==='rise'?this.destination.point:this.motion==='paddle'?this.position:this.rest.point
     for(let i=1;i<=5;i++){
       const u=i/5
       const p=this.direction.set(side*(.72+.75*u),-.47-.36*u,-.65-.59*u)
@@ -117,7 +119,7 @@ export class Bullfrog {
   get hunting(){return this.strikeTime<1.65}
   get status(){
     if(this.motion)return {jump:'Taking the plunge',return:'Climbing ashore',dive:'Diving',
-      glide:'Gliding',rise:'Coming up for air',bury:'Had enough',emerge:'Waking up'}[this.motion]
+      glide:'Gliding',paddle:'Edging closer',rise:'Coming up for air',bury:'Had enough',emerge:'Waking up'}[this.motion]
     if(this.site==='mud')return 'Sulking in the mud'
     if(this.hunting)return this.caught?'Swallowing':this.hitTested?'Missed it':'Eyeing a fly'
     if(this.calling)return this.reaction?'Grumbling':'Calling'
@@ -169,6 +171,8 @@ export class Bullfrog {
 
   restore(saved:Save,elapsed:number){
     this.sightings.length=0
+    this.settledAt=this.time
+    this.nextPaddle=0
     this.speech.clear()
     this.nextMusing=0
     const {shore}=this
@@ -282,32 +286,38 @@ export class Bullfrog {
       const p=f.position
       if(!f.alive || f.carried || p.y>2.6 || p.distanceToSquared(eye)>144 ||
         this.shore.surfaces.cast(eye,p,this.time))continue
-      const near=this.sightings.find(s=>s.point.distanceToSquared(p)<1.44)
+      // Remember the height of a feeding lane. A passing fly high over
+      // the same pool shouldn't pull a good low perch out of tongue range.
+      const near=this.sightings.find(s=>Math.abs(s.point.y-p.y)<.42 && s.point.distanceToSquared(p)<1.44)
+      const weight=f.flying && f.elapsed<f.duration?1:2
       if(near){
         near.time=this.time
-        near.visits=Math.min(10,near.visits+1)
+        near.visits=Math.min(12,near.visits+weight)
         near.point.lerp(p,.3)
-      }else this.sightings.push({point:p.clone(),time:this.time,visits:1})
+      }else this.sightings.push({point:p.clone(),time:this.time,visits:weight})
     }
   }
 
   private ambush(from:Vector3){
     const {shore,time}=this
     const spots=this.sightings.filter(s=>time-s.time<75 && Math.abs(s.point.x-from.x)<15)
-    const score=(s:typeof spots[number])=>s.visits+12*Math.exp((s.time-time)/9)
+    const score=(s:typeof spots[number])=>s.visits+12*Math.exp((s.time-time)/9)+
+      (s.point.y<.94?6:0)-.3*Math.abs(s.point.x-from.x)
     spots.sort((a,b)=>score(b)-score(a))
     for(const {point:p} of spots.slice(0,4)){
-      const candidates=shore.banks.filter(b=>b.point.distanceToSquared(p)<4.4)
+      const candidates:Rest[]=[]
       if(p.y<1.05){
         for(const a of [0,-.9,.9,1.9,-1.9]){
-          const pool=shore.water(p.x-Math.sin(a)*1.45,p.z-Math.cos(a)*1.45)
+          const pool=shore.water(p.x-Math.sin(a)*1.25,p.z-Math.cos(a)*1.25)
           if(pool)candidates.push(pool)
         }
       }
+      for(const b of shore.banks)if(b.point.distanceToSquared(p)<4.4)candidates.push(b)
       for(const to of candidates){
         const d=this.direction.subVectors(p,to.point)
         const gap=Math.hypot(d.x,d.z)
         if(gap<.94 || gap>2.04 || d.y<-.25 || d.y>1.15 || to.point.distanceTo(this.rest.point)<1.5)continue
+        if(Math.hypot(gap-.57,d.y-.14)>reach+.08)continue
         const yaw=Math.atan2(d.x,d.z)
         const lip=d.multiplyScalar(.66/gap).add(to.point)
         lip.y=to.point.y+.17
@@ -432,6 +442,7 @@ export class Bullfrog {
       const phase=t*beats%1
       this.kick=pulse(phase,.035,.34,.59,1)
       this.sweep=pulse(phase,0,.2,.22,.49)
+      if(kind==='paddle')this.sprawl=1-pulse(t,0,.22,.66,1)
       if(track){
         // Integrate the surge from each kick. Keep forward speed positive
         // through recovery and look slightly ahead to lead with the nose.
@@ -440,7 +451,7 @@ export class Bullfrog {
         track.getPoint(u,this.position)
         track.getPoint(Math.min(1,u+.56/track.getLength()),d)
         d.sub(this.position).normalize()
-        const pitch=-Math.asin(MathUtils.clamp(d.y,-.83,.83))
+        const pitch=kind==='paddle'?-.112:-Math.asin(MathUtils.clamp(d.y,-.83,.83))
         this.pitch=MathUtils.damp(this.pitch,pitch-.042*this.kick,8,dt)
       }else{
         this.position.lerpVectors(from,to,smooth(t,0,1))
@@ -465,6 +476,7 @@ export class Bullfrog {
     if(kind==='dive' || kind==='emerge')this.swimFrom(to)
     if(this.motion)return
     this.rest=this.destination
+    this.settledAt=this.time
     if(kind==='bury')this.report('sulk')
     this.nextMove=this.time+(this.site==='shelf'?(evening?39:64)+this.random()*48:24+this.random()*39)
     if(this.startled || (this.crankiness>=100 && this.site!=='mud'))this.depart()
@@ -497,22 +509,35 @@ export class Bullfrog {
     }
   }
 
-  // A hungry floater can pivot on the spot. Never slide planted feet or
-  // follow the fly through a rock. The normal tongue test still decides.
+  // Prefer a pivot in place. A hungry floater can also make one short
+  // push towards an observed hover. Commit to a fixed point, never chase.
   private turnToFood(dt:number){
-    let best=2.25,turn=0
+    const paddle=this.hunger.value>=(this.rivalScore>this.today?45:60) &&
+      this.time>=this.nextPaddle && this.time-this.settledAt>4
+    let best=paddle?3.65:2.25,turn=0
     for(const f of this.flies.flies){
       if(!f.alive || f.carried || f.position.y>1.06)continue
       const d=this.direction.subVectors(f.position,this.position)
       const gap=Math.hypot(d.x,d.z)
       if(gap<.89 || gap>best)continue
+      if(gap>2.25 && f.flying && f.elapsed<f.duration)continue
       const yaw=angle(Math.atan2(d.x,d.z)-this.yaw)
-      if(Math.abs(yaw)<.06)return
+      if(gap<=2.25 && Math.abs(yaw)<.06)return
       if(this.shore.surfaces.cast(this.mouth,f.position,this.time))continue
       turn=yaw
       best=gap
     }
     this.restingYaw=angle(this.restingYaw+MathUtils.clamp(turn,-dt*2.8,dt*2.8))
+    if(!paddle || best<=2.25 || best>=3.65 || Math.abs(turn)>.55)return
+    this.nextPaddle=this.time+1
+    const from=this.position.clone(),yaw=angle(this.yaw+turn)
+    const to=this.shore.paddle(from,from.x+Math.sin(yaw)*(best-1.36),from.z+Math.cos(yaw)*(best-1.36))
+    if(!to)return
+    this.nextPaddle=this.time+14
+    this.destination=to
+    this.restingYaw=yaw
+    this.addLeg('paddle',from,to.point,.43+best*.14,this.shore.swimTrack([from,to.point]))
+    this.ripple(from,.055)
   }
 
   private pose(dt:number){
@@ -569,6 +594,7 @@ export class Bullfrog {
         this.meals++
         this.today++
         this.hunger.feed(40)
+        this.settledAt=t
         const before=this.crankiness
         this.crankiness=Math.max(0,this.crankiness-24)
         this.moodChanged(before)
@@ -629,7 +655,10 @@ export class Bullfrog {
     this.pose(dt)
     if(this.hunting || this.calling || (watch && this.hunger.value<70 && this.crankiness<100))return
     if(this.site!=='mud' && this.hunger.value>=48 && t>=this.nextSurvey)this.survey()
-    if(this.hunger.value>=55 && this.site==='pool')this.turnToFood(dt)
+    if(this.hunger.value>=(this.rivalScore>this.today?40:55) && this.site==='pool' && this.crankiness<100){
+      this.turnToFood(dt)
+      if(this.motion)return
+    }
     if(this.site==='mud'){
       if(this.crankiness===0)this.depart()
     }else if(this.crankiness>=100 || t>=this.nextMove){
@@ -637,7 +666,15 @@ export class Bullfrog {
     }else if(t>=this.nextCall){
       this.croak(0)
       this.nextCall=t+18+this.random()*32
-    }else if(this.hunger.value>(this.rivalScore>this.today?2:6) && (t>=this.nextMeal || this.hunger.value>70))this.hunt()
+    }else{
+      if(this.hunger.value>(this.rivalScore>this.today?2:6) && (t>=this.nextMeal || this.hunger.value>70))this.hunt()
+      // Try the current bank first, even when hungry. Only abandon an
+      // unproductive stakeout after a proper wait, sooner at dusk.
+      if(!this.hunting && this.hunger.value>=70 && t-this.settledAt>(evening?24:32)){
+        this.depart()
+        return
+      }
+    }
 
     if(this.motion || this.calling || this.hunting || this.site==='mud' ||
       this.hunger.value>25 || this.crankiness>=10 || this.speech.text)return

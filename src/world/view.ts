@@ -26,8 +26,11 @@ export function frameCamera(camera:PerspectiveCamera, width:number, pixelsHigh:n
 
 // Intersect the two outer sightlines with the near end of the rocky banks.
 // Keep the vertical lens fixed. Very wide views allow less turn at 1x.
-export function cameraBounds(aspect:number, zoom:number, angle:number) {
-  const w = 1.08*aspect*height/(2*radius*zoom)
+export function cameraBounds(aspect:number, zoom:number, angle:number,ambient=false) {
+  // The guided tour doesn't have pointer sway. Use the extra margin to
+  // bring the torn hull and pipe opening inside the picture at 1×.
+  const w = (ambient?1.025:1.08)*aspect*height/(2*radius*zoom)
+  const end=ambient?58:57
   function reach(deg:number) {
     const a=MathUtils.degToRad(deg), c=Math.cos(a), s=Math.sin(a)
     if (c<=w*s) return Infinity
@@ -39,8 +42,8 @@ export function cameraBounds(aspect:number, zoom:number, angle:number) {
   // Keep the east drain in reach when following a fish into the bend.
   // Use the projected bank edge instead of reserving five units at every zoom.
   const east=MathUtils.smoothstep(zoom,1.5,4)
-  return {maxTurn,left:Math.min(0,-57+Math.max(5,reach(bounded))),
-    right:Math.max(0,57+.85*east-Math.max(5-4.35*east,reach(-bounded)))}
+  return {maxTurn,left:Math.min(0,-end+Math.max(5,reach(bounded))),
+    right:Math.max(0,end+.85*east-Math.max(5-4.35*east,reach(-bounded)))}
 }
 
 export type Resident='pixel'|'dahlia'|'marlowe'|'gus'|'octa'|'gandalf'|'vlad'|'carmilla'|'pumpkin'|
@@ -126,7 +129,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     label.value=target.toFixed(1)+'×'
   }
   function rotate(value:number) {
-    const maxTurn=cameraBounds(width/pixelsHigh,target,0).maxTurn
+    const maxTurn=cameraBounds(width/pixelsHigh,target,0,ui.camera==='ambient').maxTurn
     turn=clamp(value,-maxTurn,maxTurn)
     angle.value=String(turn)
     degrees.value=Math.round(turn)+'°'
@@ -270,16 +273,16 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
       if(!ui.paused)tour+=dt
       // Ease onto both banks at the current aspect ratio. Lower the lens
       // at the ends to keep the trap and cabin above the HUD at 1x.
-      const reach=Math.min(32,cameraBounds(width/pixelsHigh,1,0).right*.84)
+      const reach=Math.min(32,cameraBounds(width/pixelsHigh,1,0,true).right*.84)
       const edge=MathUtils.smoothstep(Math.abs(focus.x),.4*reach,reach)
       const side=Math.sign(focus.x)
       const low=side>0?-.81:1.34
       if(!ui.paused)rotate(MathUtils.lerp(5*Math.sin(tour*.049),side*8,edge))
-      const limit=cameraBounds(width/pixelsHigh,1,turn)
+      const limit=cameraBounds(width/pixelsHigh,1,turn,true)
       const sweep=Math.sin(tour*.032)
       const x=clamp(1.22*sweep*(.56+.44*sweep*sweep),-1,1)*(sweep<0?-limit.left:limit.right)
       const y=MathUtils.lerp(homeY+.65*Math.cos(tour*.057),low,edge)
-      const scene=director?.update(ui.paused?0:dt,focus.x,width/pixelsHigh>=1.58)
+      const scene=director?.update(ui.paused?0:dt,focus.x,width/pixelsHigh>=1.58,limit)
       // Ease toward the action and back onto the moving tour at 1×.
       // Limit the commanded travel as well as damping the actual camera.
       if(director && dt>0){
@@ -318,14 +321,14 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     const motion=ui.motion && !ui.paused && !following && mode!=='ambient' && !ui.playing
     zoom=MathUtils.damp(zoom,desired,crab?6:13,dt)
     const aspect=width/pixelsHigh
-    const limit=cameraBounds(aspect,desired,turn)
+    const limit=cameraBounds(aspect,desired,turn,mode==='ambient')
     if(Number(angle.max)!==limit.maxTurn) {
       angle.min=String(-limit.maxTurn)
       angle.max=String(limit.maxTurn)
       rotate(turn)
     }
     yaw=MathUtils.damp(yaw,MathUtils.degToRad(turn),13,dt)
-    const frame=cameraBounds(aspect,zoom,MathUtils.radToDeg(yaw))
+    const frame=cameraBounds(aspect,zoom,MathUtils.radToDeg(yaw),mode==='ambient')
     const maxYaw=MathUtils.degToRad(frame.maxTurn)
     yaw=clamp(yaw,-maxYaw,maxYaw)
     const bottom=!resident?-9+8/desired:narrow?-15:MathUtils.lerp(-2,crab?-14:-9,MathUtils.smoothstep(desired,1,3))

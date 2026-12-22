@@ -334,6 +334,28 @@ test('a hungry floater can turn to face a nearby fly without following it',()=>{
   assert.ok(g.meals===1 && g.rest.point.equals(anchor) && g.yaw>1)
 })
 
+test('a hungry surface stroke commits to a clear fixed endpoint and wraps the saved heading',()=>{
+  const pop=population(),g=new Bullfrog(pop,shore,()=>{},randomSource(17))
+  g.restore({...g.snapshot(),site:'pool',spot:[1.7,5.95,Math.PI-.05],hunger:85},0)
+  for(const f of pop.flies)f.absent=500
+  const fly=pop.flies[0]
+  fly.position.copy(g.rest.point).add(new Vector3(-.52,.69,-2.72))
+  fly.absent=0
+  fly.elapsed=fly.duration+1
+  for(let i=0;i<100 && !g.motion;i++)g.update(.05,1,false)
+  assert.equal(g.motion,'paddle')
+  const fixed=g.destination.point.clone()
+  assert.ok(g.snapshot().spot[2]<0 && g.snapshot().spot[2]>=-Math.PI)
+  fly.position.x+=7
+  for(let i=0;i<30 && g.motion;i++){
+    g.update(.05,1,false)
+    assert.equal(shore.space.solid(g.position,.84),null)
+  }
+  assert.equal(g.motion,undefined)
+  assert.ok(g.rest.point.equals(fixed))
+  assert.equal(g.meals,0)
+})
+
 test('meters and safe positions persist, quiet helps, hunger irritates and old saves load',()=>{
   const pop=population()
   const newFrog=()=>new Bullfrog(pop,shore,()=>{},randomSource(676))

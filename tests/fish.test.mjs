@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Texture, Vector3 } from 'three'
+import { Frustum, Texture, Vector3 } from 'three'
 import { layout, banks } from './residents.mjs'
 import { pipe } from '../src/world/shrimp.ts'
 import { FishSchool, schoolWater } from '../src/world/fish.ts'
@@ -11,6 +11,24 @@ import { snapshot } from '../src/save.ts'
 
 const water=schoolWater(layout,banks,pipe)
 const byName=(school,name)=>school.fish.find(f=>f.type.name===name)
+
+test('offscreen fish keep simulating and reappear in the correct pose on the first visible frame',()=>{
+  const school=new FishSchool(water),f=school.fish[0]
+  const models=fishModels(school,makeUniforms(new Texture(),new Texture()))
+  const first=models.group.children[0],lens=new Frustum()
+  for(const plane of lens.planes)plane.constant=-500
+  const phase=f.phase
+  school.update(.1,false)
+  models.update(lens)
+  assert.equal(first.visible,false)
+  assert.notEqual(f.phase,phase)
+  assert.equal(first.material.uniforms.beat.value.x,phase)
+  for(const plane of lens.planes)plane.constant=500
+  models.update(lens)
+  assert.equal(first.visible,true)
+  assert.equal(first.material.uniforms.beat.value.x,f.phase)
+  assert.ok(first.position.equals(f.position))
+})
 
 test('24 students and 4 staff have unique, correctly scaled rigs with moving fins and eyes',()=>{
   const school=new FishSchool(water)

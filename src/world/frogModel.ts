@@ -310,7 +310,7 @@ function leg(parent:Group,material:ShaderMaterial,s:number,hind:boolean){
       bend.set(s*(.592+.158*k),-.185-.027*k+crouch*.06,.026-1.02*k)
       end.set(s*(.52+.075*k),-.344-.028*k+.072*crouch,-.73-.855*k)
       yaw+=s*1.94*k
-      if(frog.motion==='glide' || frog.motion==='rise' || frog.motion==='dive'){
+      if(frog.motion==='glide' || frog.motion==='paddle' || frog.motion==='rise' || frog.motion==='dive'){
         // Fan the webs out for the push, then bring the ankles together
         // and streamline the extended legs. Mirror the same stroke on both sides.
         bend.x+=s*(.12*sweep-.25*k)
@@ -330,7 +330,7 @@ function leg(parent:Group,material:ShaderMaterial,s:number,hind:boolean){
       bend.set(s*.605,-.228+crouch*.068,.141-reach*.39)
       end.set(s*.472,-.384+crouch*.075-k*.092,.538-reach*.71)
       yaw+=s*reach*1.45
-      if(frog.motion==='glide' || frog.motion==='rise' || frog.motion==='dive'){
+      if(frog.motion==='glide' || frog.motion==='paddle' || frog.motion==='rise' || frog.motion==='dive'){
         // Fold the forearms back against his sides while coasting.
         bend.x-=s*.075*k
         end.z-=.45*k

@@ -34,28 +34,6 @@
           <path d="M11 20a8 8 0 1 1 10-5q-2 6-8 4a4 4 0 1 1 5-5"/>
         </g>
       </svg>
-      <aside id="activity-panel" aria-label="Habitat events">
-        <div class="activity-frame">
-          <button id="activity-toggle" aria-controls="activity" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#history-drawing"/></svg>
-            Event log
-            <span>History</span>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg>
-          </button>
-          <div id="activity-tools">
-            <label>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg>
-              <select id="activity-filter" aria-label="Filter events by creature" aria-controls="activity">
-                <option value="">All creatures</option>
-              </select>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
-            </label>
-            <span id="activity-count" role="status"></span>
-          </div>
-          <ol id="activity" aria-label="Recent events" role="log" aria-live="polite" aria-relevant="additions"></ol>
-          <p id="activity-empty">No events yet.</p>
-        </div>
-      </aside>
       <template id="balloon">
         <div class="balloon" hidden role="img">
           <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
@@ -609,22 +587,51 @@
         <strong id="round" role="status"></strong><output id="remaining" aria-live="off"></output>
         <button id="cancel" aria-label="End hide and seek" title="End game (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
       </div>
-      <div class="lighting" role="group" aria-label="Lighting">
-        <button data-light="auto" aria-pressed="true" title="Follow the habitat clock">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Auto
-        </button>
-        <button data-light="dawn" aria-pressed="false">
-          <svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 8V2m-3 3 3-3 3 3M4 9l1.5 1.5M20 9l-1.5 1.5"/></svg>Dawn
-        </button>
-        <button data-light="day" aria-pressed="false">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5"/></svg>Day
-        </button>
-        <button data-light="dusk" aria-pressed="false">
-          <svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 2v6m-3-3 3 3 3-3M4 9l1.5 1.5M20 9l-1.5 1.5"/></svg>Dusk
-        </button>
-        <button data-light="night" aria-pressed="false">
-          <svg viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/><path d="M17.5 3.2v5m-2.5-2.5h5"/></svg>Night
-        </button>
+      <div class="habitat-dock">
+        <aside id="activity-panel" aria-label="Habitat events">
+          <div class="activity-frame">
+            <button id="activity-toggle" aria-label="Event log" aria-controls="activity" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#history-drawing"/></svg>
+              <span>Event log</span>
+              <span class="history-action">History</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg>
+            </button>
+            <div id="activity-tools">
+              <label>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg>
+                <select id="activity-filter" aria-label="Filter events by creature" aria-controls="activity">
+                  <option value="">All creatures</option>
+                </select>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+              </label>
+              <span id="activity-count" role="status"></span>
+              <div id="activity-modes" role="group" aria-label="Event history view">
+                <button data-mode="grouped" aria-pressed="true" title="Show the latest of each repeated activity per day">Grouped</button>
+                <button data-mode="all" aria-pressed="false">All events</button>
+                <button data-mode="highlights" aria-pressed="false" title="Milestones, including older highlights">Highlights</button>
+              </div>
+            </div>
+            <ol id="activity" aria-label="Recent events" role="log" aria-live="polite" aria-relevant="additions"></ol>
+            <p id="activity-empty">No events yet.</p>
+          </div>
+        </aside>
+        <div class="lighting" role="group" aria-label="Lighting">
+          <button data-light="auto" aria-pressed="true" title="Follow the habitat clock">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Auto
+          </button>
+          <button data-light="dawn" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 8V2m-3 3 3-3 3 3M4 9l1.5 1.5M20 9l-1.5 1.5"/></svg>Dawn
+          </button>
+          <button data-light="day" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5"/></svg>Day
+          </button>
+          <button data-light="dusk" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 2v6m-3-3 3 3 3-3M4 9l1.5 1.5M20 9l-1.5 1.5"/></svg>Dusk
+          </button>
+          <button data-light="night" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/><path d="M17.5 3.2v5m-2.5-2.5h5"/></svg>Night
+          </button>
+        </div>
       </div>
       <div id="notice" role="status" hidden></div>
     </main>

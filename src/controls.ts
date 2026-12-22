@@ -303,7 +303,7 @@ export function controls(clock:HabitatClock) {
   get('#close').onclick = () => { toggle(false); settings.focus() }
   document.addEventListener('pointerdown', e=>{
     if(!journal.hidden && !journal.contains(e.target as Node) && !clockButton.contains(e.target as Node))showJournal(false)
-    if (!panel.contains(e.target as Node) && !settings.contains(e.target as Node)) toggle(false)
+    if (!panel.hidden && !panel.contains(e.target as Node) && !settings.contains(e.target as Node)) toggle(false)
   })
   function wake() {
     document.body.classList.remove('quiet')
@@ -327,8 +327,16 @@ export function controls(clock:HabitatClock) {
     if (document.fullscreenElement) void document.exitFullscreen()
     else void document.documentElement.requestFullscreen()
   }
-  document.addEventListener('pointermove',wake)
-  document.addEventListener('pointerdown',wake)
+  // Keep the compact row under a finger until the tap lands. Waking on
+  // touch-down would slide both the event and its chevron out of reach.
+  const activity=get('#activity-panel')
+  function wakeOnPointer(e:PointerEvent){
+    if(e.pointerType==='touch' && activity.contains(e.target as Node))return
+    wake()
+  }
+  activity.addEventListener('click',wake)
+  document.addEventListener('pointermove',wakeOnPointer)
+  document.addEventListener('pointerdown',wakeOnPointer)
   document.addEventListener('focusin',wake)
   document.addEventListener('keydown', e=>{
     if(get('main').inert || guide.open || get('#station').hasAttribute('open'))return

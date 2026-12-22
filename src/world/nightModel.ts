@@ -1,10 +1,10 @@
-import { Group, Mesh, Quaternion, SphereGeometry, Vector3, type Material } from 'three'
+import { Group, Mesh, Quaternion, SphereGeometry, Vector3, type Frustum, type Material } from 'three'
 import { bead, enamel } from './crabModel.ts'
 import { MeshData, sweep, V } from './mesh.ts'
 import { line } from './keepsakes.ts'
 import { randomSource } from './habitat.ts'
 import type { NightGarden } from './nightGarden.ts'
-import type { Uniforms } from './space.ts'
+import { inView, ResidentRig, type Uniforms } from './space.ts'
 import { pumpkinPatch } from './pumpkinPatch.ts'
 
 const {sin,cos,PI}=Math
@@ -145,7 +145,7 @@ export function nightModel(n:NightGarden,u:Uniforms){
   const beds=pumpkinPatch(n,u)
   const rigs=[n.pumpkin,...n.crickets].map((animal,i)=>{
     const large=i===0
-    const rig=new Group(),body=new Group(),p=n.pumpkin,c=n.crickets[i-1]
+    const rig=new ResidentRig(),body=new Group(),p=n.pumpkin,c=n.crickets[i-1]
     group.add(rig)
     rig.add(body)
     const carapace=attach(body,large?spider():cricket(c.id),material)
@@ -183,8 +183,8 @@ export function nightModel(n:NightGarden,u:Uniforms){
     const bite=attach(body,green,material)
     bite.position.set(large?.286:.195,large?-.051:-.01,0)
     const heading=V(0,0,1)
-    return ()=>{
-      rig.visible=large || c.alive
+    return (lens?:Frustum)=>{
+      rig.visible=(large || c.alive) && inView(lens,animal.position,1.5)
       if(!rig.visible)return
       if(!large && c.id!==id){
         carapace.geometry.dispose()
@@ -229,5 +229,5 @@ export function nightModel(n:NightGarden,u:Uniforms){
       bite.rotation.z=.33+.18*chew
     }
   })
-  return {group,beds:beds.group,update(){beds.update();for(const animate of rigs)animate()}}
+  return {group,beds:beds.group,update(lens?:Frustum){beds.update();for(const animate of rigs)animate(lens)}}
 }

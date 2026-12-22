@@ -65,6 +65,19 @@ export class Shore {
     if(!this.nav.space.obstacle(node,radius+.07))return {site:'pool',point,entry:point,node}
   }
 
+  // A surface stroke crosses the waterline, so check the whole body
+  // against solids without applying the submerged navigation ceiling.
+  paddle(from:Vector3,x:number,z:number){
+    const to=this.water(x,z)
+    if(!to)return
+    const p=new Vector3()
+    const steps=Math.ceil(from.distanceTo(to.point)/.18)
+    for(let i=0;i<steps;i++){
+      if(this.space.solid(p.lerpVectors(from,to.point,(i+.5)/steps),radius+.09))return
+    }
+    if(this.refuge(to.node))return to
+  }
+
   private landing(x:number,z:number){
     if(Math.abs(x)>49 || z< -6.3 || z>5.4 ||
       this.banks.some(b=>Math.hypot(b.point.x-x,b.point.z-z)<.72))return
