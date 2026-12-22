@@ -415,6 +415,142 @@ test('inspection is transient, left-click only interacts, and gestures never pok
   assert.equal(ui.camera,'gus')
 })
 
+function gestureScene(t){
+  const fields=new Map()
+  globalThis.document={querySelector(id){
+    if(!fields.has(id))fields.set(id,{style:{},toggleAttribute(){},classList:{toggle(){}}})
+    return fields.get(id)
+  }}
+  t.after(()=>{delete globalThis.document})
+  const canvas={addEventListener(type,fn){this[type]=fn},setPointerCapture(){},classList:{add(){},remove(){},toggle(){}}}
+  const ui={camera:'habitat',revision:0,crab:-1,select(mode){this.camera=mode;this.revision++}}
+  const scene={hit:'octa',pokes:0}
+  const view=viewpoint(canvas,ui,()=>new Vector3(0,0,0),{
+    interact(){scene.pokes++;return true},
+    inspect(ray,nearby){scene.distance=nearby(new Vector3(0,3.9,0));return scene.hit},
+  },()=>{})
+  view.resize(400,800)
+  view.update(1)
+  const event=(props={})=>({pointerId:1,pointerType:'mouse',button:0,timeStamp:50,
+    clientX:200,clientY:400,preventDefault(){this.prevented=true},...props})
+  return {view,ui,canvas,scene,event,field:id=>fields.get('#'+id)}
+}
+
+test('Control-click, trackpad context menus and right drag never poke or select twice',t=>{
+  const {ui,canvas,scene,event}=gestureScene(t)
+  const ctrl=event({ctrlKey:true})
+  canvas.onpointerdown(ctrl)
+  canvas.oncontextmenu(ctrl)
+  assert.equal(ctrl.prevented,true)
+  assert.equal(ui.revision,0)
+  canvas.onpointerup(ctrl)
+  canvas.oncontextmenu(ctrl)
+  assert.equal(ui.revision,1)
+  assert.equal(ui.camera,'octa')
+  scene.hit='gus'
+  canvas.oncontextmenu(event({timeStamp:1000}))
+  assert.equal(ui.camera,'gus')
+  const right=event({button:2,timeStamp:1500})
+  const end=event({...right,clientX:260,timeStamp:1660})
+  canvas.onpointerdown(right)
+  canvas.onpointermove(end)
+  canvas.onpointerup(end)
+  canvas.oncontextmenu(end)
+  assert.equal(ui.camera,'manual')
+  assert.equal(scene.pokes,0)
+})
+
+test('a phone hold follows the initial creature before release, despite drift and finger jitter',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {ui,canvas,scene,event,field}=gestureScene(t)
+  const start=event({pointerType:'touch',clientX:216})
+  canvas.onpointerdown(start)
+  assert.ok(Math.abs(scene.distance-16)<.001)
+  assert.equal(field('hold-ring').hidden,false)
+  scene.hit='gandalf'
+  canvas.onpointermove({...start,clientX:222})
+  t.mock.timers.tick(499)
+  assert.equal(ui.camera,'habitat')
+  t.mock.timers.tick(1)
+  assert.equal(ui.camera,'octa')
+  assert.equal(field('hold-ring').hidden,true)
+  canvas.onpointermove({...start,clientX:240})
+  canvas.onpointerup({...start,timeStamp:900})
+  assert.equal(ui.revision,1)
+  assert.equal(scene.pokes,0)
+})
+
+test('pan, lost contact and pinch cancel holds, while a short tap still interacts',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {ui,canvas,scene,event,view}=gestureScene(t)
+  const first=event({pointerType:'touch',clientX:140})
+  const second={...first,clientX:260,pointerId:2}
+  canvas.onpointerdown(first)
+  assert.equal(scene.distance,Infinity)
+  canvas.onpointercancel(first)
+  canvas.onpointerdown(first)
+  canvas.onlostpointercapture(first)
+  t.mock.timers.tick(600)
+  assert.equal(ui.camera,'habitat')
+  canvas.onpointerdown(first)
+  canvas.onpointermove({...first,clientX:100})
+  t.mock.timers.tick(600)
+  canvas.onpointerup(first)
+  assert.equal(ui.camera,'manual')
+  const x=view.snapshot().x
+  canvas.onpointerdown(first)
+  canvas.onpointerdown(second)
+  canvas.onpointermove({...second,clientX:380})
+  t.mock.timers.tick(600)
+  canvas.onpointerup(second)
+  canvas.onpointermove({...first,clientX:170})
+  canvas.onpointerup(first)
+  view.update(1)
+  assert.equal(view.snapshot().zoom,2)
+  assert.ok(view.snapshot().x<x)
+  assert.equal(ui.camera,'manual')
+  assert.equal(scene.pokes,0)
+  canvas.onpointerdown(first)
+  canvas.onpointerup(first)
+  assert.equal(scene.pokes,1)
+})
+
+test('Mac pinch sources keep the same focal point and zoom buttons preserve inspection',t=>{
+  const {ui,canvas,view,event,field}=gestureScene(t)
+  const wheel=event({clientX:310,ctrlKey:true,deltaY:-100*Math.log(2)})
+  canvas.wheel(wheel)
+  view.update(1)
+  assert.equal(wheel.prevented,true)
+  assert.equal(view.snapshot().zoom,2)
+  const p=new Vector3(110*26.6/800,3.9,0)
+  const anchor=()=>assert.ok(Math.abs(p.clone().project(view.camera).x-.55)<.001)
+  anchor()
+  canvas.gesturestart(wheel)
+  canvas.gesturechange({...wheel,scale:1.2})
+  canvas.wheel(wheel)
+  canvas.gesturechange({...wheel,scale:1.5})
+  canvas.gestureend(wheel)
+  view.update(1)
+  anchor()
+  assert.equal(view.snapshot().zoom,3)
+  canvas.oncontextmenu(event())
+  view.update(1)
+  for(const [key,level] of [['zoom-in','3.5×'],['zoom-out','3×'],['zoom-reset','1×']]){
+    field(key).onclick()
+    view.update(1)
+    assert.equal(ui.camera,'octa')
+    assert.equal(field('zoom-reset').textContent,level)
+  }
+  assert.equal(field('zoom-out').disabled,true)
+  ui.dismiss()
+  view.update(1)
+  assert.equal(view.snapshot().zoom,3)
+  canvas.onkeydown({key:'0'}) // Reserved for Pumpkin.
+  assert.equal(view.snapshot().zoom,3)
+  canvas.onkeydown({key:'z'})
+  assert.equal(view.snapshot().zoom,1)
+})
+
 test('the shifted lens keeps a seabed lookout at the front glass in frame',t=>{
   const button={}
   const marker={style:{},toggleAttribute(name,hide){this.hidden=hide}}

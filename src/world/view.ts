@@ -1,4 +1,5 @@
 import { MathUtils, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
+import { habitatGestures } from '../gestures.ts'
 import type { controls } from '../controls'
 import type { AmbientDirector } from './ambient.ts'
 import type { Snapshot } from '../save.ts'
@@ -51,13 +52,12 @@ export type Resident='pixel'|'dahlia'|'marlowe'|'gus'|'octa'|'gandalf'|'vlad'|'c
 
 export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof controls>,
     follow:(i:number)=>Vector3, objects:{pick:(ray:Raycaster)=>unknown,interact:(ray:Raycaster)=>boolean,
-      inspect:(ray:Raycaster)=>boolean|Resident},
+      inspect:(ray:Raycaster,nearby?:(position:Vector3)=>number)=>boolean|Resident},
     splash: (p: Vector3) => void, director?:AmbientDirector) {
   const camera = new PerspectiveCamera(fov,1,.35,115)
   const pointer = new Vector2(), gaze = new Vector2()
   const focus = new Vector2(0,homeY), pan = focus.clone()
   const ray = new Raycaster()
-  const fingers = new Map<number,Vector2>()
   const range = document.querySelector<HTMLInputElement>('#zoom')!
   const label = document.querySelector<HTMLOutputElement>('#level')!
   const magnifier = document.querySelector<HTMLButtonElement>('#close-up')!
@@ -67,7 +67,6 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   const angle = document.querySelector<HTMLInputElement>('#angle')!
   const degrees = document.querySelector<HTMLOutputElement>('#degrees')!
   let zoom=1,target=1,yaw=0,turn=0,cameraLift=0
-  let drag=false, pinch=false, orbit=false, startX=0,startY=0,pressedAt=0
   let previous:Snapshot['camera']|undefined
   let freeMode:Snapshot['camera']['mode']='habitat'
   let onRight=false
@@ -95,16 +94,10 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     selectResident(who)
   }
 
-  function pick(x:number,y:number,inspect=false) {
+  function pick(x:number,y:number) {
     ray.setFromCamera(new Vector2(x/width*2-1,1-y/pixelsHigh*2),camera)
     if(ui.placing){
-      if(!inspect && !ui.paused)objects.interact(ray)
-      return
-    }
-    if(inspect){
-      const who=objects.inspect(ray)
-      if(who)selectResident(who===true?'gus':who)
-      else ui.dismiss()
+      if(!ui.paused)objects.interact(ray)
       return
     }
     if(ui.paused || objects.interact(ray))return
@@ -126,7 +119,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     focus.y-=(y-pixelsHigh*.5)*delta
     target=next
     range.value=String(target)
-    label.value=target.toFixed(1)+'×'
+    label.value=Math.round(target*100)/100+'×'
   }
   function rotate(value:number) {
     const maxTurn=cameraBounds(width/pixelsHigh,target,0,ui.camera==='ambient').maxTurn
@@ -149,6 +142,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   // The resident stays under the lens when zooming. Only a deliberate pan
   // or turn releases the camera. The magnifier has its own temporary zoom.
   function userZoom(z:number,x?:number,y?:number){
+    if(ui.placing || (!ui.closeUp && target===clamp(z,1,5)))return
     if(tracking()){
       closeUp(false)
       adjust(z)
@@ -160,70 +154,67 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
   const zoomBase=()=>ui.closeUp?Math.min(5,zoom):target
   angle.oninput=()=>{manual();rotate(angle.valueAsNumber)}
   range.oninput=()=>userZoom(range.valueAsNumber)
-  canvas.addEventListener('wheel',event=>{
-    event.preventDefault()
-    if(ui.placing)return
-    userZoom(zoomBase()*Math.exp(-event.deltaY*(event.deltaMode===1?.035:.001)),event.clientX,event.clientY)
-  },{passive:false})
-  canvas.oncontextmenu=e=>e.preventDefault()
-  canvas.onpointerdown=event=>{
-    if(event.button!==0 && event.button!==2)return
-    canvas.setPointerCapture(event.pointerId)
-    fingers.set(event.pointerId,new Vector2(event.clientX,event.clientY))
-    drag=pinch=fingers.size>1
-    orbit=event.shiftKey || event.button===2
-    pressedAt=event.timeStamp
-    startX=event.clientX
-    startY=event.clientY
+  const zoomIn=document.querySelector<HTMLButtonElement>('#zoom-in')!
+  const zoomOut=document.querySelector<HTMLButtonElement>('#zoom-out')!
+  const resetZoom=document.querySelector<HTMLButtonElement>('#zoom-reset')!
+  const step=(amount:number)=>userZoom(zoomBase()+amount)
+  zoomIn.onclick=()=>step(.5)
+  zoomOut.onclick=()=>step(-.5)
+  resetZoom.onclick=()=>userZoom(1)
+  let shownZoom=0
+  function displayZoom(value:number){
+    const rounded=Math.round(value*100)/100
+    if(shownZoom===rounded)return
+    shownZoom=rounded
+    resetZoom.textContent=rounded+'×'
+    resetZoom.ariaLabel=`Zoom ${rounded}×. Reset to 1×`
+    zoomIn.disabled=rounded>=5
+    zoomOut.disabled=rounded<=1
   }
-  canvas.onpointermove=event=>{
-    if(ui.placing)return
-    const {clientX:x,clientY:y,pointerId:id}=event
-    pointer.set(x/width*2-1,1-y/pixelsHigh*2)
-    const last=fingers.get(id)
-    if(!last){
+  const gestures=habitatGestures(canvas,{
+    tap:pick,
+    selection(x,y,padding){
+      if(ui.placing || ui.playing)return ()=>{}
+      ray.setFromCamera(new Vector2(x/width*2-1,1-y/pixelsHigh*2),camera)
+      const who=objects.inspect(ray,p=>{
+        projected.copy(p).project(camera)
+        if(Math.abs(projected.z)>1 || Math.abs(projected.x)>1 || Math.abs(projected.y)>1)return Infinity
+        const d=Math.hypot((1+projected.x)*width/2-x,(1-projected.y)*pixelsHigh/2-y)
+        return d<=padding?d:Infinity
+      })
+      return ()=>{
+        if(ui.placing || ui.playing)return
+        if(who)selectResident(who===true?'gus':who)
+        else ui.dismiss()
+      }
+    },
+    hover(x,y){
+      if(ui.placing)return
+      pointer.set(x/width*2-1,1-y/pixelsHigh*2)
       ray.setFromCamera(pointer,camera)
       canvas.classList.toggle('interactive',!ui.paused && !!objects.pick(ray))
-      return
-    }
-    if(!drag && Math.hypot(x-startX,y-startY)<4)return
-    if(pinch && fingers.size!==2)return
-    drag=true
-    canvas.classList.add('dragging')
-    if(fingers.size===2){
-      const other=Array.from(fingers.values()).find(p=>p!==last)!
-      const ratio=Math.hypot(other.x-x,other.y-y)/Math.max(last.distanceTo(other),1)
-      userZoom(zoomBase()*ratio,(other.x+x)/2,(other.y+y)/2)
-    } else if(orbit) {
+    },
+    zoom(ratio,x,y){userZoom(zoomBase()*ratio,x,y)},
+    turn(dx){
+      if(ui.placing)return
       manual()
-      rotate(turn-(x-last.x)*.16)
-    } else {
+      rotate(turn-dx*.16)
+    },
+    pan(dx,dy,pinch){
+      if(ui.placing || (pinch && tracking()))return
       manual()
-      focus.x-=(x-last.x)*height/(pixelsHigh*zoom*Math.cos(yaw))
-      focus.y+=(y-last.y)*height/(pixelsHigh*zoom)
-    }
-    last.set(x,y)
-  }
+      const unit=height/(pixelsHigh*target)
+      focus.x-=dx*unit/Math.cos(yaw)
+      focus.y+=dy*unit
+    },
+  })
   canvas.onpointerleave=()=>pointer.set(0,0)
-  canvas.onpointerup=ev=>{
-    if(fingers.has(ev.pointerId) && !drag && Math.hypot(ev.clientX-startX,ev.clientY-startY)<4){
-      const inspect=ev.button===2 || (ev.pointerType==='touch' && ev.timeStamp-pressedAt>=500)
-      if(inspect || !orbit)pick(ev.clientX,ev.clientY,inspect)
-    }
-    fingers.delete(ev.pointerId)
-    if(!fingers.size)drag=pinch=false
-    canvas.classList.remove('dragging')
-  }
-  canvas.onpointercancel=ev=>{
-    fingers.delete(ev.pointerId)
-    if(!fingers.size)drag=pinch=false
-    canvas.classList.remove('dragging')
-  }
   canvas.onkeydown=event=>{
-    if(ui.placing)return
+    if(ui.placing || event.ctrlKey || event.metaKey || event.altKey)return
     if(['q','e'].includes(event.key.toLowerCase()) || event.key.startsWith('Arrow'))manual()
-    if(event.key==='+' || event.key==='=')userZoom(zoomBase()+.25)
-    if(event.key==='-')userZoom(zoomBase()-.25)
+    if(event.key==='+' || event.key==='=')step(.25)
+    if(event.key==='-')step(-.25)
+    if(event.key.toLowerCase()==='z')userZoom(1)
     if(event.key==='ArrowLeft')focus.x-=2/target
     if(event.key==='ArrowRight')focus.x+=2/target
     if(event.key==='ArrowDown')focus.y-=1/target
@@ -261,6 +252,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     }
     const closeZoom=crab?crabZoom:mode==='octa'?octaZoom:mode==='gandalf'?climberZoom:5
     const desired=ui.placing?1:ui.closeUp?closeZoom:target
+    displayZoom(desired)
     const narrow=width<=700
     let lift=0
     let subject:Vector3|undefined
@@ -333,7 +325,7 @@ export function viewpoint(canvas: HTMLCanvasElement, ui:ReturnType<typeof contro
     yaw=clamp(yaw,-maxYaw,maxYaw)
     const bottom=!resident?-9+8/desired:narrow?-15:MathUtils.lerp(-2,crab?-14:-9,MathUtils.smoothstep(desired,1,3))
     focus.set(clamp(focus.x,limit.left,limit.right),clamp(focus.y,bottom,22-12/desired))
-    const pace=drag?32:mode==='fish' && ui.closeUp?24:crab && ui.closeUp?(crabZoom<4?30:14):ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
+    const pace=gestures.dragging?32:mode==='fish' && ui.closeUp?24:crab && ui.closeUp?(crabZoom<4?30:14):ui.placing?10:resident?7:following?4.5:mode==='ambient'?1.6:13
     pan.lerp(focus,1-Math.exp(-dt*pace))
     pan.x=clamp(pan.x,frame.left,frame.right)
     if(motion)gaze.lerp(pointer,1-Math.exp(-dt*3.1))

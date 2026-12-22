@@ -17,12 +17,15 @@
       <noscript>Enable JavaScript to visit the habitat.</noscript>
     </div>
     <main inert>
-      <canvas aria-label="A forest pool with a waterfall, ferns and submerged driftwood" aria-describedby="guide" tabindex="0"></canvas>
+      <canvas aria-label="A forest pool with a waterfall, ferns and submerged driftwood" aria-describedby="guide inspect-guide" tabindex="0"></canvas>
       <div class="shade"></div>
       <svg id="follow-marker" viewBox="0 0 20 13" aria-hidden="true" hidden>
         <path d="M3 3 10 9 17 3"/><path d="M3 3 10 9 17 3"/>
       </svg>
       <div id="dialogue"></div>
+      <span id="hold-ring" hidden aria-hidden="true"><svg viewBox="0 0 58 58">
+        <circle cx="29" cy="29" r="26"/><circle cx="29" cy="29" r="26" pathLength="1"/>
+      </svg></span>
       <svg hidden aria-hidden="true">
         <path id="history-drawing" d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>
         <g id="radio-drawing">
@@ -153,6 +156,15 @@
             </svg>
           </button>
         </div>
+        <div id="camera-zoom" role="group" aria-label="Camera zoom">
+          <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <button id="zoom-reset" title="Reset zoom to 1× (Z)" aria-label="Reset zoom to 1×">1×</button>
+          <button id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+          </button>
+        </div>
         <section id="panel" hidden aria-label="Habitat settings">
           <div class="row"><h2>Habitat settings</h2>
             <button id="close" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
@@ -196,9 +208,9 @@
             <label class="row" for="angle">Viewing angle <output for="angle" id="degrees">0°</output></label>
             <input type="range" id="angle" min="-48" max="48" step="1" value="0" />
             <label class="row">Pointer motion<input type="checkbox" role="switch" id="motion" checked /></label>
-            <p id="guide">Drag to pan, scroll to zoom or Shift-drag to turn. Press 1 for the full habitat, 2 to dive or 3 for a quiet tour.</p>
+            <p id="guide">Drag to pan or Shift-drag to turn. Pinch, scroll or use − and + to zoom. Tap the zoom number for 1×. Press 1 for Habitat, 2 for Aquarium or 3 for Ambient.</p>
             <button id="reset">Reset view</button>
-            <p>Click a resident to interact. Right-click or touch and hold to follow at your current zoom. Use the magnifier for a close-up. Press Esc to return.</p>
+            <p id="inspect-guide">Tap a creature to interact. To follow at your current zoom, hold until the ring fills, right-click or Control-click. Use the magnifier for a close-up. Press Esc to return.</p>
           </section>
           <section id="world" hidden>
             <div class="row"><span>Habitat clock</span><output id="time"></output></div>
@@ -357,7 +369,7 @@
           </section>
         </div>
         <div class="guide-footer">
-          <p>Right-click or long-press <strong>Octa</strong> to play hide &amp; seek or hide a food jar. Choose <strong>Gandalf</strong> to challenge him to reach a perch unseen.</p>
+          <p>Hold a creature until the ring fills, right-click or Control-click to follow. Pinch to zoom or tap the zoom number to reset. Choose <strong>Octa</strong> for hide &amp; seek or a food jar, or <strong>Gandalf</strong> for a stealth challenge.</p>
           <button type="button" id="guide-standings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
             Daily standings

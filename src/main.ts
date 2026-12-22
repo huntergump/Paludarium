@@ -1,6 +1,6 @@
 import './style.css'
 import { FramePace } from './framePace'
-import { Frustum, Matrix4, Mesh, Scene, TextureLoader, WebGLRenderer } from 'three'
+import { Frustum, Matrix4, Mesh, Scene, TextureLoader, WebGLRenderer, type Vector3 } from 'three'
 import { Scenery } from './world/scenery'
 import { makeUniforms } from './world/space'
 import { hardscape } from './world/terrain'
@@ -9,7 +9,7 @@ import { painted, printing, sunlight } from './world/ink'
 import { distantSky, reflections, surface, waterfalls } from './world/water'
 import { garden as foliage } from './world/plants'
 import { particles } from './world/particles'
-import { viewpoint } from './world/view'
+import { viewpoint, type Resident } from './world/view'
 import { AmbientDirector } from './world/ambient'
 import { controls } from './controls'
 import { dialogue } from './dialogue'
@@ -289,12 +289,31 @@ async function start() {
     stones.group,climate.group,insects.group)
   const view = viewpoint(canvas,ui,i=>i===13?pixel.focus:i===12?play.focus:i===11?pupils.focus:i===10?crew.focus:i===9?nightWatch.focus:i===8?style.focus:i===7?little.focus:i>=5?watch.focus:i===4?challenge.focus:i===3?octa.focus:i===2?gus.position:paths.position(i),{
     pick(ray){return !ui.playing && (this.inspect(ray) || stones.pick(ray))},
-    inspect(ray){
+    inspect(ray,nearby){
       if(ui.playing)return false
       const hit=frog.hit(ray),other=octopus.hit(ray),climber=chameleon.hit(ray)
       let closest=Math.min(hit?.distance??Infinity,other?.distance??Infinity,climber?.distance??Infinity)
+      // Exact hits always win. Only inspection offers a second chance for
+      // tiny residents, measured in screen pixels and still respecting cover.
+      let fallback:Resident|false=false,best=Infinity
+      function consider(p:Vector3,who:Resident){
+        if(!nearby || closest<Infinity)return
+        const distance=nearby(p)
+        if(distance<best && !sight.blocked(ray.ray.origin,p)){
+          best=distance
+          fallback=who
+        }
+      }
+      if(nearby){
+        consider(gus.position,'gus')
+        consider(octa.position,'octa')
+        consider(gandalf.position,'gandalf')
+        consider(garden.pumpkin.position,'pumpkin')
+        if(pixel.state!=='away')consider(pixel.position,'pixel')
+      }
       let crab:'vlad'|'carmilla'|undefined
       crabs.models.forEach((model,i)=>{
+        if(nearby)consider(heist.pair[i].position,i?'carmilla':'vlad')
         const contact=model.hit(ray)
         if(contact && contact.distance<closest && (ui.crab===i || !sight.blocked(ray.ray.origin,contact.point))){
           closest=contact.distance
@@ -304,6 +323,7 @@ async function start() {
       let tiny:{kind:'fish'|'family'|'fly'|'cricket'|'dragonfly'|'shrimp'|'hermit'|'snail',index:number}|undefined
       for(const r of derby.racers){
         const contact=smallHit(ray,r.position,.49),index=school.fish.length+r.id
+        if(nearby)consider(r.position,{kind:'fish',index})
         if(contact && contact.distance<closest && ((ui.camera==='fish' && ui.fish===index) ||
             !sight.blocked(ray.ray.origin,contact.point))){
           closest=contact.distance
@@ -311,6 +331,7 @@ async function start() {
         }
       }
       for(const f of school.fish){
+        if(nearby)consider(f.position,{kind:'fish',index:f.type.index})
         const contact=smallHit(ray,f.position,Math.max(.115,f.type.length*.41))
         if(contact && contact.distance<closest && ((ui.camera==='fish' && ui.fish===f.type.index) ||
           !sight.blocked(ray.ray.origin,contact.point))){
@@ -319,6 +340,7 @@ async function start() {
         }
       }
       for(const a of family.crew){
+        if(nearby)consider(a.position,{kind:'family',index:a.index})
         const contact=smallHit(ray,a.position,.44)
         if(contact && contact.distance<closest && ((ui.camera==='family' && ui.family===a.index) ||
           !sight.blocked(ray.ray.origin,contact.point))){
@@ -331,6 +353,7 @@ async function start() {
         for(const [index,r] of group.entries()){
           if(!r.shell)continue
           const centre=r.position.clone().setY(r.position.y+.2)
+          if(nearby)consider(centre,{kind,index})
           const contact=smallHit(ray,centre,kind==='hermit'?.32:.25)
           if(contact && contact.distance<closest && ((ui.camera===kind && ui[kind]===index) ||
             !sight.blocked(ray.ray.origin,contact.point))){
@@ -343,6 +366,7 @@ async function start() {
         const group=kind==='cricket'?garden.crickets:kind==='shrimp'?lagoon.shrimp:kind==='dragonfly'?air.members:population.flies
         for(const [index,r] of group.entries()){
           if(!r.alive || ('carried' in r && r.carried))continue
+          if(nearby)consider(r.position,{kind,index})
           const contact=smallHit(ray,r.position,kind==='fly'?.067:.184)
           if(contact && contact.distance<closest && !sight.blocked(ray.ray.origin,contact.point)){
             closest=contact.distance
@@ -353,6 +377,7 @@ async function start() {
       let actor:'dahlia'|'marlowe'|undefined
       for(const a of stage.pair){
         const centre=a.position.clone().lerp(a.eye,.51)
+        if(nearby)consider(centre,a.key)
         const hit=smallHit(ray,centre,a.id?.29:.39)
         if(hit && hit.distance<closest && (ui.camera===a.key || !sight.blocked(ray.ray.origin,hit.point))){
           actor=a.key
@@ -369,7 +394,7 @@ async function start() {
       if(climber && (!hit || climber.distance<hit.distance) && (!other || climber.distance<other.distance)
           && (ui.camera==='gandalf' || !sight.blocked(ray.ray.origin,climber.point)))return 'gandalf'
       if(other && (!hit || other.distance<hit.distance) && !sight.blocked(ray.ray.origin,other.point))return 'octa'
-      return !!hit && !sight.blocked(ray.ray.origin,hit.point)
+      return (!!hit && !sight.blocked(ray.ray.origin,hit.point)) || fallback
     },
     interact(ray){
       if(ui.placing){placement.move(ray.ray);return true}
